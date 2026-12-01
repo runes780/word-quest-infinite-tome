@@ -405,4 +405,78 @@ describe('normalizeMissionMonsters', () => {
         expect(normalized[0].hint).not.toContain('spatial');
         expect(normalized[0].explanation).not.toContain('prepositional');
     });
+
+    describe('interactionPayload', () => {
+        const grammarQuestionWithPayload = (interactionPayload: unknown) => ({
+            id: 900,
+            type: 'grammar',
+            question: 'Yesterday, Mia ___ (visit) the library. Choose the correct past-tense verb.',
+            options: ['visited', 'visits', 'visit', 'visiting'],
+            correct_index: 0,
+            difficulty: 'medium',
+            questionMode: 'choice',
+            correctAnswer: 'visited',
+            explanation: 'Yesterday signals the past, so visited is correct.',
+            hint: 'Look for the time word.',
+            skillTag: 'past_tense:regular_ed',
+            learningObjectiveId: 'past_tense_basic',
+            sourceContextSpan: 'Yesterday, Mia visited the library.',
+            interactionPayload
+        });
+
+        test('preserves a valid interaction payload as a trimmed copy', () => {
+            const payload = {
+                kind: 'spot-fix',
+                tokens: ['Yesterday', ' Mia ', 'visit', 'the', 'library', '.'],
+                bugIndex: 2,
+                correctFix: 'visited',
+                fixOptions: ['visited', 'visits', 'visit'],
+                clueIndex: 0,
+                gremlinId: 'clock-thief'
+            };
+            const normalized = normalizeMissionMonsters([grammarQuestionWithPayload(payload)]);
+
+            expect(normalized[0].id).toBe(900);
+            expect(normalized[0].interactionPayload).toEqual({
+                ...payload,
+                tokens: ['Yesterday', 'Mia', 'visit', 'the', 'library', '.']
+            });
+            expect(normalized[0].interactionPayload).not.toBe(payload);
+        });
+
+        test('strips non-contract keys such as PII or secrets from an interaction payload', () => {
+            const normalized = normalizeMissionMonsters([grammarQuestionWithPayload({
+                kind: 'evidence-highlight',
+                passageSegments: ['Dark clouds filled the sky.', 'so Mia took an umbrella.', 'The street stayed dry.'],
+                evidenceIndices: [1],
+                studentName: 'SENTINEL_STUDENT_NAME',
+                apiKey: 'sk-sentinel-key'
+            })]);
+
+            const serialized = JSON.stringify(normalized[0].interactionPayload);
+            expect(serialized).not.toContain('SENTINEL_STUDENT_NAME');
+            expect(serialized).not.toContain('sk-sentinel-key');
+            expect(Object.keys(normalized[0].interactionPayload as object).sort()).toEqual(['evidenceIndices', 'kind', 'passageSegments']);
+        });
+
+        test('drops a malformed interaction payload while keeping the sanitized question', () => {
+            const normalized = normalizeMissionMonsters([grammarQuestionWithPayload({
+                kind: 'spot-fix',
+                tokens: ['Yesterday', 'Mia', 'visit', 'the', 'library', '.'],
+                bugIndex: 2,
+                correctFix: 'visited',
+                fixOptions: ['visits', 'visit']
+            })]);
+
+            expect(normalized[0].id).toBe(900);
+            expect(normalized[0].question).toBe('Yesterday, Mia ___ (visit) the library. Choose the correct past-tense verb.');
+            expect(normalized[0].interactionPayload).toBeUndefined();
+        });
+
+        test('leaves interactionPayload undefined for questions without one', () => {
+            const normalized = normalizeMissionMonsters([grammarQuestionWithPayload(undefined)]);
+            expect(normalized[0].id).toBe(900);
+            expect(normalized[0].interactionPayload).toBeUndefined();
+        });
+    });
 });

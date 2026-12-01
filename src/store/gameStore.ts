@@ -89,6 +89,7 @@ import type {
 } from '@/lib/data/learningEvidenceContract';
 import type { LearningTaskContract } from '@/lib/data/learningTaskContract';
 import { applyTaskContractToEvidenceStrength, canUpdateObjectiveMastery } from '@/lib/data/learningTaskContract';
+import type { QuestionInteractionPayload } from '@/lib/data/questionInteractions';
 import type { ObjectiveClassificationStatus } from '@/lib/data/learningObjectives';
 import { evidenceStrengthForAttempt } from '@/lib/data/learningEvidenceContract';
 import { createCombatSlice } from '@/store/slices/combatSlice';
@@ -170,6 +171,11 @@ export type Verb = 'recognize' | 'recall' | 'listen' | 'match' | 'build' | 'corr
 export type SupportLevel = 0 | 1 | 2 | 3;
 export type AttemptKind = 'diagnostic' | 'practice' | 'review' | 'transfer';
 
+// Structured interaction payload (evidence-highlight / spot-fix / sentence-build /
+// listen-first). Shape-checked at the trust boundary by missionSanitizer; battle
+// UI falls back to the standard choice flow when it is absent or malformed.
+export type { QuestionInteractionPayload };
+
 export interface Monster {
     id: number;
     type: 'vocab' | 'grammar' | 'reading';
@@ -190,6 +196,9 @@ export interface Monster {
     // What the learner is actually asked to do; gates measurement claims.
     // Optional so questions persisted before this field keep their behavior.
     learningTask?: LearningTaskContract;
+    // Optional structured interaction for the authentic language mechanics (T02).
+    // Absent on every persisted question so far; nothing depends on it yet.
+    interactionPayload?: QuestionInteractionPayload;
     objectiveConfidence?: number;
     objectiveCatalogVersion?: number;
     objectiveClassificationStatus?: ObjectiveClassificationStatus;
