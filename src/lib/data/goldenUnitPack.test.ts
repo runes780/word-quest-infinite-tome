@@ -11,6 +11,8 @@ import { GRAMMAR_FORM_OBJECTIVE_IDS, questionStemLeaksAnswer } from './controlle
 import { evaluateGeneratedQuestion } from './generatedContentEval';
 import { isGremlinId } from './gremlins';
 import { evidenceStrengthForAttempt } from './learningEvidenceContract';
+import { canonicalizeObjectiveForQuestion, validateLearningTaskContract } from './learningTaskContract';
+import { applyLearningMetadataForSource } from '@/store/modules/questionFlow';
 
 const countByMechanic = (kind: string) => GOLDEN_UNIT_PACK.items.filter((item) => item.interactionPayload?.kind === kind).length;
 
@@ -90,6 +92,20 @@ describe('golden upper-primary unit pack', () => {
             else if (monster.assessmentRole === 'transfer') expect(strength).toBe('transfer-independent');
             else expect(strength).toBe('independent');
         });
+    });
+
+    test('every golden item keeps its reviewed objective through the store pipeline (contract locked, generic stems never re-inferred)', () => {
+        goldenUnitPackMonsters().forEach((monster) => {
+            expect(monster.learningTask).toBeTruthy();
+            expect(validateLearningTaskContract(monster)).toEqual({ accepted: true, reasons: [] });
+            expect(canonicalizeObjectiveForQuestion({ suggestedObjectiveId: monster.learningObjectiveId, skillTag: monster.skillTag, type: monster.type, question: monster.question, sourceContextSpan: monster.sourceContextSpan, learningTask: monster.learningTask }).objectiveId).toBe(monster.learningObjectiveId);
+            const throughPipeline = applyLearningMetadataForSource(monster, 'battle');
+            expect(throughPipeline.learningObjectiveId).toBe(monster.learningObjectiveId);
+            expect(throughPipeline.objectiveClassificationStatus).toBe('canonical');
+            expect(throughPipeline.interactionPayload).toEqual(monster.interactionPayload);
+        });
+        const spotFix = goldenUnitPackMonsters().find((monster) => (monster as { packItemId: string }).packItemId === 'past-visited-spot-fix')!;
+        expect(spotFix.learningTask).toEqual(expect.objectContaining({ targetFacet: 'grammar-form', cognitiveAction: 'transform-form' }));
     });
 
     test('gremlin tags resolve to registered Misconception Gremlins', () => {
