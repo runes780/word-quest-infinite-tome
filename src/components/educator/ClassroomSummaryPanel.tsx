@@ -172,9 +172,10 @@ export function ClassroomSummaryPanel({ t, language = 'en', onBuildLocalReceipt 
                     aria-hidden="true"
                     data-testid="classroom-file-input"
                     onChange={(event) => {
-                        const files = event.target.files;
+                        // Copy the File objects first: clearing `value` empties the live FileList.
+                        const files = Array.from(event.target.files ?? []);
                         event.target.value = '';
-                        if (files?.length) void ingestFiles(files);
+                        if (files.length > 0) void ingestFiles(files);
                     }}
                 />
                 {receipts.length > 0 && (
