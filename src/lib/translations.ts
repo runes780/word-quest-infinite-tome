@@ -369,6 +369,40 @@ export const translations = {
             emptyReviews: "No approved questions yet. Approve generated questions in the review queue first.",
             privacyReminder: "Privacy reminder: pack files carry lesson content only. Never add student names, school IDs, or contact details.",
             loading: "Loading…"
+        },
+        classroom: {
+            title: "Class Heatmap",
+            subtitle: "Drop the anonymous receipts your students exported. Everything stays on this device; no names, question text, or keys are ever read.",
+            dropHint: "Drop .json receipts here or",
+            chooseFiles: "choose files",
+            loaded: "{count} valid receipt{plural} loaded",
+            invalidFile: "{name}: skipped ({reason})",
+            heatmapTitle: "Objective heatmap",
+            receiptsCount: "{count} receipts · {attempts} attempts · {days} day{plural}",
+            hintRate: "Hint use: {rate}",
+            hintRateHidden: "Hint use: hidden (fewer than 3 attempts)",
+            columns: {
+                objective: "Objective",
+                supported: "Clue Warm-Up",
+                independent: "Solo Challenge",
+                delayed: "Memory Echo",
+                transfer: "New Story Quest",
+                accuracy: "Accuracy"
+            },
+            hidden: "—",
+            hiddenLabel: "Not enough evidence (fewer than 3 attempts)",
+            gremlinsTitle: "Top Gremlins",
+            noGremlins: "No mistake causes recorded yet.",
+            focusTitle: "Next 5-minute lesson focus",
+            printBrief: "Print teaching brief",
+            exportTitle: "Export this device's receipt",
+            exportHint: "Share a day-level count summary with your teacher. It never includes names, question text, study material, answers, or keys.",
+            exportConfirm: "I have checked that this export is an anonymous count summary and that no one else's details are on this device profile.",
+            exportButton: "Export receipt (.json)",
+            exportReady: "Receipt exported for {date}.",
+            exportEmpty: "Nothing to export yet: finish a few practice questions first.",
+            exportPrivateNote: "Privacy: receipts contain counts only.",
+            empty: "No receipts yet. Ask students to open Class Heatmap on their device, tick the confirmation, and export their receipt."
         }
     },
     zh: {
@@ -740,6 +774,40 @@ export const translations = {
             emptyReviews: "还没有已审核的题目。请先在审核队列里通过生成的题目。",
             privacyReminder: "隐私提醒：包文件只包含课时内容，绝不要加入学生姓名、学校编号或联系方式。",
             loading: "加载中…"
+        },
+        classroom: {
+            title: "班级热力图",
+            subtitle: "把学生导出的匿名回执拖到这里。所有数据都留在本机；不会读取姓名、题目文本或密钥。",
+            dropHint: "把 .json 回执拖到这里，或",
+            chooseFiles: "选择文件",
+            loaded: "已载入 {count} 份有效回执",
+            invalidFile: "{name}：已跳过（{reason}）",
+            heatmapTitle: "目标热力图",
+            receiptsCount: "{count} 份回执 · {attempts} 次作答 · {days} 天",
+            hintRate: "提示使用率：{rate}",
+            hintRateHidden: "提示使用率：已隐藏（作答少于 3 次）",
+            columns: {
+                objective: "目标",
+                supported: "线索热身",
+                independent: "独立通关",
+                delayed: "记忆回声",
+                transfer: "新故事挑战",
+                accuracy: "正确率"
+            },
+            hidden: "—",
+            hiddenLabel: "证据不足（作答少于 3 次）",
+            gremlinsTitle: "最常见的捣蛋鬼",
+            noGremlins: "尚未记录错因。",
+            focusTitle: "下一步 5 分钟教学聚焦",
+            printBrief: "打印教学简报",
+            exportTitle: "导出本机回执",
+            exportHint: "与老师分享按天统计的计数摘要，绝不含姓名、题目文本、学习材料、答案或密钥。",
+            exportConfirm: "我已确认本次导出是匿名计数摘要，且本机档案上没有他人的信息。",
+            exportButton: "导出回执 (.json)",
+            exportReady: "已导出 {date} 的回执。",
+            exportEmpty: "暂无可导出内容：先完成几道练习题。",
+            exportPrivateNote: "隐私：回执只包含计数。",
+            empty: "还没有回执。请学生在自己的设备上打开班级热力图，勾选确认后导出回执。"
         }
     }
 };
