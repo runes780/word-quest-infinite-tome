@@ -148,7 +148,7 @@ export function SentenceBuilderQuestion({
                                 disabled={locked || isLocked}
                                 aria-label={isLocked ? `${copy.lockedLabel}: ${tile.text}` : copy.removeTile.replace('{tile}', tile.text)}
                                 className={cn(
-                                    'm-1 inline-flex min-h-[44px] items-center gap-1 rounded-lg border-2 px-3 py-1 text-left align-middle transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2',
+                                    'm-1 inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-lg border-2 px-3 py-1 text-left align-middle transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2',
                                     isLocked
                                         ? 'border-sky-500/50 bg-sky-500/10 text-foreground'
                                         : 'border-sky-500/40 bg-card text-foreground hover:border-destructive hover:bg-destructive/10'
@@ -170,7 +170,7 @@ export function SentenceBuilderQuestion({
                             data-testid={`sentence-tile-${tile.id}`}
                             onClick={() => placeTile(tile)}
                             disabled={locked}
-                            className="min-h-[44px] rounded-xl border-2 border-border bg-card px-4 py-2 text-base font-semibold transition-colors hover:border-sky-500 hover:bg-sky-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 disabled:cursor-default"
+                            className="min-h-[44px] min-w-[44px] rounded-xl border-2 border-border bg-card px-4 py-2 text-base font-semibold transition-colors hover:border-sky-500 hover:bg-sky-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 disabled:cursor-default"
                         >
                             {tile.text}
                         </button>
