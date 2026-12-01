@@ -305,6 +305,38 @@ export const translations = {
             enterText: "Enter your study text here...",
             startMission: "Start Mission",
             loading: "Loading..."
+        },
+        codex: {
+            title: "Story Codex",
+            subtitle: "Stamps you earn by real practice, real repair, and real remembering. They cannot be farmed by repeating easy questions.",
+            close: "Close",
+            sealsTitle: "Objective Seals",
+            gremlinsTitle: "Gremlins Caught",
+            lanternsTitle: "This Week's Lanterns",
+            pagesTitle: "Pages Restored",
+            tiers: {
+                locked: "Locked",
+                bronze: "Bronze · Explorer",
+                silver: "Silver · Clue Finder",
+                gold: "Gold · Story Keeper"
+            },
+            tierHints: {
+                locked: "Complete a practice on this skill to light it up.",
+                bronze: "Practice completed. Recall on your own and fix a Gremlin bug to reach Silver.",
+                silver: "Independent recall plus a repair. Remember it later or in a new story to reach Gold.",
+                gold: "Genuine remembering later or in a new story. Nicely done!"
+            },
+            lanterns: {
+                lit: "Lit",
+                quiet: "Quiet",
+                note: "Missed days stay quiet lanterns. Nothing is lost, and no streak is reset.",
+                weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+                today: "Today"
+            },
+            catches: "{count} caught",
+            noneCaught: "Not caught yet",
+            noSeals: "No seals yet. Finish a practice to earn your first Bronze stamp.",
+            pages: "{count} pages restored"
         }
     },
     zh: {
@@ -612,6 +644,38 @@ export const translations = {
             enterText: "在此输入你的学习文本...",
             startMission: "开始任务",
             loading: "加载中..."
+        },
+        codex: {
+            title: "故事图鉴",
+            subtitle: "印章来自真实的练习、真实的修复和真正的记住；重复刷简单题是拿不到的。",
+            close: "关闭",
+            sealsTitle: "目标印章",
+            gremlinsTitle: "已捕获的捣蛋鬼",
+            lanternsTitle: "本周灯笼",
+            pagesTitle: "已修复书页",
+            tiers: {
+                locked: "未点亮",
+                bronze: "铜印 · 小探险家",
+                silver: "银印 · 线索猎人",
+                gold: "金印 · 故事守护者"
+            },
+            tierHints: {
+                locked: "完成一次这个技能的练习就能点亮。",
+                bronze: "已完成练习。独立回忆并修好一处捣蛋鬼漏洞即可升到银印。",
+                silver: "独立回忆 + 一次修复。之后隔段时间还记得，或在新故事里用出来，即可升到金印。",
+                gold: "真正的延迟记住或新故事迁移，真了不起！"
+            },
+            lanterns: {
+                lit: "点亮",
+                quiet: "安静",
+                note: "没练习的日子只是安静的灯笼，什么都不会丢失，也不会清零。",
+                weekdays: ["日", "一", "二", "三", "四", "五", "六"],
+                today: "今天"
+            },
+            catches: "已捕获 {count} 次",
+            noneCaught: "还没抓到",
+            noSeals: "还没有印章。完成一次练习就能获得第一枚铜印。",
+            pages: "已修复 {count} 页"
         }
     }
 };
