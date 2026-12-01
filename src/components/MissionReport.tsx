@@ -765,7 +765,9 @@ function buildLearningClosure(
         const row = byObjective.get(objectiveId) || { total: 0, correct: 0, transfer: 0, supportLevels: [] };
         row.total += 1;
         row.correct += answer.isCorrect ? 1 : 0;
-        row.transfer += answer.isCorrect && answer.attemptKind === 'transfer' ? 1 : 0;
+        // Only reviewed transfer-independent answers count as transfer evidence;
+        // a no-hint answer or an unreviewed transfer attempt does not.
+        row.transfer += answer.isCorrect && answer.evidenceStrength === 'transfer-independent' ? 1 : 0;
         if (typeof answer.supportLevel === 'number') row.supportLevels.push(answer.supportLevel);
         byObjective.set(objectiveId, row);
 
@@ -793,8 +795,8 @@ function buildLearningClosure(
         : (language === 'zh' ? '还在收集证据' : 'Collecting evidence');
     const masteredDetail = strongest
         ? (language === 'zh'
-            ? `本轮正确率 ${Math.round(strongest.accuracy * 100)}%；这不是掌握结论。`
-            : `${Math.round(strongest.accuracy * 100)}% in this encounter; this is not a mastery claim.`)
+            ? `本轮正确率 ${Math.round(strongest.accuracy * 100)}%${strongest.row.transfer > 0 ? ` · 迁移证据 ${strongest.row.transfer}` : ''}；这不是掌握结论。`
+            : `${Math.round(strongest.accuracy * 100)}% in this encounter${strongest.row.transfer > 0 ? ` · transfer evidence ${strongest.row.transfer}` : ''}; this is not a mastery claim.`)
         : (language === 'zh' ? '本轮还没有可解释的作答证据。' : 'No interpretable answer evidence yet.');
 
     const bottleneckLabel = bottleneck
