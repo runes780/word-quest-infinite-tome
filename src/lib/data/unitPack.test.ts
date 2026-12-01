@@ -1,0 +1,379 @@
+import {
+    FORBIDDEN_PACK_KEYS,
+    MAX_PACK_ITEMS,
+    MAX_UNIT_PACK_JSON_CHARS,
+    MIN_PACK_ITEMS,
+    UNIT_PACK_FORMAT,
+    UNIT_PACK_VERSION,
+    UnitPackValidationError,
+    buildReviewedUnitPack,
+    parseUnitPackJson,
+    serializeUnitPack,
+    stableItemId,
+    unitPackToMonsters,
+    validateUnitPack
+} from './unitPack';
+import { questionStemLeaksAnswer } from './controlledContentPack';
+
+function item(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+    return {
+        id: 'visit-past-practice',
+        type: 'grammar',
+        question: 'Yesterday, Mia ___ (visit) the library. Choose the correct past-tense verb.',
+        options: ['visited', 'visits', 'visit', 'visiting'],
+        correctIndex: 0,
+        correctAnswer: 'visited',
+        explanation: 'Yesterday signals the past, so visited is correct.',
+        hint: 'Look for the time word.',
+        skillTag: 'past_tense:regular_ed',
+        difficulty: 'medium',
+        questionMode: 'choice',
+        learningObjectiveId: 'past_tense_basic',
+        assessmentRole: 'practice',
+        sourceContextSpan: 'Yesterday, Mia visited the library.',
+        itemFamilyId: 'family_past_regular_visited',
+        contextId: 'family_past_regular_visited_context_1',
+        ...overrides
+    };
+}
+
+const ITEM_FIXTURES: Record<string, Record<string, unknown>> = {
+    'visit-past-practice': item(),
+    'read-rain-inference': item({
+        id: 'read-rain-inference',
+        type: 'reading',
+        question: 'Read: "Dark clouds filled the sky, so Mia took an umbrella." What can you infer?',
+        options: ['It may rain.', 'It is lunchtime.', 'The bag is empty.', 'The room is warm.'],
+        correctIndex: 0,
+        correctAnswer: 'It may rain.',
+        explanation: 'Dark clouds and an umbrella are clues that it may rain.',
+        skillTag: 'reading_inference:weather',
+        learningObjectiveId: 'reading_inference',
+        sourceContextSpan: 'Dark clouds filled the sky, so Mia took an umbrella.',
+        itemFamilyId: 'family_inference_weather_umbrella',
+        contextId: 'family_inference_weather_umbrella_context_1'
+    }),
+    'walks-present-practice': item({
+        id: 'walks-present-practice',
+        question: 'Every morning, Mia ___ (walk) to the library. Choose the correct verb form.',
+        options: ['walks', 'walk', 'walked', 'walking'],
+        correctIndex: 0,
+        correctAnswer: 'walks',
+        explanation: 'Mia is one person, so the routine verb is walks.',
+        skillTag: 'present_simple:daily_routine',
+        learningObjectiveId: 'present_simple',
+        sourceContextSpan: 'Mia walks to the library every morning.',
+        itemFamilyId: 'family_present_routine_third_person',
+        contextId: 'family_present_routine_third_person_context_1'
+    }),
+    'visit-past-probe': item({
+        id: 'visit-past-probe',
+        question: 'Last Saturday, Leo ___ (visit) the museum. Which verb shows the past event?',
+        correctAnswer: 'visited',
+        options: ['visited', 'visits', 'visit', 'visiting'],
+        explanation: 'Last Saturday signals the past, so visited is correct.',
+        assessmentRole: 'delayed-probe',
+        reviewerStatus: 'system-reviewed',
+        probeStage: 'day-1',
+        sourceContextSpan: 'Last Saturday, Leo visited the museum.',
+        contextId: 'family_past_regular_visited_context_2'
+    }),
+    'read-park-transfer': item({
+        id: 'read-park-transfer',
+        type: 'reading',
+        question: 'Read: "Ava heard thunder and put an umbrella in her bag." What can you infer?',
+        options: ['It may rain.', 'It is sunny.', 'The bag is heavy.', 'Ava is sleepy.'],
+        correctIndex: 0,
+        correctAnswer: 'It may rain.',
+        explanation: 'Thunder and an umbrella support the inference that it may rain.',
+        learningObjectiveId: 'reading_inference',
+        assessmentRole: 'transfer',
+        reviewerStatus: 'educator-approved',
+        transferDistance: 'near',
+        sourceContextSpan: 'Ava heard thunder and put an umbrella in her bag.',
+        itemFamilyId: 'family_inference_thunder_umbrella',
+        contextId: 'family_inference_thunder_umbrella_context_1'
+    })
+};
+
+function pack(overrides: Record<string, unknown> = {}, itemIds: Array<string | Record<string, unknown>> = ['visit-past-practice', 'read-rain-inference', 'walks-present-practice']): Record<string, unknown> {
+    return {
+        format: UNIT_PACK_FORMAT,
+        version: UNIT_PACK_VERSION,
+        packId: 'lost-clockwork-library',
+        title: 'Lost Clockwork Library: Past Tense & Story Clues',
+        titleZh: '失落的发条图书馆：过去时与故事线索',
+        gradeBand: 'upper-primary',
+        createdAt: '2026-12-02T00:00:00.000Z',
+        items: itemIds.map((id) => (typeof id === 'string' ? { ...ITEM_FIXTURES[id] } : { ...id })),
+        ...overrides
+    };
+}
+
+describe('unit pack protocol constants', () => {
+    test('publishes the format, version, and limits the docs promise', () => {
+        expect(UNIT_PACK_FORMAT).toBe('word-quest-unit-pack');
+        expect(UNIT_PACK_VERSION).toBe(1);
+        expect(MAX_UNIT_PACK_JSON_CHARS).toBe(2 * 1024 * 1024);
+        expect(MIN_PACK_ITEMS).toBe(3);
+        expect(MAX_PACK_ITEMS).toBe(60);
+        expect(FORBIDDEN_PACK_KEYS).toEqual(expect.arrayContaining(['apiKey', 'studentName', 'email', 'phone', 'schoolId', 'classroomId', 'password', 'token']));
+    });
+});
+
+describe('validateUnitPack', () => {
+    test('accepts a well-formed reviewed pack and round-trips it through JSON', () => {
+        const built = buildReviewedUnitPack({
+            packId: 'lost-clockwork-library',
+            title: 'Lost Clockwork Library',
+            items: Object.values(ITEM_FIXTURES)
+        });
+
+        const parsed = parseUnitPackJson(serializeUnitPack(built));
+        expect(parsed.valid).toBe(true);
+        expect(parsed.errors).toEqual([]);
+        expect(parsed.quarantined).toEqual([]);
+        expect(parsed.pack).toEqual(built);
+        expect(parsed.pack?.items.map((entry) => entry.id)).toEqual(Object.keys(ITEM_FIXTURES));
+    });
+
+    test('normalises measurement items with zero support, probe stage, and transfer distance defaults', () => {
+        const { pack: valid } = validateUnitPack(pack({}, ['visit-past-practice', 'visit-past-probe', 'read-park-transfer']));
+        expect(valid?.items[0]).toEqual(expect.objectContaining({ assessmentRole: 'practice', supportLevel: 1, attemptKind: 'practice', transferDistance: 'same-context', probeStage: undefined }));
+        expect(valid?.items[1]).toEqual(expect.objectContaining({ assessmentRole: 'delayed-probe', supportLevel: 0, attemptKind: 'review', probeStage: 'day-1', reviewerStatus: 'system-reviewed' }));
+        expect(valid?.items[2]).toEqual(expect.objectContaining({ assessmentRole: 'transfer', supportLevel: 0, attemptKind: 'transfer', transferDistance: 'near', reviewerStatus: 'educator-approved' }));
+    });
+
+    test('rejects non-objects, wrong format/version, missing identity, and non-array items', () => {
+        expect(validateUnitPack(null).errors).toEqual(['not-an-object']);
+        expect(validateUnitPack([]).errors).toEqual(['not-an-object']);
+        expect(validateUnitPack(pack({ format: 'other' })).errors).toContain('unsupported-format');
+        expect(validateUnitPack(pack({ version: 2 })).errors).toContain('unsupported-version');
+        expect(validateUnitPack(pack({ packId: 'Not A Slug!' })).errors).toContain('invalid-pack-id');
+        expect(validateUnitPack(pack({ title: '   ' })).errors).toContain('invalid-title');
+        expect(validateUnitPack(pack({ items: 'nope' })).errors).toContain('items-not-an-array');
+        expect(validateUnitPack(pack({ reviewerStatus: 'rejected' })).errors).toContain('invalid-pack-reviewer-status');
+    });
+
+    test('enforces the item count bounds', () => {
+        expect(validateUnitPack(pack({}, ['visit-past-practice', 'read-rain-inference'])).errors).toContain('too-few-items:2');
+        const tooMany = Array.from({ length: MAX_PACK_ITEMS + 1 }, (_, index) => item({ id: `item-${index}`, contextId: `ctx-${index}` }));
+        expect(validateUnitPack(pack({ items: tooMany })).errors).toContain(`too-many-items:${MAX_PACK_ITEMS + 1}`);
+    });
+
+    test('rejects any pack carrying PII or secret keys, at any depth and regardless of key casing', () => {
+        expect(validateUnitPack(pack({ apiKey: 'sk-sentinel-key' })).errors[0]).toMatch(/^forbidden-key:apiKey@\$$/);
+        expect(validateUnitPack(pack({}, ['visit-past-practice', 'read-rain-inference', 'walks-present-practice'])).valid).toBe(true);
+
+        const nestedPii = pack({ items: [item({ studentName: 'SENTINEL_STUDENT_NAME' }), ITEM_FIXTURES['read-rain-inference'], ITEM_FIXTURES['walks-present-practice']] });
+        const nested = validateUnitPack(nestedPii);
+        expect(nested.valid).toBe(false);
+        expect(nested.errors[0]).toMatch(/^forbidden-key:studentName@\$.items\[0\]$/);
+
+        const snakeCase = validateUnitPack(pack({ items: [ITEM_FIXTURES['visit-past-practice'], ITEM_FIXTURES['read-rain-inference'], item({ api_key: 'x', contextId: 'c3' })] }));
+        expect(snakeCase.errors[0]).toMatch(/^forbidden-key:api_key@\$.items\[2\]$/);
+
+        const deepToken = validateUnitPack(pack({ items: [item({ interactionPayload: { kind: 'listen-first', spokenText: 'Hi.', transcriptHint: 'Hi.', hideTextByDefault: true, token: 'leak' } }), ITEM_FIXTURES['read-rain-inference'], ITEM_FIXTURES['walks-present-practice']] }));
+        expect(deepToken.errors[0]).toMatch(/^forbidden-key:token@\$.items\[0\]\.interactionPayload$/);
+    });
+
+    test('rejects the whole pack when a delayed-probe or transfer item is unreviewed, but accepts reviewed measurement items', () => {
+        const unreviewed = validateUnitPack(pack({}, ['visit-past-practice', item({ ...ITEM_FIXTURES['visit-past-probe'], reviewerStatus: 'unreviewed' }), 'walks-present-practice']));
+        expect(unreviewed.valid).toBe(false);
+        expect(unreviewed.errors).toEqual(['unreviewed-measurement-item:1:visit-past-probe']);
+
+        const inherited = validateUnitPack(pack({}, ['visit-past-practice', item({ ...ITEM_FIXTURES['visit-past-probe'], reviewerStatus: undefined }), 'walks-present-practice']));
+        // Inherits the pack-level educator-edited status, which counts as reviewed.
+        expect(inherited.valid).toBe(true);
+
+        for (const status of ['system-reviewed', 'educator-approved', 'educator-edited']) {
+            const reviewed = validateUnitPack(pack({}, ['visit-past-practice', item({ ...ITEM_FIXTURES['visit-past-probe'], reviewerStatus: status }), 'walks-present-practice']));
+            expect(reviewed.valid).toBe(true);
+        }
+    });
+
+    test('quarantines items with unknown objectives while keeping the rest of the pack usable', () => {
+        const result = validateUnitPack(pack({ items: [item(), item({ id: 'mystery-item', learningObjectiveId: 'subjunctive_mood', contextId: 'c2' }), ITEM_FIXTURES['read-rain-inference'], ITEM_FIXTURES['walks-present-practice']] }));
+
+        expect(result.valid).toBe(true);
+        expect(result.quarantined).toEqual([{ index: 1, itemId: 'mystery-item', reason: 'unknown-objective' }]);
+        expect(result.pack?.items.map((entry) => entry.id)).toEqual(['visit-past-practice', 'read-rain-inference', 'walks-present-practice']);
+        expect(JSON.stringify(result.pack)).not.toContain('mystery-item');
+    });
+
+    test('becomes invalid when quarantines push the pack below the minimum item count', () => {
+        const result = validateUnitPack(pack({ items: [item(), item({ id: 'mystery-item', learningObjectiveId: 'nope', contextId: 'c2' }), item({ id: 'another-mystery', learningObjectiveId: 'nope', contextId: 'c3' })] }));
+        expect(result.valid).toBe(false);
+        expect(result.errors).toContain('too-few-valid-items:1');
+        expect(result.quarantined).toHaveLength(2);
+    });
+
+    test('drops a malformed interaction payload gracefully and keeps the item as a standard question', () => {
+        const result = validateUnitPack(pack({ items: [
+            item({ interactionPayload: { kind: 'spot-fix', tokens: ['Yesterday', 'Mia'], bugIndex: 0, correctFix: 'x', fixOptions: ['x'] } }),
+            ITEM_FIXTURES['read-rain-inference'],
+            ITEM_FIXTURES['walks-present-practice']
+        ] }));
+
+        expect(result.valid).toBe(true);
+        expect(result.quarantined).toEqual([]);
+        expect(result.pack?.items[0].interactionPayload).toBeUndefined();
+        expect(result.warnings).toEqual(['item visit-past-practice: malformed interactionPayload dropped']);
+    });
+
+    test('keeps a valid interaction payload and the gremlin tag', () => {
+        const result = validateUnitPack(pack({ items: [
+            item({
+                questionMode: 'typing',
+                gremlinId: 'clock-thief',
+                interactionPayload: { kind: 'spot-fix', tokens: ['Yesterday', 'Mia', 'visit', 'the', 'library', '.'], bugIndex: 2, correctFix: 'visited', fixOptions: ['visited', 'visits', 'visit'], clueIndex: 0 }
+            }),
+            ITEM_FIXTURES['read-rain-inference'],
+            ITEM_FIXTURES['walks-present-practice']
+        ] }));
+        expect(result.valid).toBe(true);
+        expect(result.pack?.items[0].interactionPayload?.kind).toBe('spot-fix');
+        expect(result.pack?.items[0].gremlinId).toBe('clock-thief');
+    });
+
+    test('quarantines broken answer keys, leaking grammar stems, duplicate ids, and runtime-only roles', () => {
+        const result = validateUnitPack(pack({ items: [
+            ITEM_FIXTURES['visit-past-practice'],
+            item({ id: 'bad-key', correctAnswer: 'visits', contextId: 'c1' }),
+            item({ id: 'leaky', question: 'Read: "Yesterday, Mia visited the library." Complete: Mia ___ the library.', contextId: 'c2' }),
+            item({ id: 'visit-past-practice', contextId: 'dup-but-different-context' }),
+            item({ id: 'runtime-role', assessmentRole: 'immediate-repair', contextId: 'c4' }),
+            ITEM_FIXTURES['read-rain-inference'],
+            ITEM_FIXTURES['walks-present-practice']
+        ] }));
+
+        expect(result.valid).toBe(true);
+        expect(result.quarantined).toEqual([
+            { index: 1, itemId: 'bad-key', reason: 'answer-key-mismatch' },
+            { index: 2, itemId: 'leaky', reason: 'answer-leaking-stem' },
+            { index: 3, itemId: 'visit-past-practice', reason: 'duplicate-item-id' },
+            { index: 4, itemId: 'runtime-role', reason: 'invalid-assessment-role' }
+        ]);
+        expect(result.pack?.items.map((entry) => entry.id)).toEqual(['visit-past-practice', 'read-rain-inference', 'walks-present-practice']);
+    });
+
+    test('quarantines malformed items, bad option sets, and rejected reviewer status', () => {
+        const result = validateUnitPack(pack({ items: [
+            'not an object',
+            item({ id: 'bad-options', options: ['visited', 'visited', 'visit', 'visiting'], contextId: 'c1' }),
+            item({ id: 'three-options', options: ['visited', 'visits', 'visit'], contextId: 'c2' }),
+            item({ id: 'rejected', reviewerStatus: 'rejected', contextId: 'c5' }),
+            ITEM_FIXTURES['read-rain-inference'],
+            ITEM_FIXTURES['walks-present-practice'],
+            ITEM_FIXTURES['visit-past-probe']
+        ] }));
+        expect(result.valid).toBe(true);
+        expect(result.quarantined.map((entry) => entry.reason)).toEqual(['malformed-item', 'invalid-options', 'invalid-options', 'invalid-reviewer-status']);
+    });
+
+    test('warns instead of quarantining when two mechanics share one context', () => {
+        const shared = pack({ items: [item(), item({ id: 'visit-past-build', questionMode: 'typing', contextId: 'family_past_regular_visited_context_1' }), ITEM_FIXTURES['read-rain-inference']] });
+        const result = validateUnitPack(shared);
+        expect(result.valid).toBe(true);
+        expect(result.quarantined).toEqual([]);
+        expect(result.warnings[0]).toMatch(/shares contextId/);
+    });
+
+    test('strips unknown top-level and item-level keys from the valid pack', () => {
+        const result = validateUnitPack(pack({ extraTopLevel: 'x', items: [item({ extraItemKey: 'y' }), ITEM_FIXTURES['read-rain-inference'], ITEM_FIXTURES['walks-present-practice']] }));
+        expect(result.valid).toBe(true);
+        expect(result.pack).not.toHaveProperty('extraTopLevel');
+        expect(result.pack?.items[0]).not.toHaveProperty('extraItemKey');
+    });
+});
+
+describe('parseUnitPackJson', () => {
+    test('rejects oversized payloads before parsing', () => {
+        const huge = 'x'.repeat(MAX_UNIT_PACK_JSON_CHARS + 1);
+        const result = parseUnitPackJson(huge);
+        expect(result.valid).toBe(false);
+        expect(result.errors).toEqual([`too-large:${MAX_UNIT_PACK_JSON_CHARS + 1}`]);
+    });
+
+    test('rejects invalid JSON and non-strings with a precise error', () => {
+        expect(parseUnitPackJson('{ not json').errors).toEqual(['invalid-json']);
+        expect(parseUnitPackJson('null').errors).toEqual(['not-an-object']);
+        expect(parseUnitPackJson(42 as unknown as string).errors).toEqual(['not-a-string']);
+    });
+
+    test('accepts a pack exactly at the size limit boundary structure', () => {
+        const json = serializeUnitPack(buildReviewedUnitPack({ packId: 'size-limit-pack', title: 'T', items: [item(), ITEM_FIXTURES['read-rain-inference'], ITEM_FIXTURES['walks-present-practice']] }));
+        expect(json.length).toBeLessThan(MAX_UNIT_PACK_JSON_CHARS);
+        expect(parseUnitPackJson(json).valid).toBe(true);
+    });
+});
+
+describe('buildReviewedUnitPack', () => {
+    test('stamps format, version, reviewer status, and timestamp', () => {
+        const built = buildReviewedUnitPack({
+            packId: 'teacher-pack',
+            title: 'My Pack',
+            reviewerStatus: 'educator-approved',
+            createdAt: '2026-12-02T00:00:00.000Z',
+            items: [item(), ITEM_FIXTURES['read-rain-inference'], ITEM_FIXTURES['walks-present-practice']]
+        });
+        expect(built).toEqual(expect.objectContaining({
+            format: UNIT_PACK_FORMAT,
+            version: UNIT_PACK_VERSION,
+            packId: 'teacher-pack',
+            reviewerStatus: 'educator-approved',
+            createdAt: '2026-12-02T00:00:00.000Z'
+        }));
+    });
+
+    test('throws a UnitPackValidationError carrying the full result when invalid', () => {
+        let caught: unknown;
+        try {
+            buildReviewedUnitPack({ packId: 'bad', title: 'Bad', items: [item()] });
+        } catch (error) {
+            caught = error;
+        }
+        expect(caught).toBeInstanceOf(UnitPackValidationError);
+        const validation = (caught as UnitPackValidationError).result;
+        expect(validation.valid).toBe(false);
+        expect(validation.errors).toEqual(['too-few-items:1']);
+    });
+});
+
+describe('unitPackToMonsters', () => {
+    test('produces deterministic, positive numeric ids and complete evidence metadata', () => {
+        const built = buildReviewedUnitPack({ packId: 'lost-clockwork-library', title: 'P', createdAt: '2026-12-02T00:00:00.000Z', items: Object.values(ITEM_FIXTURES) });
+        const monsters = unitPackToMonsters(built);
+
+        expect(monsters).toHaveLength(5);
+        monsters.forEach((monster) => {
+            expect(Number.isInteger(monster.id)).toBe(true);
+            expect(monster.id).toBeGreaterThan(0);
+            expect(monster.id).toBe(stableItemId('lost-clockwork-library', (monster as { packItemId: string }).packItemId));
+            expect(monster.options[monster.correct_index]).toBe(monster.correctAnswer);
+            expect(monster.objectiveClassificationStatus).toBe('canonical');
+            expect(monster.reviewerStatus).toBeTruthy();
+            expect(monster.sourceContextSpan).toBeTruthy();
+            expect((monster as { contentPackId: string }).contentPackId).toBe('lost-clockwork-library');
+        });
+        expect(new Set(monsters.map((monster) => monster.id)).size).toBe(monsters.length);
+        expect(monsters.find((monster) => (monster as { packItemId: string }).packItemId === 'visit-past-probe')).toEqual(expect.objectContaining({
+            assessmentRole: 'delayed-probe',
+            supportLevel: 0,
+            probeStage: 'day-1'
+        }));
+    });
+
+    test('stableItemId is deterministic and avoids zero', () => {
+        expect(stableItemId('p', 'a')).toBe(stableItemId('p', 'a'));
+        expect(stableItemId('p', 'a')).not.toBe(stableItemId('p', 'b'));
+        expect(stableItemId('', '')).toBeGreaterThan(0);
+    });
+});
+
+describe('grammar stem leakage guard reuses the T01 detector', () => {
+    test('flags a stem that prints the inflected answer and passes a base-form stem', () => {
+        expect(questionStemLeaksAnswer('Read: "Yesterday, Mia visited the library." Complete: Mia ___ the library.', 'visited')).toBe(true);
+        expect(questionStemLeaksAnswer('Yesterday, Mia ___ (visit) the library.', 'visited')).toBe(false);
+    });
+});
