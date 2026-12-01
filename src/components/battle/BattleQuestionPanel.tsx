@@ -8,7 +8,8 @@ import { TypingQuestion } from '@/components/TypingQuestion';
 import { FillBlankQuestion } from '@/components/FillBlankQuestion';
 import { VoiceInput } from '@/components/VoiceInput';
 import { EvidenceHighlightQuestion } from '@/components/EvidenceHighlightQuestion';
-import type { EvidenceHighlightPayload } from '@/lib/data/questionInteractions';
+import { SpotFixQuestion } from '@/components/SpotFixQuestion';
+import type { EvidenceHighlightPayload, SpotFixPayload } from '@/lib/data/questionInteractions';
 import type { Monster } from '@/store/gameStore';
 import type { translations } from '@/lib/translations';
 import { objectiveTitle, supportLevelLabel } from '@/lib/data/learningObjectives';
@@ -126,6 +127,11 @@ export function BattleQuestionPanel({
     // choice grid, which only appears once the learner finds or reveals a clue.
     const evidencePayload: EvidenceHighlightPayload | null = currentQuestion.interactionPayload?.kind === 'evidence-highlight' &&
         (!currentQuestion.questionMode || currentQuestion.questionMode === 'choice')
+        ? currentQuestion.interactionPayload
+        : null;
+    // Spot & Fix (T04) is a complete two-step productive flow; it replaces the
+    // standard input for any question mode and reports through onTypingAnswer.
+    const spotFixPayload: SpotFixPayload | null = currentQuestion.interactionPayload?.kind === 'spot-fix' && !evidencePayload
         ? currentQuestion.interactionPayload
         : null;
 
@@ -282,6 +288,15 @@ export function BattleQuestionPanel({
                     >
                         {choiceGrid}
                     </EvidenceHighlightQuestion>
+                ) : spotFixPayload ? (
+                    <SpotFixQuestion
+                        payload={spotFixPayload}
+                        t={t}
+                        supportLevel={currentQuestion.supportLevel}
+                        showResult={showResult}
+                        isCorrect={isCorrect}
+                        onAnswer={onTypingAnswer}
+                    />
                 ) : choiceGrid ? (
                     choiceGrid
                 ) : currentQuestion.questionMode === 'typing' ? (

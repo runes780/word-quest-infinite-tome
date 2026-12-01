@@ -388,4 +388,92 @@ describe('BattleQuestionPanel learning metadata', () => {
             expect(screen.getByRole('button', { name: 'It may rain.' })).toBeInTheDocument();
         });
     });
+
+    describe('spot-fix integration', () => {
+        const spotFixQuestion: Monster = {
+            ...bossQuestion,
+            id: 14,
+            isBoss: false,
+            bossStage: undefined,
+            bossTotalStages: undefined,
+            difficulty: 'medium',
+            type: 'grammar',
+            question: 'Yesterday, Mia ___ (visit) the library. Choose the correct past-tense verb.',
+            options: ['visited', 'visits', 'visit', 'visiting'],
+            correct_index: 0,
+            correctAnswer: 'visited',
+            explanation: 'Yesterday signals the past, so visited is correct.',
+            hint: 'Look for the time word.',
+            skillTag: 'past_tense:regular_ed',
+            learningObjectiveId: 'past_tense_basic',
+            questionMode: 'typing',
+            supportLevel: 1,
+            interactionPayload: {
+                kind: 'spot-fix',
+                tokens: ['Yesterday', 'Mia', 'visit', 'the', 'library', '.'],
+                bugIndex: 2,
+                correctFix: 'visited',
+                fixOptions: ['visited', 'visits', 'visit'],
+                clueIndex: 0,
+                gremlinId: 'clock-thief'
+            }
+        };
+
+        const renderPanel = (overrides: Partial<Parameters<typeof BattleQuestionPanel>[0]> = {}) => {
+            const onTypingAnswer = jest.fn();
+            const utils = render(
+                <BattleQuestionPanel
+                    currentQuestion={spotFixQuestion}
+                    t={translations.en}
+                    language="en"
+                    ttsEnabled={false}
+                    showHint={false}
+                    showResult={false}
+                    selectedOption={null}
+                    isCorrect={false}
+                    resultMessage=""
+                    currentMonsterHp={1}
+                    bossShieldProgress={0}
+                    bossComboThreshold={2}
+                    clarityEffect={null}
+                    selfConfidence={undefined}
+                    progressReward={null}
+                    onToggleHint={jest.fn()}
+                    onConfidenceChange={jest.fn()}
+                    onChoiceSelect={jest.fn()}
+                    onTypingAnswer={onTypingAnswer}
+                    onFillBlankAnswer={jest.fn()}
+                    onVoiceAnswer={jest.fn()}
+                    onSpeakQuestion={jest.fn()}
+                    onSpeakExplanation={jest.fn()}
+                    onOpenMentor={jest.fn()}
+                    onNext={jest.fn()}
+                    {...overrides}
+                />
+            );
+            return { ...utils, onTypingAnswer };
+        };
+
+        test('routes a spotted-and-fixed bug through onTypingAnswer instead of the typing input', () => {
+            const { onTypingAnswer } = renderPanel();
+
+            expect(screen.getByTestId('spot-fix')).toBeInTheDocument();
+            expect(screen.getByText('Basic Past Tense')).toBeInTheDocument();
+            expect(screen.queryByTestId('spot-fix-options')).not.toBeInTheDocument();
+
+            fireEvent.click(screen.getByTestId('spot-token-2'));
+            fireEvent.click(screen.getByTestId('spot-option-visited'));
+
+            expect(onTypingAnswer).toHaveBeenCalledWith(true, 'visited');
+        });
+
+        test('shows the corrected sentence alongside the existing feedback drawer', () => {
+            renderPanel({ showResult: true, isCorrect: true, selectedOption: 0, resultMessage: 'Yesterday signals the past.' });
+
+            expect(screen.getByTestId('spot-fixed-token')).toHaveTextContent('visited');
+            expect(screen.getByTestId('spot-result-clue-0')).toHaveTextContent('Yesterday');
+            expect(screen.getByText('Correct answer:')).toBeInTheDocument();
+            expect(screen.getByText('Reusable strategy')).toBeInTheDocument();
+        });
+    });
 });

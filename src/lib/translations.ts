@@ -76,6 +76,19 @@ export const translations = {
                     revealedFeedback: "Here is the proof sentence. Now choose the best answer.",
                     proofLabel: "Proof from the story",
                     progress: "{found} of {total} clues found"
+                },
+                spotFix: {
+                    title: "Spot the Gremlin's bug",
+                    instruction: "One word is wrong. Tap the word that needs fixing.",
+                    gremlinTag: "Gremlin",
+                    clueBadge: "Clue!",
+                    missFeedback: "That word looks fine! Check the verb or cue word.",
+                    bugFound: "Got it! Now fix the bug.",
+                    fixTitle: "Fix the bug",
+                    fixInstruction: "Choose the word that fixes the sentence.",
+                    yourFix: "Your fix",
+                    correctFix: "Correct fix",
+                    fixedSentence: "Fixed sentence"
                 }
             }
         },
@@ -306,6 +319,19 @@ export const translations = {
                     revealedFeedback: "这就是证明句，现在选出最佳答案吧。",
                     proofLabel: "故事里的证据",
                     progress: "已找到 {found}/{total} 条线索"
+                },
+                spotFix: {
+                    title: "找出捣蛋鬼留下的漏洞",
+                    instruction: "有一处词出错了，点一点需要修复的那个词。",
+                    gremlinTag: "捣蛋鬼",
+                    clueBadge: "线索！",
+                    missFeedback: "这个词没问题哦，再看看动词或线索词！",
+                    bugFound: "找到了！现在来修复它。",
+                    fixTitle: "修复漏洞",
+                    fixInstruction: "选出能让句子正确的词。",
+                    yourFix: "你的修复",
+                    correctFix: "正确修复",
+                    fixedSentence: "修复后的句子"
                 }
             }
         },
