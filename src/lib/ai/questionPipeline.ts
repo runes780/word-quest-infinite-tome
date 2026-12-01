@@ -22,6 +22,7 @@ import {
 import { assessQuestionQuality } from '@/lib/data/questionQuality';
 import { normalizeMissionMonsters } from '@/lib/data/missionSanitizer';
 import { fallbackToMonster, getBalancedFallbackQuestions } from '@/lib/data/fallbackQuestions';
+import { replaceFailedMonsters } from '@/lib/data/safetyNet';
 import type { Monster } from '@/store/gameStore';
 
 /** Minimal LLM interface so tests can inject a fake client. */
@@ -356,10 +357,17 @@ export async function generateQuestionPack(
             }
 
             // SAFETY NET: a critic-rejected question that repair could not fix must
-            // never ship. Replace it with a known-good, 1T-grounded fallback-bank
-            // question (self-contained English practice).
+            // never ship. Replace it with a material-grounded template (preferred),
+            // falling back to a known-good fallback-bank question if the template fails.
             if (failedIndices.length > 0) {
-                replaceWithFallbacks(monsters, failedIndices, profile);
+                const replaced = replaceFailedMonsters(monsters, failedIndices, plan, {
+                    allowedSet: profile.vocabulary.allowed,
+                    material,
+                    maxDifficulty: profile.maxQuestionDifficulty,
+                });
+                replaced.forEach((m, i) => {
+                    monsters[i] = m;
+                });
             }
         }
     }
