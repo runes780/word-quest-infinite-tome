@@ -89,6 +89,29 @@ export const translations = {
                     yourFix: "Your fix",
                     correctFix: "Correct fix",
                     fixedSentence: "Fixed sentence"
+                },
+                sentenceBuild: {
+                    title: "Build the sentence",
+                    instruction: "Tap the word tiles in order to build the sentence. No dragging needed.",
+                    lockedLabel: "Locked starter",
+                    trayLabel: "Your sentence",
+                    trayEmpty: "Tap a word tile below to start.",
+                    poolLabel: "Word tiles",
+                    undo: "Undo",
+                    submit: "Check sentence",
+                    submitHint: "Use every tile to check your sentence.",
+                    removeTile: "Remove {tile}",
+                    resultTitle: "Target sentence",
+                    yourSentence: "Your sentence"
+                },
+                listenFirst: {
+                    title: "Listen first",
+                    instruction: "Listen carefully, then answer. Reading the text counts as a clue.",
+                    listen: "Listen",
+                    playSlower: "Play slower",
+                    showText: "Show Text Clue",
+                    textClueLabel: "Text clue",
+                    audioUnavailable: "Audio is not available on this device. Tap \"Show Text Clue\" to read instead."
                 }
             }
         },
@@ -332,6 +355,29 @@ export const translations = {
                     yourFix: "你的修复",
                     correctFix: "正确修复",
                     fixedSentence: "修复后的句子"
+                },
+                sentenceBuild: {
+                    title: "组句",
+                    instruction: "按顺序点击词块拼出句子，不需要拖动。",
+                    lockedLabel: "已锁定的开头",
+                    trayLabel: "你的句子",
+                    trayEmpty: "点击下方词块开始组句。",
+                    poolLabel: "词块",
+                    undo: "撤回",
+                    submit: "检查句子",
+                    submitHint: "用完所有词块后才能检查。",
+                    removeTile: "移除 {tile}",
+                    resultTitle: "目标句子",
+                    yourSentence: "你的句子"
+                },
+                listenFirst: {
+                    title: "先听一听",
+                    instruction: "仔细听，然后作答。查看文字会计为使用线索。",
+                    listen: "播放",
+                    playSlower: "慢速播放",
+                    showText: "显示文字线索",
+                    textClueLabel: "文字线索",
+                    audioUnavailable: "此设备暂不支持朗读，请点击“显示文字线索”阅读。"
                 }
             }
         },

@@ -476,4 +476,114 @@ describe('BattleQuestionPanel learning metadata', () => {
             expect(screen.getByText('Reusable strategy')).toBeInTheDocument();
         });
     });
+
+    describe('sentence-build and listen-first integration', () => {
+        const renderPanel = (currentQuestion: Monster, overrides: Partial<Parameters<typeof BattleQuestionPanel>[0]> = {}) => {
+            const onTypingAnswer = jest.fn();
+            const onChoiceSelect = jest.fn();
+            const onToggleHint = jest.fn();
+            const utils = render(
+                <BattleQuestionPanel
+                    currentQuestion={currentQuestion}
+                    t={translations.en}
+                    language="en"
+                    ttsEnabled={false}
+                    showHint={false}
+                    showResult={false}
+                    selectedOption={null}
+                    isCorrect={false}
+                    resultMessage=""
+                    currentMonsterHp={1}
+                    bossShieldProgress={0}
+                    bossComboThreshold={2}
+                    clarityEffect={null}
+                    selfConfidence={undefined}
+                    progressReward={null}
+                    onToggleHint={onToggleHint}
+                    onConfidenceChange={jest.fn()}
+                    onChoiceSelect={onChoiceSelect}
+                    onTypingAnswer={onTypingAnswer}
+                    onFillBlankAnswer={jest.fn()}
+                    onVoiceAnswer={jest.fn()}
+                    onSpeakQuestion={jest.fn()}
+                    onSpeakExplanation={jest.fn()}
+                    onOpenMentor={jest.fn()}
+                    onNext={jest.fn()}
+                    {...overrides}
+                />
+            );
+            return { ...utils, onTypingAnswer, onChoiceSelect, onToggleHint };
+        };
+
+        test('sentence-build replaces the typing input and reports through onTypingAnswer', () => {
+            const { onTypingAnswer } = renderPanel({
+                ...bossQuestion,
+                id: 15,
+                isBoss: false,
+                bossStage: undefined,
+                bossTotalStages: undefined,
+                difficulty: 'medium',
+                type: 'grammar',
+                question: 'Build the sentence: Yesterday / Mia / visited / the / library / .',
+                options: ['Yesterday Mia visited the library.', 'Mia Yesterday visited the library.', 'Yesterday visited Mia the library.', 'The library visited Yesterday Mia.'],
+                correct_index: 0,
+                correctAnswer: 'Yesterday Mia visited the library.',
+                explanation: 'Yesterday comes first and the verb follows the subject.',
+                skillTag: 'past_tense:regular_ed',
+                learningObjectiveId: 'past_tense_basic',
+                questionMode: 'typing',
+                supportLevel: 2,
+                interactionPayload: {
+                    kind: 'sentence-build',
+                    tiles: ['library', 'Mia', 'visited', 'the', 'Yesterday', '.'],
+                    correctOrder: ['Yesterday', 'Mia', 'visited', 'the', 'library', '.']
+                }
+            });
+
+            expect(screen.getByTestId('sentence-build')).toBeInTheDocument();
+            expect(screen.getByTestId('sentence-tray-4')).toHaveTextContent('Yesterday');
+            [1, 2, 3, 0, 5].forEach((id) => fireEvent.click(screen.getByTestId(`sentence-tile-${id}`)));
+            fireEvent.click(screen.getByTestId('sentence-submit'));
+
+            expect(onTypingAnswer).toHaveBeenCalledWith(true, 'Yesterday Mia visited the library.');
+        });
+
+        test('listen-first wraps the standard choice grid and reveals the text as a hint', () => {
+            const { onChoiceSelect, onToggleHint } = renderPanel({
+                ...bossQuestion,
+                id: 16,
+                isBoss: false,
+                bossStage: undefined,
+                bossTotalStages: undefined,
+                difficulty: 'medium',
+                type: 'grammar',
+                question: 'Listen, then choose the missing preposition.',
+                options: ['at', 'on', 'in', 'under'],
+                correct_index: 0,
+                correctAnswer: 'at',
+                explanation: 'Use at before a clock time.',
+                skillTag: 'preposition_time:at',
+                learningObjectiveId: 'preposition_place_time',
+                questionMode: 'choice',
+                supportLevel: 1,
+                interactionPayload: {
+                    kind: 'listen-first',
+                    spokenText: 'The class starts at nine o’clock.',
+                    transcriptHint: 'The class starts ___ nine o’clock.',
+                    hideTextByDefault: true
+                }
+            });
+
+            expect(screen.getByTestId('listen-first')).toBeInTheDocument();
+            expect(screen.queryByTestId('listen-transcript')).not.toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'at' })).toBeInTheDocument();
+
+            fireEvent.click(screen.getByTestId('listen-show-text'));
+            expect(onToggleHint).toHaveBeenCalledTimes(1);
+            expect(screen.getByTestId('listen-transcript')).toHaveTextContent('The class starts ___ nine o’clock.');
+
+            fireEvent.click(screen.getByRole('button', { name: 'at' }));
+            expect(onChoiceSelect).toHaveBeenCalledWith(0);
+        });
+    });
 });

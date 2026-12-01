@@ -9,7 +9,14 @@ import { FillBlankQuestion } from '@/components/FillBlankQuestion';
 import { VoiceInput } from '@/components/VoiceInput';
 import { EvidenceHighlightQuestion } from '@/components/EvidenceHighlightQuestion';
 import { SpotFixQuestion } from '@/components/SpotFixQuestion';
-import type { EvidenceHighlightPayload, SpotFixPayload } from '@/lib/data/questionInteractions';
+import { SentenceBuilderQuestion } from '@/components/SentenceBuilderQuestion';
+import { ListenFirstQuestion } from '@/components/ListenFirstQuestion';
+import type {
+    EvidenceHighlightPayload,
+    ListenFirstPayload,
+    SentenceBuildPayload,
+    SpotFixPayload
+} from '@/lib/data/questionInteractions';
 import type { Monster } from '@/store/gameStore';
 import type { translations } from '@/lib/translations';
 import { objectiveTitle, supportLevelLabel } from '@/lib/data/learningObjectives';
@@ -134,6 +141,13 @@ export function BattleQuestionPanel({
     const spotFixPayload: SpotFixPayload | null = currentQuestion.interactionPayload?.kind === 'spot-fix' && !evidencePayload
         ? currentQuestion.interactionPayload
         : null;
+    const sentenceBuildPayload: SentenceBuildPayload | null = currentQuestion.interactionPayload?.kind === 'sentence-build' && !evidencePayload && !spotFixPayload
+        ? currentQuestion.interactionPayload
+        : null;
+    // Listen-first (T05) keeps the standard input underneath, so it needs one to exist.
+    const listenFirstPayload: ListenFirstPayload | null = currentQuestion.interactionPayload?.kind === 'listen-first'
+        ? currentQuestion.interactionPayload
+        : null;
 
     const isChoiceMode = !currentQuestion.questionMode || currentQuestion.questionMode === 'choice';
     const choiceGrid = isChoiceMode ? (
@@ -169,6 +183,28 @@ export function BattleQuestionPanel({
             })}
         </div>
     ) : null;
+
+    // Whatever the item's mode would normally render, kept single-sourced so the
+    // listen-first wrapper can present it underneath the audio controls.
+    const standardInput = choiceGrid
+        ? choiceGrid
+        : currentQuestion.questionMode === 'typing'
+            ? (
+                <TypingQuestion
+                    question={currentQuestion}
+                    onAnswer={onTypingAnswer}
+                    disabled={showResult}
+                />
+            )
+            : currentQuestion.questionMode === 'fill-blank'
+                ? (
+                    <FillBlankQuestion
+                        question={currentQuestion}
+                        onAnswer={onFillBlankAnswer}
+                        disabled={showResult}
+                    />
+                )
+                : null;
 
     return (
         <div className="flex flex-col justify-center space-y-6">
@@ -297,21 +333,29 @@ export function BattleQuestionPanel({
                         isCorrect={isCorrect}
                         onAnswer={onTypingAnswer}
                     />
-                ) : choiceGrid ? (
-                    choiceGrid
-                ) : currentQuestion.questionMode === 'typing' ? (
-                    <TypingQuestion
-                        question={currentQuestion}
+                ) : sentenceBuildPayload ? (
+                    <SentenceBuilderQuestion
+                        payload={sentenceBuildPayload}
+                        t={t}
+                        supportLevel={currentQuestion.supportLevel}
+                        showResult={showResult}
+                        isCorrect={isCorrect}
                         onAnswer={onTypingAnswer}
-                        disabled={showResult}
                     />
-                ) : currentQuestion.questionMode === 'fill-blank' ? (
-                    <FillBlankQuestion
-                        question={currentQuestion}
-                        onAnswer={onFillBlankAnswer}
-                        disabled={showResult}
-                    />
-                ) : null}
+                ) : listenFirstPayload && standardInput ? (
+                    <ListenFirstQuestion
+                        payload={listenFirstPayload}
+                        t={t}
+                        language={language}
+                        showHint={showHint}
+                        showResult={showResult}
+                        onRequestTextClue={onToggleHint}
+                    >
+                        {standardInput}
+                    </ListenFirstQuestion>
+                ) : (
+                    standardInput
+                )}
 
                 {clarityEffect && clarityEffect.questionId === currentQuestion.id && (
                     <p className="text-xs text-blue-400 mt-2">{t.battle.clarityActive}</p>
