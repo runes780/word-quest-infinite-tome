@@ -129,7 +129,7 @@ export function SpotFixQuestion({
                                     data-testid={`spot-token-${index}`}
                                     onClick={() => handleToken(index)}
                                     className={cn(
-                                        'inline-flex min-h-[44px] items-center gap-1 rounded-xl border-2 px-3 py-2 text-base font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2',
+                                        'inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-xl border-2 px-3 py-2 text-base font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2',
                                         isMiss
                                             ? 'border-border bg-secondary/70 text-muted-foreground line-through decoration-2 decoration-muted-foreground/50'
                                             : 'border-border bg-card hover:border-amber-500 hover:bg-amber-500/10'
@@ -167,7 +167,7 @@ export function SpotFixQuestion({
                                     data-testid={`spot-option-${option}`}
                                     onClick={() => handleFix(option)}
                                     disabled={answered}
-                                    className="min-h-[44px] rounded-xl border-2 border-border bg-card px-4 py-2 text-base font-semibold transition-colors hover:border-emerald-500 hover:bg-emerald-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-70"
+                                    className="min-h-[44px] min-w-[44px] rounded-xl border-2 border-border bg-card px-4 py-2 text-base font-semibold transition-colors hover:border-emerald-500 hover:bg-emerald-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-70"
                                 >
                                     {option}
                                 </button>
