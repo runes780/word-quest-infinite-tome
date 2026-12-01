@@ -170,7 +170,11 @@ export const buildImmediateRepairQuestion = (
         attemptKind: 'practice',
         causeTag: question.causeTag,
         isImmediateRepair: true,
-        sourceContextSpan: repairSourceContextSpan(question)
+        sourceContextSpan: repairSourceContextSpan(question),
+        learningRunId: question.learningRunId,
+        learningRunNodeId: question.learningRunNodeId,
+        learningRunEncounterType: question.learningRunEncounterType,
+        learningRunStrategyId: question.learningRunStrategyId
     }, index);
 };
 

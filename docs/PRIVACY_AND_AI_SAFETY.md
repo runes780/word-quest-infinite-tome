@@ -19,6 +19,7 @@ Current local data can include:
 - mission history, mistakes, study actions, and consistency checks
 - local API request metrics such as retries, rate-limit hits, latency, and errors
 - local settings and recovery snapshots
+- an optional 24-hour Evidence Expedition snapshot containing minimized route state, canonical objective IDs, stable content-family IDs, strategy choice, and aggregate encounter outcomes
 
 Current public development workflows must not include:
 
@@ -42,7 +43,7 @@ Depending on the feature a user explicitly invokes, provider input can include:
 - aggregate session score plus answer evidence needed for the optional AI debrief
 - the current study context for an optional endless-wave refill
 
-Provider requests do not include IndexedDB tables, browser profiles, guardian-dashboard records, report exports, API request metrics, optional self-confidence evidence, scaffold-decision fields, answer-level hint-use evidence, or unrelated localStorage fields. Adding any such field requires a separate privacy review, documentation update, and tests.
+Provider requests do not include IndexedDB tables, browser profiles, guardian-dashboard records, report exports, API request metrics, optional self-confidence evidence, scaffold-decision fields, answer-level hint-use evidence, Evidence Expedition IDs/state, or unrelated localStorage fields. Adding any such field requires a separate privacy review, documentation update, and tests.
 
 Provider requests should:
 
@@ -85,6 +86,22 @@ The project uses browser-local persistence such as IndexedDB and localStorage. T
 - browser-local data is accessible to the local user profile and should be treated as sensitive
 - report exports and screenshots can reveal learning behavior even without a cloud database
 - schema changes must preserve consistency across learning events, FSRS cards, mastery records, history, dashboard summaries, and reports
+
+### Evidence Expedition Snapshot
+
+The experimental run map uses `word-quest-learning-run`, a separate versioned localStorage snapshot:
+
+- it expires after 24 hours and is cleared on finish or abandon;
+- it rejects malformed, future-version, time-invalid, and impossible state transitions;
+- plan IDs are hashed before storage;
+- free-form plan titles, rationales, task evidence, question text, source material, answer text, learner identity, and provider credentials are not stored;
+- practice steps are rebuilt through an explicit field allowlist, so unexpected runtime properties are discarded rather than serialized;
+- only canonical objective/route metadata, stable reviewed-content identifiers, strategy choice, and aggregate outcomes remain;
+- optional `learningRunId`, `learningRunNodeId`, `learningRunEncounterType`, and `learningRunStrategyId` fields are written to local answer/session events for traceability but are excluded from AI report prompts.
+
+This snapshot is not cloud sync and is not included in the IndexedDB backup. Later unification with battle recovery requires a new compatibility and privacy review.
+
+Evidence Expedition keeps repeated same-question events for auditability, but the same question hash cannot advance objective mastery more than once inside a 24-hour run-mode window. This bounded gate adds no identity field, table, index, or remote telemetry.
 
 ### IndexedDB Backup and Restore
 

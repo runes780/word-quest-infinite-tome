@@ -9,14 +9,28 @@ import { ParentDashboard } from '@/components/ParentDashboard';
 import { SettingsModal } from '@/components/SettingsModal';
 import { useGameStore } from '@/store/gameStore';
 import { useSettingsStore } from '@/store/settingsStore';
+import { LearningRunMap } from '@/components/LearningRunMap';
 
 export function PlayableApp() {
-  const { questions } = useGameStore();
+  const {
+    questions,
+    activeLearningRun,
+    learningRunHydrated,
+    hydrateLearningRun
+  } = useGameStore();
   const { language } = useSettingsStore();
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, [questions.length]);
+
+  useEffect(() => {
+    hydrateLearningRun();
+  }, [hydrateLearningRun]);
+
+  useEffect(() => {
+    document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
+  }, [language]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -49,8 +63,14 @@ export function PlayableApp() {
         </header>
 
         <div className="flex-1 flex flex-col justify-center">
-          {questions.length > 0 ? (
+          {!learningRunHydrated ? (
+            <div className="mx-auto rounded-2xl border border-border/60 bg-card/70 px-5 py-4 text-sm font-semibold text-muted-foreground">
+              {language === 'zh' ? '正在读取本地学习状态…' : 'Loading local learning state…'}
+            </div>
+          ) : questions.length > 0 ? (
             <BattleInterface />
+          ) : activeLearningRun ? (
+            <LearningRunMap />
           ) : (
             <InputSection />
           )}

@@ -99,6 +99,14 @@ export function buildUserAnswer({
             }
             : {}),
         ...(question.isImmediateRepair ? { isImmediateRepair: true } : {}),
+        ...(question.learningRunId
+            ? {
+                learningRunId: question.learningRunId,
+                learningRunNodeId: question.learningRunNodeId,
+                learningRunEncounterType: question.learningRunEncounterType,
+                learningRunStrategyId: question.learningRunStrategyId
+            }
+            : {}),
         ...(progressReward ? { progressReward } : {})
     };
 }
@@ -150,7 +158,15 @@ export function buildAnswerLearningEvidence({
         scaffoldTransition: scaffoldDecision?.transition,
         scaffoldReason: scaffoldDecision?.reason,
         nextSupportLevel: scaffoldDecision?.nextSupportLevel,
-        nextAttemptKind: scaffoldDecision?.nextAttemptKind
+        nextAttemptKind: scaffoldDecision?.nextAttemptKind,
+        ...(question.learningRunId
+            ? {
+                learningRunId: question.learningRunId,
+                learningRunNodeId: question.learningRunNodeId,
+                learningRunEncounterType: question.learningRunEncounterType,
+                learningRunStrategyId: question.learningRunStrategyId
+            }
+            : {})
     };
     const questionData: ReviewQuestionData = {
         question: question.question,

@@ -23,6 +23,8 @@ import {
     BattleNotifications,
     FlyingCoinBurst
 } from './battle/BattleOverlays';
+import { Route, ShieldCheck } from 'lucide-react';
+import { learningRunNodeDisplayCopy } from './LearningRunMap';
 
 export function BattleInterface() {
     const {
@@ -52,7 +54,8 @@ export function BattleInterface() {
         reviewRiskBySkill,
         recentMistakeBySkill,
         masteryCelebrations,
-        dismissMasteryCelebration
+        dismissMasteryCelebration,
+        activeLearningRun
 
     } = useGameStore();
 
@@ -85,6 +88,14 @@ export function BattleInterface() {
     const activeMasteryCelebration = masteryCelebrations[0] || null;
 
     const currentQuestion = questions[currentIndex];
+    const activeLearningRunNode = activeLearningRun?.selectedNodeId
+        ? activeLearningRun.stages
+            .flatMap((stage) => stage.nodes)
+            .find((node) => node.id === activeLearningRun.selectedNodeId)
+        : undefined;
+    const activeLearningRunNodeCopy = activeLearningRunNode
+        ? learningRunNodeDisplayCopy(activeLearningRunNode, language === 'zh')
+        : null;
     const queueUnlockedAchievements = () => {
         const unlocked = getPendingAchievements();
         if (unlocked.length > 0) {
@@ -186,22 +197,52 @@ export function BattleInterface() {
 
     return (
         <div className="w-full max-w-4xl mx-auto p-4">
-            <BattleHud
-                health={health}
-                maxHealth={maxHealth}
-                playerStats={playerStats}
-                score={score}
-                currentIndex={currentIndex}
-                totalQuestions={questions.length}
-                goldScale={goldScale}
-                inventory={inventory}
-                knowledgeCardsCount={knowledgeCards.length}
-                rootFragments={rootFragments}
-                fragmentsUntilCraft={fragmentsUntilCraft}
-                shopLabel={t.shop.title}
-                onOpenShop={() => setShowShop(true)}
-                t={t}
-            />
+            {activeLearningRun && activeLearningRunNode && activeLearningRunNodeCopy ? (
+                <div className="mb-6 rounded-2xl border border-primary/30 bg-primary/10 p-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="min-w-0">
+                            <p className="flex items-center gap-2 text-xs font-black uppercase tracking-[0.16em] text-primary">
+                                <Route className="h-4 w-4" />
+                                {language === 'zh' ? '证据远征遭遇' : 'Evidence Expedition encounter'}
+                            </p>
+                            <h2 className="mt-1 text-lg font-black text-foreground">{activeLearningRunNodeCopy.title}</h2>
+                            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                                {activeLearningRunNodeCopy.evidenceBoundary}
+                            </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2 rounded-xl bg-background/70 px-3 py-2 text-xs font-black text-foreground">
+                            <ShieldCheck className="h-4 w-4 text-primary" />
+                            <span>
+                                {language === 'zh' ? '遭遇' : 'Encounter'} {activeLearningRun.completedNodeIds.length + 1}/{activeLearningRun.stages.length}
+                                {' · '}
+                                {language === 'zh' ? '题目' : 'Item'} {currentIndex + 1}/{questions.length}
+                            </span>
+                        </div>
+                    </div>
+                    <p className="mt-3 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-800 dark:text-amber-200">
+                        {language === 'zh'
+                            ? '答错会开启支架修复，不扣生命或金币。'
+                            : 'A miss opens supported repair. It does not cost health or gold.'}
+                    </p>
+                </div>
+            ) : (
+                <BattleHud
+                    health={health}
+                    maxHealth={maxHealth}
+                    playerStats={playerStats}
+                    score={score}
+                    currentIndex={currentIndex}
+                    totalQuestions={questions.length}
+                    goldScale={goldScale}
+                    inventory={inventory}
+                    knowledgeCardsCount={knowledgeCards.length}
+                    rootFragments={rootFragments}
+                    fragmentsUntilCraft={fragmentsUntilCraft}
+                    shopLabel={t.shop.title}
+                    onOpenShop={() => setShowShop(true)}
+                    t={t}
+                />
+            )}
 
             <BattleGeneratingBanner visible={isGeneratingMore} label={t.battle.summoning} />
 
@@ -237,7 +278,7 @@ export function BattleInterface() {
                     bossComboThreshold={BOSS_COMBO_THRESHOLD}
                     clarityEffect={clarityEffect}
                     selfConfidence={selfConfidence}
-                    progressReward={progressReward}
+                    progressReward={activeLearningRun ? null : progressReward}
                     scaffoldDecision={scaffoldDecision}
                     onToggleHint={toggleHint}
                     onConfidenceChange={setSelfConfidence}
@@ -263,24 +304,29 @@ export function BattleInterface() {
                 }}
             />
 
-            <ShopModal
-                isOpen={showShop}
-                onClose={() => setShowShop(false)}
-            />
-
-            <RewardScreen />
-            <FlyingCoinBurst coins={flyingCoins} />
-            <BattleInventoryBar
-                inventory={inventory}
-                emptyLabel={t.battle.inventoryEmpty}
-                onUseItem={consumeItem}
-            />
-            <BattleNotifications
-                activeAchievement={activeAchievement}
-                onCloseAchievement={() => setAchievementQueue((previous) => previous.slice(1))}
-                activeMasteryCelebration={activeMasteryCelebration}
-                language={language}
-            />
+            {!activeLearningRun && (
+                <>
+                    <ShopModal
+                        isOpen={showShop}
+                        onClose={() => setShowShop(false)}
+                    />
+                    <RewardScreen />
+                    <FlyingCoinBurst coins={flyingCoins} />
+                    <BattleInventoryBar
+                        inventory={inventory}
+                        emptyLabel={t.battle.inventoryEmpty}
+                        onUseItem={consumeItem}
+                    />
+                </>
+            )}
+            {!activeLearningRun && (
+                <BattleNotifications
+                    activeAchievement={activeAchievement}
+                    onCloseAchievement={() => setAchievementQueue((previous) => previous.slice(1))}
+                    activeMasteryCelebration={activeMasteryCelebration}
+                    language={language}
+                />
+            )}
         </div >
     );
 }

@@ -151,4 +151,43 @@ describe('answer learning evidence contract', () => {
         }));
         expect(JSON.stringify(evidence)).not.toMatch(/student|school|guardian|email/i);
     });
+
+    test('keeps run traceability in local evidence without adding identity', () => {
+        const runQuestion: Monster = {
+            ...question,
+            learningRunId: 'learning_run_public_fixture',
+            learningRunNodeId: 'node_public_fixture',
+            learningRunEncounterType: 'challenge',
+            learningRunStrategyId: 'recall-compass'
+        };
+        const answer = buildUserAnswer({
+            question: runQuestion,
+            selectedOption: 'orchard',
+            result: 'correct',
+            questionHash: 'hash_public_fixture'
+        });
+        const evidence = buildAnswerLearningEvidence({
+            question: runQuestion,
+            selectedOption: 'orchard',
+            result: 'correct',
+            questionHash: 'hash_public_fixture',
+            responseLatencyMs: 850,
+            source: 'battle',
+            isCritical: false
+        });
+
+        expect(answer).toEqual(expect.objectContaining({
+            learningRunId: 'learning_run_public_fixture',
+            learningRunNodeId: 'node_public_fixture',
+            learningRunEncounterType: 'challenge',
+            learningRunStrategyId: 'recall-compass'
+        }));
+        expect(evidence.learningEvent).toEqual(expect.objectContaining({
+            learningRunId: 'learning_run_public_fixture',
+            learningRunNodeId: 'node_public_fixture',
+            learningRunEncounterType: 'challenge',
+            learningRunStrategyId: 'recall-compass'
+        }));
+        expect(JSON.stringify(evidence)).not.toMatch(/studentName|guardianEmail|schoolName/i);
+    });
 });

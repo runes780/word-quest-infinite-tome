@@ -7,6 +7,7 @@ import {
     MENTOR_SYSTEM_PROMPT,
     REPORT_SYSTEM_PROMPT
 } from '@/lib/ai/prompts';
+import type { UserAnswer } from '@/store/gameStore';
 
 describe('Prompt Generators', () => {
     test('generateLevelPrompt includes input text', () => {
@@ -145,7 +146,7 @@ The fox runs under the pine tree.
     });
 
     test('generateReportPrompt keeps analysis payload compact for large sessions', () => {
-        const history = Array.from({ length: 60 }, (_, index) => ({
+        const history: UserAnswer[] = Array.from({ length: 60 }, (_, index) => ({
             questionId: index + 1,
             questionText: `Very long generated question ${index + 1} `.repeat(12),
             userChoice: index % 3 === 0 ? 'wrong answer with extra text' : 'correct answer with extra text',
@@ -167,7 +168,11 @@ The fox runs under the pine tree.
             scaffoldTransition: 'hold' as const,
             scaffoldReason: 'collect-more-evidence' as const,
             nextSupportLevel: 2 as const,
-            nextAttemptKind: 'practice' as const
+            nextAttemptKind: 'practice' as const,
+            learningRunId: `learning-run-${index}`,
+            learningRunNodeId: `node-${index}`,
+            learningRunEncounterType: 'practice' as const,
+            learningRunStrategyId: 'recall-compass' as const
         }));
 
         const prompt = generateReportPrompt(400, 60, history);
@@ -180,6 +185,9 @@ The fox runs under the pine tree.
         expect(prompt).not.toContain('hintUsed');
         expect(prompt).not.toContain('scaffoldTransition');
         expect(prompt).not.toContain('scaffoldReason');
+        expect(prompt).not.toContain('learning-run-0');
+        expect(prompt).not.toContain('node-0');
+        expect(prompt).not.toContain('recall-compass');
         expect(prompt).not.toContain('synthetic-0');
         expect(prompt).not.toContain('Very long generated question 1 Very long generated question 1 Very long generated question 1');
     });

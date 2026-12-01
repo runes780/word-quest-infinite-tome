@@ -30,6 +30,7 @@
     "lint": "node ./node_modules/eslint/bin/eslint.js",
     "test": "node ./node_modules/jest/bin/jest.js",
     "test:eval": "node ./node_modules/jest/bin/jest.js --runInBand src/lib/data/generatedContentEval.test.ts",
+    "test:sim": "node ./node_modules/jest/bin/jest.js --runInBand src/lib/data/learningRunSimulation.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

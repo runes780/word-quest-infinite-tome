@@ -28,6 +28,29 @@ This repository is not a generic Next.js demo. It is a working prototype of reus
 
 The project is serious but early-stage. It does not claim school deployment, production users, downloads, or measured learning impact.
 
+## Epic Evolution: Evidence Expedition
+
+The current product direction is an experimental, evidence-centered learning roguelite. A three-stage **Evidence Expedition** now turns the local daily plan into visible route choices:
+
+- two deterministic encounter choices per stage;
+- an explicit strategy decision after the first encounter;
+- errors that open supported repair instead of costing health or gold;
+- no run-mode XP, gold, streak, achievement, or mastery-celebration farming;
+- scheduled review and transfer nodes that retain their existing evidence gates;
+- a final summary that keeps supported, independent, delayed, repair, and transfer observations separate.
+
+The slice is deliberately smaller than a full deckbuilder. It tests whether meaningful route and support choices can make learning evidence part of the game itself before introducing a large card pool or more progression systems. AI remains optional and the route uses reviewed local content when offline.
+
+Program artifacts:
+
+- [current-state audit](docs/EPIC_EVOLUTION/CURRENT_STATE_AUDIT.md)
+- [research and inspiration log](docs/EPIC_EVOLUTION/RESEARCH_AND_INSPIRATION.md)
+- [product vision](docs/EPIC_EVOLUTION/PRODUCT_VISION.md)
+- [game-system design](docs/EPIC_EVOLUTION/GAME_SYSTEM_DESIGN.md)
+- [technical architecture](docs/EPIC_EVOLUTION/TECHNICAL_ARCHITECTURE.md)
+- [milestone roadmap](docs/EPIC_EVOLUTION/MILESTONE_ROADMAP.md)
+- [decision log](docs/EPIC_EVOLUTION/DECISION_LOG.md)
+
 ## Open Source Maintainer Support
 
 This repository is prepared for open-source maintainer support and Codex-assisted maintenance workflows:
@@ -46,6 +69,7 @@ These materials are intended to make maintenance work visible without claiming a
 
 | Feature | Current status | Notes |
 | --- | --- | --- |
+| Evidence Expedition | Implemented M1 vertical slice, experimental | A seeded pure state machine turns the local practice plan into three branching encounters, one route-strategy choice, error-triggered repair, refresh recovery, and an evidence-bounded summary. A 500-seed simulation and mobile Playwright flow test completion, recovery, transfer eligibility, and bounded length. |
 | Game-based vocabulary battles | Implemented | Learners answer vocabulary, grammar, and reading questions through RPG-style battle encounters, rewards, mastery celebrations, and multiple question modes. |
 | SRS / FSRS review loop | Implemented, evolving | `ts-fsrs` powers local review scheduling and answers “when should this item reappear?”. A normal SRS answer is not automatically labeled delayed-retention evidence. |
 | Evidence-calibrated objective mastery | Implemented v2, experimental | Versioned registered objectives keep supported, independent, 24h/7d delayed, and fresh-context transfer evidence separate. Unknown objectives are quarantined; mastery requires qualified delayed and transfer evidence. |
@@ -56,8 +80,8 @@ These materials are intended to make maintenance work visible without claiming a
 | Daily Challenges / Questline | Partially implemented | Daily challenges and weekly learning tasks exist. Richer questline design remains on the roadmap. |
 | Teacher / Guardian Dashboard | Implemented as local dashboard | The dashboard separates independent, delayed, and transfer evidence, hides objective percentages until enough qualified attempts exist, and provides a local AI-content approval/rejection queue. Approval makes an item eligible for measurement; it never means the learner mastered it. |
 | AI-assisted question generation | Implemented, optional | A provider-neutral adapter supports DeepSeek, OpenRouter, and OpenAI maintainer experiments. The plan → generate → critique pipeline applies lexical grounding, source-span checks, answer-integrity and age-appropriateness gates, bounded repair, and safe local fallback packs. |
-| Browser E2E | Implemented in CI | Playwright covers provider failure → fallback mission → six-question battle → report evidence → IndexedDB persistence → SRS dashboard. |
-| Offline recovery and local persistence | Implemented | Dexie/IndexedDB schema v15 stores learning evidence and local content reviews. Versioned backups transactionally cover every table; migration tests conservatively downgrade legacy unsupported mastery and reject future/corrupt files before writes. No cloud sync is implemented. |
+| Browser E2E | Implemented in CI | Playwright covers provider failure → fallback battle → report → IndexedDB → SRS, plus a 390px three-stage offline expedition with error repair, strategy selection, honest summary, and no horizontal overflow. |
+| Offline recovery and local persistence | Implemented | Dexie/IndexedDB schema v15 stores learning evidence and local content reviews. A separate versioned, identity-minimized 24-hour run snapshot restores an interrupted expedition; malformed, expired, impossible, and future snapshots are rejected. No cloud sync is implemented. |
 | API stability monitoring | Implemented locally | Provider request attempts, retries, rate-limit hits, latency, and success/error outcomes can be logged and shown in the dashboard. |
 
 ## Architecture Overview
@@ -71,6 +95,9 @@ flowchart TD
     Generator --> Critic["Critic + deterministic quality gate"]
     Critic --> Sanitizer["Mission sanitizer and fallback questions"]
     Sanitizer --> Battle["Battle loop"]
+    Input --> Run["Seeded Evidence Expedition"]
+    Run --> Map["Branching route + strategy choice"]
+    Map --> Battle
     Input --> Daily["Daily challenge"]
     Input --> SRS["SRS review dashboard"]
 
@@ -156,6 +183,8 @@ Run quality checks:
 ```bash
 npm run lint
 npm test
+npm run test:eval
+npm run test:sim
 npm run build
 npm run test:e2e
 ```
