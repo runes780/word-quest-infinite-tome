@@ -113,6 +113,16 @@ export const translations = {
                     textClueLabel: "Text clue",
                     audioUnavailable: "Audio is not available on this device. Tap \"Show Text Clue\" to read instead."
                 }
+            },
+            companion: {
+                name: "Lumi",
+                role: "Tome Sprite",
+                moods: {
+                    curious: { label: "Curious", message: "Look for the clue word first!" },
+                    celebrating: { label: "Celebrating", message: "Nice catch! You used the clue!" },
+                    encouraging: { label: "Encouraging", message: "That Gremlin is sneaky! Look at the highlighted clue and try a repair round." },
+                    proud: { label: "Proud", message: "Page restored! You checked the clues and fixed the bug." }
+                }
             }
         },
         shop: {
@@ -378,6 +388,16 @@ export const translations = {
                     showText: "显示文字线索",
                     textClueLabel: "文字线索",
                     audioUnavailable: "此设备暂不支持朗读，请点击“显示文字线索”阅读。"
+                }
+            },
+            companion: {
+                name: "小墨",
+                role: "书灵",
+                moods: {
+                    curious: { label: "好奇", message: "先找找线索词！" },
+                    celebrating: { label: "庆祝", message: "抓得真准！你用上了线索！" },
+                    encouraging: { label: "鼓励", message: "捣蛋鬼真狡猾！看看高亮的线索，我们马上修复这一页！" },
+                    proud: { label: "自豪", message: "书页修复完成！你找出了线索，还修好了漏洞！" }
                 }
             }
         },
