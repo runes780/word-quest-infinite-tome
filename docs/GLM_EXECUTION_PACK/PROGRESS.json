@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "branch": "feat/edtech-joy-studio",
+  "baseCommit": "7cf90d7",
+  "maxAttemptsPerTask": 3,
+  "updatedAt": "2026-12-01T23:45:00+08:00",
+  "tasks": [
+    { "id": "T01", "wave": 1, "title": "Fix answer-leaking prompts in controlled content pack", "dependsOn": [], "status": "pending", "attempts": 0, "commit": null, "notes": "" },
+    { "id": "T02", "wave": 1, "title": "Add structured interaction payloads and validators", "dependsOn": ["T01"], "status": "pending", "attempts": 0, "commit": null, "notes": "" },
+    { "id": "T03", "wave": 1, "title": "Build EvidenceHighlightQuestion component", "dependsOn": ["T02"], "status": "pending", "attempts": 0, "commit": null, "notes": "" },
+    { "id": "T04", "wave": 1, "title": "Build SpotFixQuestion component", "dependsOn": ["T02"], "status": "pending", "attempts": 0, "commit": null, "notes": "" },
+    { "id": "T05", "wave": 1, "title": "Build SentenceBuilderQuestion and ListenFirstQuestion", "dependsOn": ["T02"], "status": "pending", "attempts": 0, "commit": null, "notes": "" },
+    { "id": "T06", "wave": 2, "title": "Build TomeCompanion mascot and Misconception Gremlin registry", "dependsOn": ["T01"], "status": "pending", "attempts": 0, "commit": null, "notes": "" },
+    { "id": "T07", "wave": 2, "title": "Upgrade BattleHud progress bar and BattleQuestionPanel feedback drawer", "dependsOn": ["T03", "T04", "T05", "T06"], "status": "pending", "attempts": 0, "commit": null, "notes": "" },
+    { "id": "T08", "wave": 2, "title": "Upgrade winding LearningRunMap and build StoryCodexModal", "dependsOn": ["T06"], "status": "pending", "attempts": 0, "commit": null, "notes": "" },
+    { "id": "T09", "wave": 3, "title": "Implement versioned .wqpack.json unit pack validator", "dependsOn": ["T02"], "status": "pending", "attempts": 0, "commit": null, "notes": "" },
+    { "id": "T10", "wave": 3, "title": "Author Golden Upper-Primary Unit Pack and wire run adapter", "dependsOn": ["T01", "T06", "T09"], "status": "pending", "attempts": 0, "commit": null, "notes": "" },
+    { "id": "T11", "wave": 3, "title": "Build EducatorPackStudio and zero-key student pack import", "dependsOn": ["T08", "T09", "T10"], "status": "pending", "attempts": 0, "commit": null, "notes": "" },
+    { "id": "T12", "wave": 3, "title": "Build privacy-safe classroom receipt and class heatmap panel", "dependsOn": ["T09"], "status": "pending", "attempts": 0, "commit": null, "notes": "" },
+    { "id": "T13", "wave": 4, "title": "Extract AdultThreeQuestionsCard and mount Educator tabs", "dependsOn": ["T11", "T12"], "status": "pending", "attempts": 0, "commit": null, "notes": "" },
+    { "id": "T14", "wave": 4, "title": "Add full E2E browser tests, docs sync, and 6-command release gate", "dependsOn": ["T07", "T08", "T10", "T11", "T12", "T13"], "status": "pending", "attempts": 0, "commit": null, "notes": "" }
+  ]
+}

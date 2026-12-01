@@ -47,3 +47,4 @@ next-env.d.ts
 
 # local scratch / system backups (never commit)
 /.backups/
+/docs/GLM_EXECUTION_PACK/logs/
