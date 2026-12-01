@@ -11,9 +11,12 @@ import {
     serializeUnitPack,
     stableItemId,
     unitPackToMonsters,
-    validateUnitPack
+    validateUnitPack,
+    type BuildReviewedUnitPackInput
 } from './unitPack';
 import { questionStemLeaksAnswer } from './controlledContentPack';
+import { canonicalizeObjectiveForQuestion, isObjectiveAlignedTask, validateLearningTaskContract } from './learningTaskContract';
+import { applyLearningMetadataForSource } from '@/store/modules/questionFlow';
 
 function item(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     return {
@@ -368,6 +371,40 @@ describe('unitPackToMonsters', () => {
         expect(stableItemId('p', 'a')).toBe(stableItemId('p', 'a'));
         expect(stableItemId('p', 'a')).not.toBe(stableItemId('p', 'b'));
         expect(stableItemId('', '')).toBeGreaterThan(0);
+    });
+
+    test('locks each reviewed objective with an aligned task contract so generic mechanic stems are never re-inferred', () => {
+        const packItems = pack({ items: [
+            item({ id: 'generic-spot-fix', questionMode: 'typing', question: 'One word is wrong. Tap the word that needs fixing, then choose the right word.', contextId: 'c1', interactionPayload: { kind: 'spot-fix', tokens: ['Yesterday', 'Mia', 'visit', 'the', 'library', '.'], bugIndex: 2, correctFix: 'visited', fixOptions: ['visited', 'visits', 'visit', 'visiting'], clueIndex: 0 } }),
+            item({ id: 'generic-build', questionMode: 'typing', question: 'Put the word tiles in order to rebuild the sentence.', contextId: 'c2', learningObjectiveId: 'present_simple', correctAnswer: 'walks', options: ['walks', 'walk', 'walked', 'walking'], interactionPayload: { kind: 'sentence-build', tiles: ['walks', 'Mia', 'Every', 'morning', '.'], correctOrder: ['Every', 'morning', 'Mia', 'walks', '.'] } }),
+            ITEM_FIXTURES['read-rain-inference']
+        ] });
+        const built = buildReviewedUnitPack({ ...packItems, reviewerStatus: 'system-reviewed' } as BuildReviewedUnitPackInput);
+
+        unitPackToMonsters(built).forEach((monster) => {
+            expect(monster.learningTask).toEqual(expect.objectContaining({ schemaVersion: 1, measurementEligibility: 'objective-evidence' }));
+            expect(validateLearningTaskContract(monster)).toEqual({ accepted: true, reasons: [] });
+            expect(isObjectiveAlignedTask(monster)).toBe(true);
+            // Without the contract the store would infer `vocab_context_meaning` from the word "word".
+            expect(canonicalizeObjectiveForQuestion({ suggestedObjectiveId: monster.learningObjectiveId, skillTag: monster.skillTag, type: monster.type, question: monster.question, sourceContextSpan: monster.sourceContextSpan, learningTask: monster.learningTask }).objectiveId).toBe(monster.learningObjectiveId);
+            expect(applyLearningMetadataForSource(monster, 'battle').learningObjectiveId).toBe(monster.learningObjectiveId);
+        });
+
+        const spotFix = unitPackToMonsters(built).find((monster) => (monster as { packItemId: string }).packItemId === 'generic-spot-fix')!;
+        expect(spotFix.learningTask).toEqual(expect.objectContaining({ targetFacet: 'grammar-form', cognitiveAction: 'transform-form', contextRelation: 'same-source', encounterRole: 'skirmish' }));
+        const build = unitPackToMonsters(built).find((monster) => (monster as { packItemId: string }).packItemId === 'generic-build')!;
+        expect(build.learningTask).toEqual(expect.objectContaining({ targetFacet: 'grammar-form', cognitiveAction: 'transform-form' }));
+        const inference = unitPackToMonsters(built).find((monster) => (monster as { packItemId: string }).packItemId === 'read-rain-inference')!;
+        expect(inference.learningTask).toEqual(expect.objectContaining({ targetFacet: 'reading-inference', cognitiveAction: 'infer' }));
+    });
+
+    test('gives measurement items changed-context relations and matching encounter roles', () => {
+        const monsters = unitPackToMonsters(buildReviewedUnitPack({ packId: 'roles-pack', title: 'Roles', items: [ITEM_FIXTURES['visit-past-probe'], ITEM_FIXTURES['read-park-transfer'], ITEM_FIXTURES['walks-present-practice']] }));
+        const byId = new Map(monsters.map((monster) => [(monster as { packItemId: string }).packItemId, monster]));
+        expect(byId.get('visit-past-probe')?.learningTask).toEqual(expect.objectContaining({ contextRelation: 'varied-source', encounterRole: 'scout' }));
+        expect(byId.get('read-park-transfer')?.learningTask).toEqual(expect.objectContaining({ contextRelation: 'novel-source', encounterRole: 'boss' }));
+        expect(byId.get('walks-present-practice')?.learningTask).toEqual(expect.objectContaining({ contextRelation: 'same-source', encounterRole: 'skirmish' }));
+        monsters.forEach((monster) => expect(validateLearningTaskContract(monster).accepted).toBe(true));
     });
 });
 

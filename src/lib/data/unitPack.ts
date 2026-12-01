@@ -7,10 +7,18 @@ import type {
 } from './learningEvidenceContract';
 import {
     OBJECTIVE_CATALOG_VERSION,
+    getLearningObjective,
     isKnownObjectiveId,
     type LearningObjectiveId,
     type SupportLevel
 } from './learningObjectives';
+import type {
+    CognitiveAction,
+    ContextRelation,
+    EncounterRole,
+    LearningTaskContract,
+    TargetFacet
+} from './learningTaskContract';
 import { validateInteractionPayload, type QuestionInteractionPayload } from './questionInteractions';
 import { GRAMMAR_FORM_OBJECTIVE_IDS, questionStemLeaksAnswer } from './controlledContentPack';
 import { isGremlinId, type GremlinId } from './gremlins';
@@ -444,6 +452,73 @@ export function stableItemId(packId: string, itemId: string): number {
     return Math.abs(hash) || 1;
 }
 
+// --- Task contract (locks the reviewed objective against stem-text re-inference) ---
+
+const FACET_BY_OBJECTIVE_TYPE: Record<'form' | 'meaning' | 'reference' | 'detail' | 'inference', TargetFacet> = {
+    form: 'grammar-form',
+    meaning: 'vocab-meaning',
+    reference: 'pronoun-reference',
+    detail: 'reading-detail',
+    inference: 'reading-inference'
+};
+
+/** Mirrors the contract module's facet/action coherence table (not exported there). */
+const ACTIONS_BY_FACET: Record<TargetFacet, ReadonlySet<CognitiveAction>> = {
+    'vocab-form': new Set(['recognize-form', 'retrieve-form', 'transform-form']),
+    'vocab-meaning': new Set(['recognize-meaning', 'evaluate-fit', 'produce']),
+    'vocab-use': new Set(['evaluate-fit', 'produce', 'reconstruct']),
+    'grammar-form': new Set(['recognize-form', 'retrieve-form', 'transform-form', 'evaluate-fit']),
+    'grammar-meaning-use': new Set(['recognize-meaning', 'evaluate-fit', 'transform-form']),
+    'pronoun-form': new Set(['recognize-form', 'retrieve-form']),
+    'pronoun-reference': new Set(['resolve-reference', 'locate-evidence']),
+    'reading-detail': new Set(['locate-evidence', 'evaluate-fit']),
+    'reading-inference': new Set(['infer', 'locate-evidence'])
+};
+
+function contractAction(facet: TargetFacet, kind: string | undefined, mode: UnitPackQuestionMode): CognitiveAction {
+    const preferred: CognitiveAction[] = kind === 'evidence-highlight'
+        ? ['locate-evidence', 'resolve-reference', 'infer', 'evaluate-fit']
+        : kind === 'spot-fix'
+            ? ['transform-form', 'evaluate-fit', 'recognize-meaning']
+            : kind === 'sentence-build'
+                ? ['reconstruct', 'transform-form', 'produce']
+                : kind === 'listen-first'
+                    ? ['retrieve-form', 'recognize-meaning', 'recognize-form']
+                    : mode === 'choice'
+                        ? ['recognize-form', 'recognize-meaning', 'resolve-reference', 'infer', 'locate-evidence']
+                        : ['retrieve-form', 'locate-evidence', 'infer', 'resolve-reference', 'recognize-meaning'];
+    const allowed = ACTIONS_BY_FACET[facet];
+    return preferred.find((candidate) => allowed.has(candidate)) ?? Array.from(allowed)[0];
+}
+
+/**
+ * Every reviewed pack item carries a task contract aligned with its objective, so the
+ * store's objective canonicaliser locks the reviewed objective instead of re-inferring
+ * it from generic mechanic instructions ("One word is wrong…").
+ */
+export function taskContractForPackItem(item: UnitPackItem): LearningTaskContract {
+    const objectiveType = getLearningObjective(item.learningObjectiveId)?.type ?? 'form';
+    const facet = FACET_BY_OBJECTIVE_TYPE[objectiveType];
+    const contextRelation: ContextRelation = item.assessmentRole === 'transfer'
+        ? 'novel-source'
+        : item.assessmentRole === 'delayed-probe'
+            ? 'varied-source'
+            : 'same-source';
+    const encounterRole: EncounterRole = item.assessmentRole === 'transfer'
+        ? 'boss'
+        : item.assessmentRole === 'delayed-probe'
+            ? 'scout'
+            : 'skirmish';
+    return {
+        schemaVersion: 1,
+        targetFacet: facet,
+        cognitiveAction: contractAction(facet, item.interactionPayload?.kind, item.questionMode),
+        contextRelation,
+        measurementEligibility: 'objective-evidence',
+        encounterRole
+    };
+}
+
 /** A battle-ready monster that remembers which pack item it came from. */
 export interface UnitPackMonster extends Monster {
     packItemId: string;
@@ -482,6 +557,7 @@ export function unitPackToMonsters(pack: ReviewedUnitPack): UnitPackMonster[] {
             probeStage: item.probeStage,
             sourceContextSpan: item.sourceContextSpan,
             interactionPayload: item.interactionPayload,
+            learningTask: taskContractForPackItem(item),
             packItemId: item.id,
             contentPackId: pack.packId,
             contentPackVersion: pack.version
