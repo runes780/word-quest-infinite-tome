@@ -7,6 +7,8 @@ import { cn } from '@/lib/utils';
 import { TypingQuestion } from '@/components/TypingQuestion';
 import { FillBlankQuestion } from '@/components/FillBlankQuestion';
 import { VoiceInput } from '@/components/VoiceInput';
+import { EvidenceHighlightQuestion } from '@/components/EvidenceHighlightQuestion';
+import type { EvidenceHighlightPayload } from '@/lib/data/questionInteractions';
 import type { Monster } from '@/store/gameStore';
 import type { translations } from '@/lib/translations';
 import { objectiveTitle, supportLevelLabel } from '@/lib/data/learningObjectives';
@@ -120,6 +122,48 @@ export function BattleQuestionPanel({
         feedbackRef.current.scrollIntoView({ behavior: 'auto', block: 'nearest' });
     }, [currentQuestion.id, showResult]);
 
+    // Structured interaction (T03): passage clue discovery wraps the standard
+    // choice grid, which only appears once the learner finds or reveals a clue.
+    const evidencePayload: EvidenceHighlightPayload | null = currentQuestion.interactionPayload?.kind === 'evidence-highlight' &&
+        (!currentQuestion.questionMode || currentQuestion.questionMode === 'choice')
+        ? currentQuestion.interactionPayload
+        : null;
+
+    const isChoiceMode = !currentQuestion.questionMode || currentQuestion.questionMode === 'choice';
+    const choiceGrid = isChoiceMode ? (
+        <div className="grid grid-cols-1 gap-3">
+            {currentQuestion.options.map((option, index) => {
+                const clarityDisabled = !!(clarityEffect && clarityEffect.questionId === currentQuestion.id && clarityEffect.hiddenOptions.includes(index));
+                return (
+                    <motion.button
+                        key={index}
+                        initial={{ x: 20, opacity: 0 }}
+                        animate={{ x: 0, opacity: 1 }}
+                        transition={{ delay: index * 0.1 }}
+                        onClick={() => onChoiceSelect(index)}
+                        disabled={showResult || clarityDisabled}
+                        className={cn(
+                            "w-full p-4 rounded-xl border-2 text-left font-medium transition-all relative overflow-hidden group hover:shadow-md hover:scale-[1.02]",
+                            clarityDisabled && "opacity-40 pointer-events-none grayscale",
+                            selectedOption === index
+                                ? isCorrect
+                                    ? "border-green-500 bg-green-500/10 text-green-500 shadow-[0_0_15px_rgba(34,197,94,0.3)]"
+                                    : "border-destructive bg-destructive/10 text-destructive shadow-[0_0_15px_rgba(239,68,68,0.3)]"
+                                : "border-border bg-card hover:border-primary hover:bg-primary/5"
+                        )}
+                    >
+                        <div className="flex items-center justify-between relative z-10">
+                            <span className="text-lg">{option}</span>
+                            {selectedOption === index && (
+                                isCorrect ? <Sword className="w-5 h-5 animate-bounce" /> : <Shield className="w-5 h-5 animate-pulse" />
+                            )}
+                        </div>
+                    </motion.button>
+                );
+            })}
+        </div>
+    ) : null;
+
     return (
         <div className="flex flex-col justify-center space-y-6">
             <motion.div
@@ -227,38 +271,19 @@ export function BattleQuestionPanel({
                     )}
                 </AnimatePresence>
 
-                {(!currentQuestion.questionMode || currentQuestion.questionMode === 'choice') ? (
-                    <div className="grid grid-cols-1 gap-3">
-                        {currentQuestion.options.map((option, index) => {
-                            const clarityDisabled = !!(clarityEffect && clarityEffect.questionId === currentQuestion.id && clarityEffect.hiddenOptions.includes(index));
-                            return (
-                                <motion.button
-                                    key={index}
-                                    initial={{ x: 20, opacity: 0 }}
-                                    animate={{ x: 0, opacity: 1 }}
-                                    transition={{ delay: index * 0.1 }}
-                                    onClick={() => onChoiceSelect(index)}
-                                    disabled={showResult || clarityDisabled}
-                                    className={cn(
-                                        "w-full p-4 rounded-xl border-2 text-left font-medium transition-all relative overflow-hidden group hover:shadow-md hover:scale-[1.02]",
-                                        clarityDisabled && "opacity-40 pointer-events-none grayscale",
-                                        selectedOption === index
-                                            ? isCorrect
-                                                ? "border-green-500 bg-green-500/10 text-green-500 shadow-[0_0_15px_rgba(34,197,94,0.3)]"
-                                                : "border-destructive bg-destructive/10 text-destructive shadow-[0_0_15px_rgba(239,68,68,0.3)]"
-                                            : "border-border bg-card hover:border-primary hover:bg-primary/5"
-                                    )}
-                                >
-                                    <div className="flex items-center justify-between relative z-10">
-                                        <span className="text-lg">{option}</span>
-                                        {selectedOption === index && (
-                                            isCorrect ? <Sword className="w-5 h-5 animate-bounce" /> : <Shield className="w-5 h-5 animate-pulse" />
-                                        )}
-                                    </div>
-                                </motion.button>
-                            );
-                        })}
-                    </div>
+                {evidencePayload && choiceGrid ? (
+                    <EvidenceHighlightQuestion
+                        payload={evidencePayload}
+                        t={t}
+                        supportLevel={currentQuestion.supportLevel}
+                        showResult={showResult}
+                        showHint={showHint}
+                        onRevealClue={onToggleHint}
+                    >
+                        {choiceGrid}
+                    </EvidenceHighlightQuestion>
+                ) : choiceGrid ? (
+                    choiceGrid
                 ) : currentQuestion.questionMode === 'typing' ? (
                     <TypingQuestion
                         question={currentQuestion}

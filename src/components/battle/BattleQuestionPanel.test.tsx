@@ -276,4 +276,116 @@ describe('BattleQuestionPanel learning metadata', () => {
         expect(screen.getByRole('status')).toHaveTextContent('Practice recorded');
         expect(screen.getByRole('status')).toHaveTextContent('does not earn another progress reward');
     });
+
+    describe('evidence-highlight integration', () => {
+        const evidenceQuestion: Monster = {
+            ...bossQuestion,
+            id: 13,
+            isBoss: false,
+            bossStage: undefined,
+            bossTotalStages: undefined,
+            difficulty: 'medium',
+            type: 'reading',
+            question: 'What can you infer from the story?',
+            options: ['It may rain.', 'It is lunchtime.', 'The bag is empty.', 'The room is warm.'],
+            correct_index: 0,
+            correctAnswer: 'It may rain.',
+            explanation: 'Dark clouds and an umbrella are clues that it may rain.',
+            hint: 'Connect the weather clue to the action.',
+            skillTag: 'reading_inference:weather',
+            learningObjectiveId: 'reading_inference',
+            supportLevel: 1,
+            interactionPayload: {
+                kind: 'evidence-highlight',
+                passageSegments: ['Dark clouds filled the sky.', 'so Mia took an umbrella.', 'The street stayed dry.'],
+                evidenceIndices: [1],
+                scaffoldCandidateIndices: [0, 1]
+            }
+        };
+
+        const renderPanel = (overrides: Partial<Parameters<typeof BattleQuestionPanel>[0]> = {}) => {
+            const onChoiceSelect = jest.fn();
+            const onToggleHint = jest.fn();
+            const utils = render(
+                <BattleQuestionPanel
+                    currentQuestion={evidenceQuestion}
+                    t={translations.en}
+                    language="en"
+                    ttsEnabled={false}
+                    showHint={false}
+                    showResult={false}
+                    selectedOption={null}
+                    isCorrect={false}
+                    resultMessage=""
+                    currentMonsterHp={1}
+                    bossShieldProgress={0}
+                    bossComboThreshold={2}
+                    clarityEffect={null}
+                    selfConfidence={undefined}
+                    progressReward={null}
+                    onToggleHint={onToggleHint}
+                    onConfidenceChange={jest.fn()}
+                    onChoiceSelect={onChoiceSelect}
+                    onTypingAnswer={jest.fn()}
+                    onFillBlankAnswer={jest.fn()}
+                    onVoiceAnswer={jest.fn()}
+                    onSpeakQuestion={jest.fn()}
+                    onSpeakExplanation={jest.fn()}
+                    onOpenMentor={jest.fn()}
+                    onNext={jest.fn()}
+                    {...overrides}
+                />
+            );
+            return { ...utils, onChoiceSelect, onToggleHint };
+        };
+
+        test('shows the passage first and only reveals the standard choices after the clue is found', () => {
+            const { onChoiceSelect } = renderPanel();
+
+            expect(screen.getByTestId('evidence-highlight')).toBeInTheDocument();
+            expect(screen.getByText('Dark clouds filled the sky.')).toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: 'It may rain.' })).not.toBeInTheDocument();
+
+            fireEvent.click(screen.getByTestId('evidence-segment-2'));
+            expect(screen.queryByRole('button', { name: 'It may rain.' })).not.toBeInTheDocument();
+
+            fireEvent.click(screen.getByTestId('evidence-segment-1'));
+            expect(screen.getByTestId('evidence-segment-1')).toHaveAttribute('aria-pressed', 'true');
+            fireEvent.click(screen.getByRole('button', { name: 'It may rain.' }));
+            expect(onChoiceSelect).toHaveBeenCalledWith(0);
+        });
+
+        test('marks scaffold candidates only at support level 2 and keeps objective labels intact', () => {
+            renderPanel({ currentQuestion: { ...evidenceQuestion, supportLevel: 2 } });
+            expect(screen.getByTestId('evidence-candidate-0')).toHaveTextContent('Possible clue');
+            expect(screen.getByText('Reading Inference')).toBeInTheDocument();
+            expect(screen.getByText('scaffolded')).toBeInTheDocument();
+        });
+
+        test('revealing the clue forwards a single hint request to the parent', () => {
+            const { onToggleHint } = renderPanel();
+            fireEvent.click(screen.getByTestId('evidence-reveal'));
+            expect(onToggleHint).toHaveBeenCalledTimes(1);
+            expect(screen.getByRole('button', { name: 'It may rain.' })).toBeInTheDocument();
+        });
+
+        test('keeps the existing result feedback while highlighting the proof segments', () => {
+            renderPanel({ showResult: true, selectedOption: 0, isCorrect: true, resultMessage: 'Dark clouds and an umbrella are clues.' });
+
+            expect(screen.getByTestId('evidence-segment-1')).toHaveAttribute('aria-pressed', 'true');
+            expect(screen.getByTestId('evidence-segment-1')).toBeDisabled();
+            // The clue live region and the result live region coexist; the result one carries the verdict.
+            const statuses = screen.getAllByRole('status');
+            expect(statuses).toHaveLength(2);
+            expect(statuses.some((region) => region.textContent?.includes('Correct') && region.textContent?.includes('Correct answer:'))).toBe(true);
+            expect(screen.getByText('Correct answer:')).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'It may rain.' })).toBeDisabled();
+        });
+
+        test('falls back to the plain choice grid when the payload is missing or of another kind', () => {
+            renderPanel({ currentQuestion: { ...evidenceQuestion, interactionPayload: undefined } });
+            expect(screen.queryByTestId('evidence-highlight')).not.toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'It may rain.' })).toBeInTheDocument();
+        });
+    });
 });

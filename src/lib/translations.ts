@@ -62,7 +62,22 @@ export const translations = {
             rewardTransferSuccess: "Transfer succeeded",
             rewardProtected: "Practice recorded",
             rewardProtectedDetail: "This attempt still counts as learning evidence, but repeated or capped evidence does not earn another progress reward.",
-            fragmentsHint: "{count} until new relic"
+            fragmentsHint: "{count} until new relic",
+            interactions: {
+                evidenceHighlight: {
+                    title: "Find the clue in the story",
+                    instruction: "Tap the sentence that proves the answer. Finding a clue unlocks the choices.",
+                    candidateBadge: "Possible clue",
+                    verifiedLabel: "Clue found",
+                    missFeedback: "Try looking for a clue word in the story!",
+                    foundFeedback: "Nice catch! That sentence is your proof. Now choose the best answer.",
+                    lockedChoices: "Find the clue to unlock the choices, or ask to see it (counts as a hint).",
+                    revealClue: "Show me the clue",
+                    revealedFeedback: "Here is the proof sentence. Now choose the best answer.",
+                    proofLabel: "Proof from the story",
+                    progress: "{found} of {total} clues found"
+                }
+            }
         },
         shop: {
             title: "Merchant",
@@ -277,7 +292,22 @@ export const translations = {
             rewardTransferSuccess: "新语境迁移成功",
             rewardProtected: "练习证据已记录",
             rewardProtectedDetail: "本次仍计入学习证据；为避免重复刷取，重复题或达到上限的同类证据不再发放进步奖励。",
-            fragmentsHint: "距下一件遗物还差 {count} 个"
+            fragmentsHint: "距下一件遗物还差 {count} 个",
+            interactions: {
+                evidenceHighlight: {
+                    title: "在故事里找到线索",
+                    instruction: "点一点能证明答案的那句话，找到线索就会解锁选项。",
+                    candidateBadge: "可能是线索",
+                    verifiedLabel: "找到线索",
+                    missFeedback: "再看看故事里哪个词给了提示！",
+                    foundFeedback: "抓得真准！这句话就是证据，现在选出最佳答案吧。",
+                    lockedChoices: "找到线索即可解锁选项；也可以让我看线索（记为使用提示）。",
+                    revealClue: "让我看看线索",
+                    revealedFeedback: "这就是证明句，现在选出最佳答案吧。",
+                    proofLabel: "故事里的证据",
+                    progress: "已找到 {found}/{total} 条线索"
+                }
+            }
         },
         shop: {
             title: "商店",
