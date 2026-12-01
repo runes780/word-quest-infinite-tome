@@ -91,6 +91,22 @@ import { evidenceStrengthForAttempt } from '@/lib/data/learningEvidenceContract'
 import { createCombatSlice } from '@/store/slices/combatSlice';
 import { createLearningSlice } from '@/store/slices/learningSlice';
 import { createEconomySlice } from '@/store/slices/economySlice';
+import type {
+    LearningRunNode,
+    LearningRunEncounterType,
+    LearningRunState,
+    LearningRunStrategyId
+} from '@/lib/data/learningRunEngine';
+import {
+    completeLearningRunEncounter
+} from '@/lib/data/learningRunEngine';
+import {
+    clearLearningRunSnapshot,
+    saveLearningRunSnapshot
+} from '@/lib/data/learningRunPersistence';
+import type { PracticePlan } from '@/lib/data/dailyPracticePlan';
+import type { LearningRunStartOptions } from '@/store/slices/learningRunSlice';
+import { createLearningRunSlice } from '@/store/slices/learningRunSlice';
 
 // Achievement stats update helper
 let pendingAchievements: Achievement[] = [];
@@ -188,6 +204,10 @@ export interface Monster {
     sourceActionId?: string;
     sourceActionPriority?: 'urgent' | 'important' | 'optional';
     sourceActionEstimatedMinutes?: number;
+    learningRunId?: string;
+    learningRunNodeId?: string;
+    learningRunEncounterType?: LearningRunEncounterType;
+    learningRunStrategyId?: LearningRunStrategyId;
 }
 
 export interface PlayerStats {
@@ -235,6 +255,7 @@ export { RELICS };
 export const computeSkillPriority = computeSkillPriorityFromModule;
 
 export const BOSS_COMBO_THRESHOLD = 2;
+const LEARNING_RUN_DUPLICATE_EVIDENCE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const masteryBonusByState: Record<MasteryState, { xp: number; gold: number }> = {
     new: { xp: 0, gold: 0 },
@@ -265,6 +286,10 @@ export interface UserAnswer {
     scaffoldReason?: ScaffoldDecisionReason;
     nextSupportLevel?: SupportLevel;
     nextAttemptKind?: AttemptKind;
+    learningRunId?: string;
+    learningRunNodeId?: string;
+    learningRunEncounterType?: LearningRunEncounterType;
+    learningRunStrategyId?: LearningRunStrategyId;
 }
 
 export interface MasteryCelebration {
@@ -319,6 +344,8 @@ export interface GameState {
     runObjectiveBonuses: RunObjectiveBonus[];
     activePracticePlanRun: PracticePlanRun | null;
     activePracticePlanStepId: string | null;
+    activeLearningRun: LearningRunState | null;
+    learningRunHydrated: boolean;
 
     // Actions
     startGame: (questions: Monster[], context: string, source?: LearningEventSource, practicePlanRun?: PracticePlanRun | null) => void;
@@ -347,6 +374,13 @@ export interface GameState {
     closeRewardScreen: () => void;
     recordHintUsed: () => void;
     recordRunCompletion: () => void;
+    hydrateLearningRun: () => LearningRunState | null;
+    startLearningRun: (plan: PracticePlan, options?: LearningRunStartOptions) => LearningRunState;
+    selectLearningRunNode: (nodeId: string, now?: number) => LearningRunNode | null;
+    chooseLearningRunStrategy: (strategyId: LearningRunStrategyId, now?: number) => void;
+    returnToLearningRunMap: () => void;
+    finishLearningRun: () => void;
+    abandonLearningRun: (now?: number) => void;
 
     // Error Recovery
     hasSavedGame: () => boolean;
@@ -358,6 +392,7 @@ export interface GameState {
 export const useGameStore = create<GameState>()((set, get, store) => ({
     ...createCombatSlice(set, get, store),
     ...createLearningSlice(set, get, store),
+    ...createLearningRunSlice(set, get, store),
     ...createEconomySlice({ updateAchievementStats })(set, get, store),
 
     startGame: (questions, context, source = 'battle', practicePlanRun = null) => {
@@ -428,7 +463,7 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
     },
 
     answerQuestion: (optionIndex, meta) => {
-        const { questions, currentIndex, health, maxHealth, score, playerStats, currentMonsterHp, userAnswers, skillStats, bossShieldProgress, inventory, questionStartedAt, sessionSource, masteryBySkill, reviewRiskBySkill, recentMistakeBySkill } = get();
+        const { questions, currentIndex, health, maxHealth, score, playerStats, currentMonsterHp, userAnswers, skillStats, bossShieldProgress, inventory, questionStartedAt, sessionSource, masteryBySkill, reviewRiskBySkill, recentMistakeBySkill, activeLearningRun } = get();
         const currentQuestion = questions[currentIndex];
         const isCorrect = optionIndex === currentQuestion.correct_index;
         const answerResult = isCorrect ? 'correct' : 'wrong';
@@ -439,7 +474,7 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
         const updatedSkillStats = buildUpdatedSkillStats(skillStats, skillKey, isCorrect);
 
         // Get active blessing effect
-        const blessing = normalizeBlessingModifiers(getCurrentBlessingEffect());
+        const blessing = normalizeBlessingModifiers(activeLearningRun ? null : getCurrentBlessingEffect());
         const rewardEvidenceStrength = evidenceStrengthForAttempt({
             learningObjectiveId: currentQuestion.learningObjectiveId,
             objectiveClassificationStatus: currentQuestion.objectiveClassificationStatus,
@@ -460,17 +495,19 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
             evidenceStrength: rewardEvidenceStrength,
             priorEvidence: userAnswers
         });
-        const progressReward = plannedProgressReward?.counted
-            ? {
-                ...plannedProgressReward,
-                xp: Math.floor(
-                    applyXpBonus(plannedProgressReward.xp, inventory) *
-                    blessing.xpMultiplier *
-                    (plannedProgressReward.kind === 'repair-success' ? blessing.repairXpMultiplier : 1)
-                ),
-                gold: Math.floor(applyGoldBonus(plannedProgressReward.gold, inventory) * blessing.goldMultiplier)
-            }
-            : plannedProgressReward;
+        const progressReward = activeLearningRun
+            ? null
+            : plannedProgressReward?.counted
+                ? {
+                    ...plannedProgressReward,
+                    xp: Math.floor(
+                        applyXpBonus(plannedProgressReward.xp, inventory) *
+                        blessing.xpMultiplier *
+                        (plannedProgressReward.kind === 'repair-success' ? blessing.repairXpMultiplier : 1)
+                    ),
+                    gold: Math.floor(applyGoldBonus(plannedProgressReward.gold, inventory) * blessing.goldMultiplier)
+                }
+                : plannedProgressReward;
 
         const scaffoldDecision = decideAdaptiveScaffold({
             current: {
@@ -553,7 +590,9 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
             }
 
             const goldGain = progressReward?.gold || 0;
-            const newStreak = playerStats.streak + 1;
+            const newStreak = activeLearningRun
+                ? playerStats.streak
+                : playerStats.streak + 1;
 
             set({
                 score: score + combatOutcome.scoreGain,
@@ -576,29 +615,33 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
             });
 
             // Track achievement stats
-            updateAchievementStats({
-                totalCorrect: 1,
-                totalQuestions: 1,
-                totalGoldEarned: goldGain,
-                totalXpEarned: xpGain,
-                totalCriticals: isCritical ? 1 : 0,
-                currentStreak: newStreak,
-                bossesDefeated: (nextMonsterHp <= 0 && currentQuestion.isBoss) ? 1 : 0,
-                fastAnswers: responseLatencyMs <= 5000 ? 1 : 0,
-                revengeCleared: currentQuestion.sourceContextSpan === 'revenge' ? 1 : 0
-            });
+            if (!activeLearningRun) {
+                updateAchievementStats({
+                    totalCorrect: 1,
+                    totalQuestions: 1,
+                    totalGoldEarned: goldGain,
+                    totalXpEarned: xpGain,
+                    totalCriticals: isCritical ? 1 : 0,
+                    currentStreak: newStreak,
+                    bossesDefeated: (nextMonsterHp <= 0 && currentQuestion.isBoss) ? 1 : 0,
+                    fastAnswers: responseLatencyMs <= 5000 ? 1 : 0,
+                    revengeCleared: currentQuestion.sourceContextSpan === 'revenge' ? 1 : 0
+                });
+            }
 
             // Update global persistent profile (XP, gold, streak)
-            updatePlayerProfile({
-                totalXp: xpGain,
-                totalGold: goldGain,
-                dailyXpEarned: xpGain,
-                wordsLearned: 1
-            }).then((profile) => {
-                updateAchievementStats({
-                    consecutiveDays: profile.dailyStreak
-                });
-            }).catch(console.error);
+            if (!activeLearningRun) {
+                updatePlayerProfile({
+                    totalXp: xpGain,
+                    totalGold: goldGain,
+                    dailyXpEarned: xpGain,
+                    wordsLearned: 1
+                }).then((profile) => {
+                    updateAchievementStats({
+                        consecutiveDays: profile.dailyStreak
+                    });
+                }).catch(console.error);
+            }
 
             // Blessing: Heal on streak threshold (e.g., Vampiric Wisdom)
             if (blessing.healOnCorrectThreshold > 0 && blessing.healAmount > 0 && newStreak % blessing.healOnCorrectThreshold === 0) {
@@ -614,8 +657,8 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
                 health,
                 playerGold: playerStats.gold,
                 playerXp: playerStats.xp,
-                damageTakenMultiplier: blessing.damageTakenMultiplier,
-                goldPenalty: blessing.goldPenalty,
+                damageTakenMultiplier: activeLearningRun ? 0 : blessing.damageTakenMultiplier,
+                goldPenalty: activeLearningRun ? 0 : blessing.goldPenalty,
                 isBoss: Boolean(currentQuestion.isBoss),
                 bossShieldProgress
             });
@@ -640,7 +683,7 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
                 isGameOver: wrongOutcome.isGameOver,
                 playerStats: {
                     ...playerStats,
-                    streak: 0,
+                    streak: activeLearningRun ? playerStats.streak : 0,
                     gold: wrongOutcome.nextGold,
                     xp: wrongOutcome.nextXp
                 },
@@ -654,11 +697,13 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
             });
 
             // Track achievement stats for wrong answer
-            updateAchievementStats({
-                totalWrong: 1,
-                totalQuestions: 1,
-                currentStreak: 0,
-            });
+            if (!activeLearningRun) {
+                updateAchievementStats({
+                    totalWrong: 1,
+                    totalQuestions: 1,
+                    currentStreak: 0,
+                });
+            }
         }
 
         const evidence = buildAnswerLearningEvidence({
@@ -682,13 +727,28 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
             evidence.review.rating,
             evidence.review.questionData
         ).catch(console.error);
-        logLearningEvent(evidence.learningEvent).catch(console.error);
-        updateObjectiveMastery(evidence.objectiveMastery).catch(console.error);
+        // Run-mode objective deduplication inspects prior events, so update the
+        // objective aggregate before appending the current observable event.
+        void (async () => {
+            try {
+                await updateObjectiveMastery({
+                    ...evidence.objectiveMastery,
+                    ...(activeLearningRun
+                        ? {
+                            questionHash,
+                            dedupeWithinMs: LEARNING_RUN_DUPLICATE_EVIDENCE_WINDOW_MS
+                        }
+                        : {})
+                });
+            } finally {
+                await logLearningEvent(evidence.learningEvent);
+            }
+        })().catch(console.error);
         updateSkillMastery(skillKey, evidence.masteryResult)
             .then((record) => {
                 const previousState = masteryBySkill[skillKey]?.state || 'new';
                 const upgraded = isCorrect && isMasteryUpgrade(previousState, record.state);
-                const rewardPayload = upgraded ? masteryBonusByState[record.state] : null;
+                const rewardPayload = !activeLearningRun && upgraded ? masteryBonusByState[record.state] : null;
                 const celebration: MasteryCelebration | null = rewardPayload
                     ? {
                         id: `mastery_${skillKey}_${Date.now()}`,
@@ -740,13 +800,15 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
         };
     },
 
-    resetGame: () => set((state) => ({
-        questions: [],
-        health: 3,
-        score: 0,
-        currentIndex: 0,
-        isGameOver: false,
-        isVictory: false,
+    resetGame: () => {
+        clearLearningRunSnapshot();
+        set((state) => ({
+            questions: [],
+            health: 3,
+            score: 0,
+            currentIndex: 0,
+            isGameOver: false,
+            isVictory: false,
             pendingRewards: [],
             showRewardScreen: false,
             bossShieldProgress: 0,
@@ -758,8 +820,10 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
             masteryCelebrations: [],
             runObjectiveBonuses: [],
             activePracticePlanRun: null,
-            activePracticePlanStepId: null
-        })),
+            activePracticePlanStepId: null,
+            activeLearningRun: null
+        }));
+    },
 
     generateRewards: (type) => {
         const { playerStats, inventory, skillStats } = get();
@@ -934,8 +998,10 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
     },
 
     recordHintUsed: () => {
-        updateAchievementStats({ hintsUsed: 1 });
         const state = get();
+        if (!state.activeLearningRun) {
+            updateAchievementStats({ hintsUsed: 1 });
+        }
         const currentQuestion = state.questions[state.currentIndex];
         if (!currentQuestion) return;
         logLearningEvent({
@@ -951,6 +1017,14 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
             causeTag: currentQuestion.causeTag,
             mode: currentQuestion.questionMode,
             hintUsed: true,
+            ...(currentQuestion.learningRunId
+                ? {
+                    learningRunId: currentQuestion.learningRunId,
+                    learningRunNodeId: currentQuestion.learningRunNodeId,
+                    learningRunEncounterType: currentQuestion.learningRunEncounterType,
+                    learningRunStrategyId: currentQuestion.learningRunStrategyId
+                }
+                : {}),
             source: state.sessionSource
         }).catch(console.error);
     },
@@ -964,12 +1038,14 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
             .map(([key]) => key);
         const vocabMastered = masteredSkills.filter((skill) => skill.startsWith('vocab')).length;
         const grammarMastered = masteredSkills.filter((skill) => skill.startsWith('grammar')).length;
-        updateAchievementStats({
-            levelsCompleted: 1,
-            perfectRuns: isPerfect ? 1 : 0,
-            vocabMastered,
-            grammarMastered
-        });
+        if (!state.activeLearningRun) {
+            updateAchievementStats({
+                levelsCompleted: 1,
+                perfectRuns: isPerfect ? 1 : 0,
+                vocabMastered,
+                grammarMastered
+            });
+        }
         // Per-answer progress rewards already account for review, repair and
         // transfer evidence. Do not grant a second end-of-run payout for the
         // same evidence.
@@ -988,6 +1064,32 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
                 }
             ]).catch(console.error);
         }
+        if (state.activeLearningRun?.phase === 'encounter' && state.activeLearningRun.selectedNodeId) {
+            const runAnswers = state.userAnswers.filter((answer) =>
+                answer.learningRunId === state.activeLearningRun?.runId &&
+                answer.learningRunNodeId === state.activeLearningRun?.selectedNodeId
+            );
+            if (runAnswers.length > 0) {
+                const now = Date.now();
+                const activeLearningRun = completeLearningRunEncounter(state.activeLearningRun, {
+                    correct: runAnswers.filter((answer) => answer.isCorrect).length,
+                    total: runAnswers.length,
+                    hintUses: runAnswers.filter((answer) => answer.hintUsed).length,
+                    supportedAttempts: runAnswers.filter((answer) => answer.evidenceStrength === 'supported').length,
+                    independentAttempts: runAnswers.filter((answer) => answer.evidenceStrength === 'independent').length,
+                    delayedAttempts: runAnswers.filter((answer) => answer.evidenceStrength === 'delayed-independent').length,
+                    transferAttempts: runAnswers.filter((answer) => answer.evidenceStrength === 'transfer-independent').length,
+                    repairAttempts: runAnswers.filter((answer) =>
+                        answer.isImmediateRepair || answer.assessmentRole === 'immediate-repair'
+                    ).length,
+                    highConfidenceErrors: runAnswers.filter((answer) =>
+                        !answer.isCorrect && answer.selfConfidence === 'high'
+                    ).length
+                }, now);
+                saveLearningRunSnapshot(activeLearningRun, now);
+                set({ activeLearningRun });
+            }
+        }
         const sourceActionQuestion = state.questions.find((question) => question.sourceActionId);
         if (sourceActionQuestion?.sourceActionId) {
             upsertStudyActionExecution({
@@ -999,6 +1101,17 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
         }
         logLearningEvent({
             eventType: 'session_complete',
+            ...(state.activeLearningRun?.runId
+                ? {
+                    learningRunId: state.activeLearningRun.runId,
+                    learningRunNodeId: state.activeLearningRun.selectedNodeId || undefined,
+                    learningRunEncounterType: state.activeLearningRun.stages
+                        .flatMap((stage) => stage.nodes)
+                        .find((node) => node.id === state.activeLearningRun?.selectedNodeId)
+                        ?.encounterType,
+                    learningRunStrategyId: state.activeLearningRun.selectedStrategyId || undefined
+                }
+                : {}),
             source: state.sessionSource
         }).then(() => {
             if (typeof window !== 'undefined') {

@@ -11,6 +11,8 @@ import { logMistake } from '@/lib/data/mistakes';
 import { createPracticePlanRun, currentPracticePlanStep } from '@/lib/data/practicePlanRunner';
 import type { PracticePlan } from '@/lib/data/dailyPracticePlan';
 import { getCurrentBlessingEffect } from '@/components/InputSection';
+import { selectableLearningRunNodes } from '@/lib/data/learningRunEngine';
+import { savePlayerStats } from '@/components/AchievementSystem';
 
 jest.mock('@/components/InputSection', () => ({
     getCurrentBlessingEffect: jest.fn(() => null)
@@ -437,6 +439,7 @@ describe('learning pipeline regression (battle/srs)', () => {
 
         useGameStore.getState().nextQuestion();
         const repairResult = useGameStore.getState().answerQuestion(repair.correct_index, { responseLatencyMs: 800 });
+        await flush();
         expect(repairResult.progressReward).toEqual({
             kind: 'repair-success',
             xp: 17,
@@ -450,5 +453,118 @@ describe('learning pipeline regression (battle/srs)', () => {
             rewardCounted: true
         }));
         jest.mocked(getCurrentBlessingEffect).mockReturnValue(null);
+    });
+
+    test('turns a learning-run error into repair without health or gold punishment', () => {
+        jest.mocked(getCurrentBlessingEffect).mockReturnValue({
+            damageTakenMultiplier: 2,
+            goldPenalty: 10
+        });
+        const run = useGameStore.getState().startLearningRun(practicePlan, {
+            seed: 'repair-route',
+            now: 1000
+        });
+        const node = selectableLearningRunNodes(run)[0];
+        useGameStore.getState().selectLearningRunNode(node.id, 1010);
+        useGameStore.getState().startGame([{
+            ...baseQuestion,
+            supportLevel: 1,
+            learningRunId: run.runId,
+            learningRunNodeId: node.id,
+            learningRunEncounterType: node.encounterType
+        }], 'Evidence Expedition', 'battle');
+        useGameStore.setState({
+            playerStats: {
+                ...useGameStore.getState().playerStats,
+                gold: 25,
+                streak: 2
+            }
+        });
+
+        const result = useGameStore.getState().answerQuestion(1, {
+            responseLatencyMs: 900,
+            selfConfidence: 'high'
+        });
+        const state = useGameStore.getState();
+        const repair = state.questions[state.currentIndex + 1];
+
+        expect(result.repairQueued).toBe(true);
+        expect(state.health).toBe(3);
+        expect(state.playerStats.gold).toBe(25);
+        expect(state.playerStats.streak).toBe(2);
+        expect(state.isGameOver).toBe(false);
+        expect(repair).toEqual(expect.objectContaining({
+            isImmediateRepair: true,
+            learningRunId: run.runId,
+            learningRunNodeId: node.id,
+            learningRunEncounterType: node.encounterType
+        }));
+        jest.mocked(getCurrentBlessingEffect).mockReturnValue(null);
+    });
+
+    test('closes one selected encounter with only that node evidence', async () => {
+        (updateSkillMastery as jest.Mock).mockResolvedValueOnce({
+            skillTag: 'vocab_core',
+            score: 100,
+            state: 'mastered',
+            attempts: 8,
+            correct: 8,
+            lastReviewedAt: Date.now(),
+            updatedAt: Date.now()
+        });
+        const run = useGameStore.getState().startLearningRun(practicePlan, {
+            seed: 'evidence-summary',
+            now: 2000
+        });
+        const node = selectableLearningRunNodes(run)[0];
+        useGameStore.getState().selectLearningRunNode(node.id, 2010);
+        useGameStore.getState().startGame([{
+            ...baseQuestion,
+            supportLevel: 1,
+            assessmentRole: 'practice',
+            learningRunId: run.runId,
+            learningRunNodeId: node.id,
+            learningRunEncounterType: node.encounterType
+        }], 'Evidence Expedition', 'battle');
+
+        const result = useGameStore.getState().answerQuestion(0, {
+            responseLatencyMs: 700,
+            selfConfidence: 'high'
+        });
+        await flush();
+
+        expect(result.progressReward).toBeNull();
+        expect(useGameStore.getState().playerStats).toEqual(expect.objectContaining({
+            xp: 0,
+            gold: 0,
+            streak: 0
+        }));
+        expect(useGameStore.getState().masteryCelebrations).toHaveLength(0);
+        expect(savePlayerStats).not.toHaveBeenCalled();
+        expect(updatePlayerProfile).not.toHaveBeenCalled();
+
+        useGameStore.getState().recordRunCompletion();
+        await flush();
+
+        const activeRun = useGameStore.getState().activeLearningRun;
+        expect(activeRun).toEqual(expect.objectContaining({
+            phase: 'strategy',
+            completedNodeIds: [node.id]
+        }));
+        expect(activeRun?.results[0]).toEqual(expect.objectContaining({
+            nodeId: node.id,
+            correct: 1,
+            total: 1,
+            independentAttempts: 1
+        }));
+        expect(logLearningEvent).toHaveBeenCalledWith(expect.objectContaining({
+            eventType: 'session_complete',
+            learningRunId: run.runId,
+            learningRunNodeId: node.id,
+            learningRunEncounterType: node.encounterType
+        }));
+        expect(savePlayerStats).not.toHaveBeenCalled();
+        expect(updatePlayerProfile).not.toHaveBeenCalled();
+        expect(localStorage.getItem('word-quest-learning-run')).toContain(run.runId);
     });
 });

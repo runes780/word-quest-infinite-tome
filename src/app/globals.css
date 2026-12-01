@@ -191,7 +191,7 @@
     @apply bg-background text-foreground antialiased;
     font-family: var(--font-sans);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-    --font-display: var(--font-playfair), "Newsreader", ui-serif, Georgia, "Times New Roman", serif;
+    --font-display: "Newsreader", ui-serif, Georgia, "Times New Roman", serif;
   }
 
   /* Smooth focus styles */
@@ -373,7 +373,9 @@
   }
 
   [class*="hover:scale"]:hover,
-  [class*="active:scale"]:active {
+  [class*="active:scale"]:active,
+  [class*="hover:-translate"]:hover,
+  [class*="active:-translate"]:active {
     transform: none !important;
   }
 }

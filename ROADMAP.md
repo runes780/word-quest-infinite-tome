@@ -1,5 +1,9 @@
 # Word Quest: Infinite Tome 路线图（2026）
 
+> **2026-07-27 更新：** 本文件保留早期路线图与历史指标。当前依赖驱动的产品演进路线以 [`docs/EPIC_EVOLUTION/MILESTONE_ROADMAP.md`](docs/EPIC_EVOLUTION/MILESTONE_ROADMAP.md) 为准；产品方向、游戏系统、架构和决策依据见 [`docs/EPIC_EVOLUTION/`](docs/EPIC_EVOLUTION/)。
+>
+> 当前里程碑：M1 Evidence Expedition 垂直切片已在独立分支实现并通过技术门禁；进入 M2 前必须先完成成人可用性与辅助功能走查。真实学习效果、留存提升与学校可用性仍未被验证，不得用自动化测试替代这些结论。
+
 > 基线日期：2026-07-15
 > 适用对象：产品、研发、教学设计、数据分析  
 > 当前版本：0.1.0 pre-release（学习闭环、题目质量与本地隐私基线）

@@ -40,13 +40,6 @@ import {
     practicePlanStepTitle,
     supportLevelLabel
 } from '@/lib/data/learningObjectives';
-import {
-    createPracticePlanRun,
-    currentPracticePlanStep,
-    loadPracticePlanStepLaunch,
-    savePracticePlanRunRecord,
-    createPracticePlanRunRecord
-} from '@/lib/data/practicePlanRunner';
 import { DailyFlameCard } from './DailyFlameCard';
 import type { AIProvider } from '@/lib/ai/modelOptions';
 import { recognizeImageText } from '@/lib/ocr/tesseractOcr';
@@ -180,6 +173,39 @@ function cardsToMonsters(cards: FSRSCard[], step?: PracticePlanStep): Monster[] 
     }));
 }
 
+function buildOfflineEvidencePlan(now = Date.now()): PracticePlan {
+    return {
+        planId: `offline_evidence_plan_${new Date(now).toISOString().slice(0, 10)}`,
+        title: 'Local evidence expedition',
+        estimatedMinutes: 9,
+        generatedAt: now,
+        rationale: 'A public-safe controlled practice route is available without AI or network access.',
+        evidence: [{
+            label: 'Source',
+            value: 'Reviewed local content',
+            source: 'starter'
+        }],
+        steps: [{
+            id: 'offline_vocab_context_meaning',
+            type: 'practice',
+            title: 'Build vocabulary meaning from context',
+            objectiveId: 'vocab_context_meaning',
+            skillTag: 'vocab_context',
+            estimatedMinutes: 3,
+            questionCount: 2,
+            supportLevel: 3,
+            attemptKind: 'practice',
+            assessmentRole: 'practice',
+            rationale: 'Start with visible support, then let route decisions fade or restore it.',
+            evidence: [{
+                label: 'Source',
+                value: 'Reviewed local starter pack',
+                source: 'starter'
+            }]
+        }]
+    };
+}
+
 export function InputSection() {
     const [input, setInput] = useState('');
     const [isLoading, setIsLoading] = useState(false);
@@ -196,7 +222,7 @@ export function InputSection() {
     const [planError, setPlanError] = useState('');
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const previewUrlsRef = useRef<Set<string>>(new Set());
-    const { startGame } = useGameStore();
+    const { startGame, startLearningRun } = useGameStore();
     const { apiKey, apiProvider, model, setSettingsOpen, language } = useSettingsStore();
     const t = translations[language];
 
@@ -233,45 +259,30 @@ export function InputSection() {
         };
     }, [refreshPracticePlan]);
 
-    const startStarterPlan = useCallback((step?: PracticePlanStep) => {
-        const sample = SAMPLE_LEVELS[0];
-        const monsters = normalizeMissionMonsters(sample.monsters, {
-            sourceText: `${sample.title}\n${sample.context}`
-        }).map((monster) => ({
-            ...monster,
-            learningObjectiveId: step?.objectiveId || monster.learningObjectiveId,
-            supportLevel: step?.supportLevel ?? monster.supportLevel,
-            attemptKind: step?.attemptKind || 'diagnostic',
-            sourceContextSpan: 'daily_plan'
-        }));
-        currentBlessingEffect = null;
-        startGame(monsters, `Daily Learning Path\n${sample.title}`, 'battle');
-    }, [startGame]);
-
-    const handleStartPracticePlan = useCallback(async () => {
+    const handleStartLearningRun = useCallback(async () => {
         setIsPlanLoading(true);
         setPlanError('');
         try {
-            const freshPlan = await getDailyPracticePlan();
-            setPracticePlan(freshPlan);
-            const run = createPracticePlanRun(freshPlan);
-            await savePracticePlanRunRecord(createPracticePlanRunRecord(freshPlan));
-            const primary = currentPracticePlanStep(run);
-            if (!primary) {
-                startStarterPlan();
-                return;
+            let nextPlan: PracticePlan;
+            try {
+                nextPlan = await getDailyPracticePlan();
+            } catch (error) {
+                console.error(error);
+                nextPlan = practicePlan || buildOfflineEvidencePlan();
+                setPlanError(language === 'zh'
+                    ? '本地学习记录暂时不可用，已载入安全的离线路线。'
+                    : 'Local learning records were unavailable, so a safe offline route was loaded.');
             }
-
-            const launch = await loadPracticePlanStepLaunch(primary);
+            setPracticePlan(nextPlan);
             currentBlessingEffect = null;
-            startGame(launch.monsters, launch.context, launch.source, run);
+            startLearningRun(nextPlan);
         } catch (err) {
             console.error(err);
-            setPlanError(language === 'zh' ? '启动今日计划失败。' : 'Could not launch today\'s plan.');
+            setPlanError(language === 'zh' ? '无法启动证据远征。' : 'Could not launch the evidence expedition.');
         } finally {
             setIsPlanLoading(false);
         }
-    }, [language, startGame, startStarterPlan]);
+    }, [language, practicePlan, startLearningRun]);
 
     const handleGenerate = async () => {
         if (!input.trim()) return;
@@ -324,7 +335,7 @@ export function InputSection() {
     };
 
     const handleStartLocalQuest = () => {
-        startStarterPlan(practicePlan?.steps[0]);
+        void handleStartLearningRun();
     };
 
     const handleBlessingSelected = (blessing: Blessing) => {
@@ -532,7 +543,7 @@ export function InputSection() {
                     isLoading={isPlanLoading}
                     error={planError}
                     language={language}
-                    onStart={handleStartPracticePlan}
+                    onStart={() => void handleStartLearningRun()}
                     onRefresh={refreshPracticePlan}
                     onOpenSrs={() => setShowSRSDashboard(true)}
                     onOpenDaily={() => setShowDailyChallenge(true)}
@@ -820,7 +831,7 @@ function PracticePlanPanel({
                         className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                     >
                         <PlayCircle className="h-4 w-4" />
-                        {isZh ? '开始今日路径' : 'Start today\'s path'}
+                        {isZh ? '开始证据远征' : 'Start Evidence Expedition'}
                     </button>
                 </div>
             </div>
@@ -877,7 +888,7 @@ function PracticePlanPanel({
             <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
                 {isZh
                     ? '路径依据本机学习记录生成；你也可以改选复习卡片或每日挑战。'
-                    : 'This path uses learning evidence stored on this device; you can switch to review cards or the daily challenge.'}
+                    : 'This expedition uses evidence stored on this device. Route choices change support and encounter type, not the meaning of mastery.'}
             </p>
 
             <div className="mt-4 grid gap-2 sm:grid-cols-2">

@@ -24,6 +24,7 @@ import {
     resolveAssessmentRole
 } from '@/lib/data/learningEvidenceContract';
 import type { ObjectiveClassificationStatus } from '@/lib/data/learningObjectives';
+import type { LearningRunEncounterType, LearningRunStrategyId } from '@/lib/data/learningRunEngine';
 
 export interface SkillStatSlice {
     correct: number;
@@ -234,6 +235,10 @@ export interface LearningEvent {
     scaffoldReason?: LearningEventScaffoldReason;
     nextSupportLevel?: LearningEventSupportLevel;
     nextAttemptKind?: LearningEventAttemptKind;
+    learningRunId?: string;
+    learningRunNodeId?: string;
+    learningRunEncounterType?: LearningRunEncounterType;
+    learningRunStrategyId?: LearningRunStrategyId;
     source: LearningEventSource;
     timestamp: number;
 }
@@ -1825,6 +1830,8 @@ export async function updateObjectiveMastery(input: {
     assessmentRole?: AssessmentRole;
     reviewerStatus?: ContentReviewerStatus;
     objectiveClassificationStatus?: ObjectiveClassificationStatus;
+    questionHash?: string;
+    dedupeWithinMs?: number;
     now?: number;
 }): Promise<ObjectiveMasteryRecord | null> {
     const now = input.now ?? Date.now();
@@ -1850,6 +1857,28 @@ export async function updateObjectiveMastery(input: {
     });
     if (evidenceStrength === 'no-credit') return null;
     const existing = await db.objectiveMastery.where('objectiveId').equals(objectiveId).first();
+    const dedupeWithinMs = Math.min(
+        7 * DAY_MS,
+        Math.max(0, Number.isFinite(input.dedupeWithinMs) ? Number(input.dedupeWithinMs) : 0)
+    );
+    if (existing &&
+        input.questionHash &&
+        dedupeWithinMs > 0) {
+        const cutoff = now - dedupeWithinMs;
+        const duplicate = await db.learningEvents
+            .where('questionHash')
+            .equals(input.questionHash)
+            .and((event) =>
+                event.eventType === 'answer' &&
+                event.learningObjectiveId === objectiveId &&
+                event.timestamp >= cutoff &&
+                event.timestamp <= now &&
+                event.evidenceStrength !== undefined &&
+                event.evidenceStrength !== 'no-credit'
+            )
+            .first();
+        if (duplicate) return existing;
+    }
     const attemptsByMode = { ...(existing?.attemptsByMode || emptyAttemptsByMode()) };
     const mode = input.mode || 'choice';
     attemptsByMode[mode] = (attemptsByMode[mode] || 0) + 1;

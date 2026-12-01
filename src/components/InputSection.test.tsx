@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { InputSection } from './InputSection';
 
 const startGame = jest.fn();
+const startLearningRun = jest.fn();
 const setSettingsOpen = jest.fn();
 const mockRecognizeImageText = jest.fn();
 let mockApiKey = 'test-key';
@@ -29,7 +30,8 @@ jest.mock('next/image', () => ({
 
 jest.mock('@/store/gameStore', () => ({
     useGameStore: () => ({
-        startGame
+        startGame,
+        startLearningRun
     }),
     __esModule: true
 }));
@@ -119,7 +121,7 @@ describe('InputSection material intake', () => {
         expect(screen.queryByText('Or snap a photo of your textbook')).not.toBeInTheDocument();
     });
 
-    test('lets a learner start a synthetic local quest without an API key', async () => {
+    test('lets a learner start a local evidence expedition without an API key', async () => {
         mockApiKey = '';
         render(<InputSection />);
 
@@ -128,11 +130,11 @@ describe('InputSection material intake', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Start local quest' }));
 
-        expect(startGame).toHaveBeenCalledWith(
-            expect.arrayContaining([expect.objectContaining({ question: expect.any(String) })]),
-            expect.stringContaining('Daily Learning Path'),
-            'battle'
-        );
+        await waitFor(() => expect(startLearningRun).toHaveBeenCalledWith(expect.objectContaining({
+            estimatedMinutes: 8,
+            steps: []
+        })));
+        expect(startGame).not.toHaveBeenCalled();
         expect(setSettingsOpen).not.toHaveBeenCalled();
     });
 

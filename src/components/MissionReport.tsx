@@ -1,11 +1,11 @@
 'use client';
 
-import { useGameStore } from '@/store/gameStore';
+import { useGameStore, type UserAnswer } from '@/store/gameStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { createAIClient } from '@/lib/ai/providerClient';
 import { buildReportSystemPrompt, generateReportPrompt } from '@/lib/ai/prompts';
 import { motion } from 'framer-motion';
-import { Brain, Trophy, XCircle, RotateCcw, Sparkles, FileText, Target, PlusCircle, PlayCircle, Route, Layers } from 'lucide-react';
+import { Brain, Trophy, XCircle, RotateCcw, Sparkles, FileText, Target, PlusCircle, PlayCircle, Route, Layers, ShieldCheck, Flag } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useEffect, useMemo, useState } from 'react';
 import { logMissionHistory } from '@/lib/data/history';
@@ -14,8 +14,7 @@ import {
     formatLearningLabel,
     objectiveTitle,
     practicePlanStepRationale,
-    practicePlanStepTitle,
-    supportLevelLabel
+    practicePlanStepTitle
 } from '@/lib/data/learningObjectives';
 import {
     currentPracticePlanStep,
@@ -27,6 +26,7 @@ import { buildSessionLearningClosure } from '@/lib/data/sessionLearningClosure';
 import { buildCalibrationSummary } from '@/lib/data/metacognitiveCalibration';
 import { buildLearningProgressRewardSummary } from '@/lib/data/learningProgressRewards';
 import { buildScaffoldFadingSummary } from '@/lib/data/adaptiveScaffolding';
+import type { LearningRunState } from '@/lib/data/learningRunEngine';
 
 import { translations } from '@/lib/translations';
 
@@ -42,7 +42,10 @@ export function MissionReport() {
         addToRevengeQueue,
         recordRunCompletion,
         activePracticePlanRun,
-        startGame
+        startGame,
+        activeLearningRun,
+        returnToLearningRunMap,
+        finishLearningRun
     } = useGameStore();
     const { apiKey, apiProvider, model, language, setSettingsOpen } = useSettingsStore();
     const t = translations[language];
@@ -55,6 +58,7 @@ export function MissionReport() {
     const [continuePlanError, setContinuePlanError] = useState<string | null>(null);
     const [queuedIds, setQueuedIds] = useState<Set<number>>(new Set());
     const [historyLogged, setHistoryLogged] = useState(false);
+    const isLearningRunSession = Boolean(activeLearningRun);
     const nextPlanStep = currentPracticePlanStep(activePracticePlanRun);
     const planComplete = isPracticePlanComplete(activePracticePlanRun);
     const calibrationSummary = useMemo(() => buildCalibrationSummary(userAnswers), [userAnswers]);
@@ -75,14 +79,16 @@ export function MissionReport() {
         });
         recordRunCompletion();
         const masteryDeltas = calculateMasteryDeltas(skillStats);
-        updatePlayerProfile({
-            lessonsCompleted: 1,
-            totalStudyMinutes: Math.max(1, Math.round(questions.length * 0.4)),
-            perfectLessons: totalCorrect === questions.length ? 1 : 0,
-            masteryDeltas
-        }).catch(console.error);
+        if (!isLearningRunSession) {
+            updatePlayerProfile({
+                lessonsCompleted: 1,
+                totalStudyMinutes: Math.max(1, Math.round(questions.length * 0.4)),
+                perfectLessons: totalCorrect === questions.length ? 1 : 0,
+                masteryDeltas
+            }).catch(console.error);
+        }
         setHistoryLogged(true);
-    }, [historyLogged, questions.length, score, context, skillStats, userAnswers, recordRunCompletion]);
+    }, [isLearningRunSession, historyLogged, questions.length, score, context, skillStats, userAnswers, recordRunCompletion]);
 
     const skillEntries = useMemo(() => {
         return Object.entries(skillStats).map(([key, stats]) => ({
@@ -159,6 +165,19 @@ export function MissionReport() {
             setIsContinuingPlan(false);
         }
     };
+
+    if (activeLearningRun) {
+        return (
+            <LearningRunEncounterReport
+                run={activeLearningRun}
+                answers={userAnswers}
+                evidenceSaved={historyLogged}
+                isZh={language === 'zh'}
+                onContinue={returnToLearningRunMap}
+                onFinish={finishLearningRun}
+            />
+        );
+    }
 
     // Simple stats calculation
     // Note: In a real app we might want to track exactly which questions were answered correctly/incorrectly in the store
@@ -320,7 +339,7 @@ export function MissionReport() {
 
                     <div className="mb-8 grid gap-3 text-left md:grid-cols-3">
                         <ClosureTile
-                            title={language === 'zh' ? '已掌握目标' : 'Secured Objective'}
+                            title={language === 'zh' ? '本轮最佳观察' : 'Strongest Observation'}
                             value={learningClosure.mastered}
                             detail={learningClosure.masteredDetail}
                         />
@@ -589,6 +608,115 @@ export function MissionReport() {
     );
 }
 
+function LearningRunEncounterReport({
+    run,
+    answers,
+    evidenceSaved,
+    isZh,
+    onContinue,
+    onFinish
+}: {
+    run: LearningRunState;
+    answers: UserAnswer[];
+    evidenceSaved: boolean;
+    isZh: boolean;
+    onContinue: () => void;
+    onFinish: () => void;
+}) {
+    const correct = answers.filter((answer) => answer.isCorrect).length;
+    const supported = answers.filter((answer) => answer.evidenceStrength === 'supported').length;
+    const independent = answers.filter((answer) => answer.evidenceStrength === 'independent').length;
+    const repairs = answers.filter((answer) =>
+        answer.isImmediateRepair || answer.assessmentRole === 'immediate-repair'
+    ).length;
+    const complete = run.phase === 'complete' && Boolean(run.summary);
+    const canContinue = evidenceSaved && run.phase !== 'encounter';
+    const actionLabel = complete
+        ? (isZh ? '保存证据并结束远征' : 'Save evidence and finish expedition')
+        : run.phase === 'strategy'
+            ? (isZh ? '选择下一步策略' : 'Choose next strategy')
+            : (isZh ? '返回远征地图' : 'Return to expedition map');
+
+    return (
+        <motion.div
+            initial={{ scale: 0.98, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="mx-auto w-full max-w-2xl p-4 md:p-6"
+        >
+            <section
+                aria-labelledby="learning-run-report-title"
+                className="rounded-3xl border-2 border-primary/25 bg-card p-5 shadow-2xl md:p-8"
+            >
+                <div className="flex items-start gap-4">
+                    <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary/15 text-primary">
+                        {complete ? <Flag className="h-6 w-6" /> : <ShieldCheck className="h-6 w-6" />}
+                    </div>
+                    <div className="min-w-0">
+                        <p className="text-xs font-black uppercase tracking-[0.16em] text-primary">
+                            {isZh ? '证据远征' : 'Evidence Expedition'}
+                        </p>
+                        <h2 id="learning-run-report-title" className="mt-1 text-3xl font-black tracking-tight text-foreground">
+                            {complete
+                                ? (isZh ? '本次远征完成' : 'Expedition complete')
+                                : (isZh ? '遭遇完成' : 'Encounter complete')}
+                        </h2>
+                        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                            {complete && run.summary
+                                ? (isZh
+                                    ? '游戏进度已完成；掌握仍需要跨时间、符合条件的独立、延迟与迁移证据。'
+                                    : run.summary.boundary)
+                                : (isZh
+                                    ? '本轮作答已在本机记录，用于调整路线；它不会单独证明掌握。'
+                                    : 'This encounter is recorded locally to adapt the route. It does not prove mastery by itself.')}
+                        </p>
+                    </div>
+                </div>
+
+                <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {complete && run.summary ? (
+                        <>
+                            <ProgressRewardMetric label={isZh ? '支架练习' : 'Supported'} value={run.summary.supportedAttempts} />
+                            <ProgressRewardMetric label={isZh ? '独立提取' : 'Independent'} value={run.summary.independentAttempts} />
+                            <ProgressRewardMetric label={isZh ? '延迟保持' : 'Delayed'} value={run.summary.delayedAttempts} />
+                            <ProgressRewardMetric label={isZh ? '迁移应用' : 'Transfer'} value={run.summary.transferAttempts} />
+                        </>
+                    ) : (
+                        <>
+                            <ProgressRewardMetric label={isZh ? '本轮正确' : 'Correct'} value={`${correct}/${answers.length}`} />
+                            <ProgressRewardMetric label={isZh ? '支架证据' : 'Supported'} value={supported} />
+                            <ProgressRewardMetric label={isZh ? '独立证据' : 'Independent'} value={independent} />
+                            <ProgressRewardMetric label={isZh ? '修复作答' : 'Repairs'} value={repairs} />
+                        </>
+                    )}
+                </div>
+
+                <div className="mt-5 rounded-2xl border border-border/70 bg-secondary/35 px-4 py-3">
+                    <p className="text-xs font-black uppercase tracking-wider text-muted-foreground">
+                        {isZh ? '路线状态' : 'Route status'}
+                    </p>
+                    <p className="mt-1 text-sm font-bold text-foreground" aria-live="polite">
+                        {!evidenceSaved
+                            ? (isZh ? '正在保存本地证据…' : 'Saving local evidence…')
+                            : complete
+                                ? (isZh ? '三段路线已完成。' : 'All three route stages are complete.')
+                                : `${run.completedNodeIds.length}/${run.stages.length} ${isZh ? '个遭遇已完成' : 'encounters complete'}`}
+                    </p>
+                </div>
+
+                <button
+                    type="button"
+                    onClick={complete ? onFinish : onContinue}
+                    disabled={!canContinue}
+                    className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 font-black text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                    {complete ? <Flag className="h-5 w-5" /> : <Route className="h-5 w-5" />}
+                    {evidenceSaved ? actionLabel : (isZh ? '正在保存…' : 'Saving…')}
+                </button>
+            </section>
+        </motion.div>
+    );
+}
+
 function ClosureTile({ title, value, detail }: { title: string; value: string; detail: string }) {
     return (
         <div className="rounded-2xl border border-border/60 bg-background/40 p-4">
@@ -646,13 +774,13 @@ function buildLearningClosure(
         }
     });
 
-    const mastered = Array.from(byObjective.entries())
+    const strongest = Array.from(byObjective.entries())
         .map(([objectiveId, row]) => ({
             objectiveId,
             accuracy: row.total > 0 ? row.correct / row.total : 0,
             row
         }))
-        .filter((entry) => entry.row.total >= 1 && (entry.accuracy >= 0.8 || entry.row.transfer > 0))
+        .filter((entry) => entry.row.total >= 1)
         .sort((a, b) => b.accuracy - a.accuracy)[0];
 
     const bottleneck = Array.from(causeCounts.entries()).sort((a, b) => b[1] - a[1])[0];
@@ -660,14 +788,14 @@ function buildLearningClosure(
         .map(([objectiveId, row]) => ({ objectiveId, accuracy: row.total > 0 ? row.correct / row.total : 0, row }))
         .sort((a, b) => a.accuracy - b.accuracy)[0];
 
-    const masteredLabel = mastered
-        ? objectiveTitle(mastered.objectiveId, language)
+    const masteredLabel = strongest
+        ? objectiveTitle(strongest.objectiveId, language)
         : (language === 'zh' ? '还在收集证据' : 'Collecting evidence');
-    const masteredDetail = mastered
+    const masteredDetail = strongest
         ? (language === 'zh'
-            ? `正确率 ${Math.round(mastered.accuracy * 100)}%${mastered.row.transfer > 0 ? ` · ${supportLevelLabel(0, language)}` : ''}`
-            : `${Math.round(mastered.accuracy * 100)}% accuracy${mastered.row.transfer > 0 ? ` · ${supportLevelLabel(0, language)}` : ''}`)
-        : (language === 'zh' ? '完成更多题后会显示稳定掌握目标。' : 'Complete more answers to identify a stable objective.');
+            ? `本轮正确率 ${Math.round(strongest.accuracy * 100)}%；这不是掌握结论。`
+            : `${Math.round(strongest.accuracy * 100)}% in this encounter; this is not a mastery claim.`)
+        : (language === 'zh' ? '本轮还没有可解释的作答证据。' : 'No interpretable answer evidence yet.');
 
     const bottleneckLabel = bottleneck
         ? formatLearningLabel(bottleneck[0], language)
@@ -682,11 +810,11 @@ function buildLearningClosure(
                 : `${Math.round(weakest.accuracy * 100)}% accuracy on ${objectiveTitle(weakest.objectiveId, language)}`)
             : (language === 'zh' ? '本局没有错因信号。' : 'No mistake cause signal in this run.'));
 
-    const nextObjective = weakest?.objectiveId || mastered?.objectiveId || 'vocab_context_meaning';
+    const nextObjective = weakest?.objectiveId || strongest?.objectiveId || 'vocab_context_meaning';
     const nextAction = objectiveTitle(nextObjective, language);
     const nextActionDetail = language === 'zh'
-        ? '下次从有提示练习开始，再切到填空或输入迁移。'
-        : 'Start with guided practice, then move to fill-blank or typing transfer.';
+        ? '下次先从合适支架开始，再由证据规则决定是否淡出支持或进入迁移。'
+        : 'Start with appropriate support; evidence rules decide whether support can fade or transfer is eligible.';
 
     return {
         mastered: masteredLabel,

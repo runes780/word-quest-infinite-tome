@@ -40,18 +40,48 @@ export const createLearningSlice: StateCreator<GameState, [], [], LearningSlice>
     activePracticePlanStepId: null,
 
     addQuestions: (newQuestions) => {
-        const { questions, sessionSource, masteryBySkill } = get();
+        const { questions, sessionSource, masteryBySkill, activeLearningRun } = get();
+        const selectedNode = activeLearningRun?.selectedNodeId
+            ? activeLearningRun.stages
+                .flatMap((stage) => stage.nodes)
+                .find((node) => node.id === activeLearningRun.selectedNodeId)
+            : undefined;
         const processedQuestions = newQuestions.map((question, index) => {
-            const prepared = applyQuestionDefaults(question, questions.length + index);
+            const prepared = applyQuestionDefaults({
+                ...question,
+                ...(activeLearningRun && selectedNode
+                    ? {
+                        learningRunId: activeLearningRun.runId,
+                        learningRunNodeId: selectedNode.id,
+                        learningRunEncounterType: selectedNode.encounterType,
+                        learningRunStrategyId: activeLearningRun.selectedStrategyId || undefined
+                    }
+                    : {})
+            }, questions.length + index);
             return applyLearningMetadataForSource(prepared, sessionSource, masteryBySkill[getSkillKey(prepared)]);
         });
         set({ questions: [...questions, ...processedQuestions] });
     },
 
     injectQuestion: (question) => {
-        const { questions, currentIndex, sessionSource, masteryBySkill } = get();
+        const { questions, currentIndex, sessionSource, masteryBySkill, activeLearningRun } = get();
         const nextQuestions = [...questions];
-        const prepared = applyQuestionDefaults(question, currentIndex + 1);
+        const selectedNode = activeLearningRun?.selectedNodeId
+            ? activeLearningRun.stages
+                .flatMap((stage) => stage.nodes)
+                .find((node) => node.id === activeLearningRun.selectedNodeId)
+            : undefined;
+        const prepared = applyQuestionDefaults({
+            ...question,
+            ...(activeLearningRun && selectedNode
+                ? {
+                    learningRunId: activeLearningRun.runId,
+                    learningRunNodeId: selectedNode.id,
+                    learningRunEncounterType: selectedNode.encounterType,
+                    learningRunStrategyId: activeLearningRun.selectedStrategyId || undefined
+                }
+                : {})
+        }, currentIndex + 1);
         nextQuestions.splice(
             currentIndex + 1,
             0,

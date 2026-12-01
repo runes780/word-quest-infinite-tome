@@ -2,9 +2,15 @@ import { render, screen } from '@testing-library/react';
 import { PlayableApp } from './PlayableApp';
 
 const mockSetSettingsOpen = jest.fn();
+const mockHydrateLearningRun = jest.fn();
 
 jest.mock('@/store/gameStore', () => ({
-    useGameStore: () => ({ questions: [] })
+    useGameStore: () => ({
+        questions: [],
+        activeLearningRun: null,
+        learningRunHydrated: true,
+        hydrateLearningRun: mockHydrateLearningRun
+    })
 }));
 
 jest.mock('@/store/settingsStore', () => ({
@@ -35,6 +41,7 @@ describe('PlayableApp onboarding', () => {
 
         expect(screen.getByText('Offline-first learning entry')).toBeInTheDocument();
         expect(mockSetSettingsOpen).not.toHaveBeenCalled();
+        expect(mockHydrateLearningRun).toHaveBeenCalled();
         expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'auto' });
     });
 });
