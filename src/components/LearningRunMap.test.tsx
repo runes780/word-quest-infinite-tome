@@ -119,7 +119,11 @@ describe('LearningRunMap', () => {
         expect(mockStartGame).toHaveBeenCalledWith(
             expect.any(Array),
             'Evidence Expedition',
-            'battle'
+            'battle',
+            null,
+            // Encounter content must equal the node's reported evidence, so the
+            // standard revenge-queue merge is explicitly skipped.
+            { includeRevengeQueue: false }
         );
     });
 

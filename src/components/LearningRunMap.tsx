@@ -102,7 +102,9 @@ export function LearningRunMap() {
             const currentRun = useGameStore.getState().activeLearningRun;
             if (!currentRun) throw new Error('The expedition is no longer active.');
             const launch = await loadLearningRunNodeLaunch(currentRun, node.id);
-            startGame(launch.monsters, launch.context, launch.source);
+            // Revenge-queue items carry no node metadata; merging them here would
+            // put questions in the encounter that the node summary never reports.
+            startGame(launch.monsters, launch.context, launch.source, null, { includeRevengeQueue: false });
         } catch (error) {
             console.error(error);
             setLaunchError(isZh

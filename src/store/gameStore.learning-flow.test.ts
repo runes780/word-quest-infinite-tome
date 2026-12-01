@@ -567,4 +567,55 @@ describe('learning pipeline regression (battle/srs)', () => {
         expect(updatePlayerProfile).not.toHaveBeenCalled();
         expect(localStorage.getItem('word-quest-learning-run')).toContain(run.runId);
     });
+
+    test('learning-run node launch keeps the revenge queue out of the encounter and preserves it', () => {
+        const revengeEntry = {
+            id: 9001,
+            type: 'vocab' as const,
+            question: 'legacy revenge question',
+            options: ['a', 'b', 'c'],
+            correct_index: 0,
+            explanation: 'queued from an earlier report',
+            hint: 'old hint',
+            skillTag: 'vocab_core',
+            difficulty: 'easy' as const,
+            questionMode: 'choice' as const,
+            correctAnswer: 'a',
+            sourceContextSpan: 'revenge'
+        };
+        useGameStore.setState({ revengeQueue: [revengeEntry] });
+
+        const run = useGameStore.getState().startLearningRun(practicePlan, {
+            seed: 'revenge-isolation',
+            now: 3000
+        });
+        const node = selectableLearningRunNodes(run)[0];
+        useGameStore.getState().selectLearningRunNode(node.id, 3010);
+        useGameStore.getState().startGame([{
+            ...baseQuestion,
+            learningRunId: run.runId,
+            learningRunNodeId: node.id,
+            learningRunEncounterType: node.encounterType
+        }], 'Evidence Expedition', 'battle', null, { includeRevengeQueue: false });
+
+        // Encounter content must equal the node's reported evidence: no legacy
+        // items without node metadata, and the queue survives for a normal battle.
+        const runState = useGameStore.getState();
+        expect(runState.questions).toHaveLength(1);
+        expect(runState.questions[0]).toEqual(expect.objectContaining({
+            learningRunNodeId: node.id,
+            sourceContextSpan: baseQuestion.sourceContextSpan
+        }));
+        expect(runState.revengeQueue).toEqual([revengeEntry]);
+
+        // Default behaviour is unchanged: an ordinary battle still merges and clears.
+        useGameStore.getState().startGame([{ ...baseQuestion }], 'Ordinary battle', 'battle');
+        const battleState = useGameStore.getState();
+        expect(battleState.questions).toHaveLength(2);
+        expect(battleState.questions[0]).toEqual(expect.objectContaining({
+            question: 'legacy revenge question',
+            sourceContextSpan: 'revenge'
+        }));
+        expect(battleState.revengeQueue).toEqual([]);
+    });
 });

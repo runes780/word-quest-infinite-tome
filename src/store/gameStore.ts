@@ -210,6 +210,16 @@ export interface Monster {
     learningRunStrategyId?: LearningRunStrategyId;
 }
 
+export interface StartGameOptions {
+    /**
+     * When false, `startGame` neither prepends nor clears the revenge queue.
+     * Learning-run nodes use this so an encounter contains only the selected
+     * node's questions and its summary stays consistent with `learningEvents`.
+     * Defaults to true.
+     */
+    includeRevengeQueue?: boolean;
+}
+
 export interface PlayerStats {
     level: number;
     xp: number;
@@ -348,7 +358,7 @@ export interface GameState {
     learningRunHydrated: boolean;
 
     // Actions
-    startGame: (questions: Monster[], context: string, source?: LearningEventSource, practicePlanRun?: PracticePlanRun | null) => void;
+    startGame: (questions: Monster[], context: string, source?: LearningEventSource, practicePlanRun?: PracticePlanRun | null, options?: StartGameOptions) => void;
     answerQuestion: (optionIndex: number, meta?: { userResponse?: string; responseLatencyMs?: number; selfConfidence?: LearningEventSelfConfidence; hintUsed?: boolean }) => {
         correct: boolean;
         explanation: string;
@@ -395,8 +405,12 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
     ...createLearningRunSlice(set, get, store),
     ...createEconomySlice({ updateAchievementStats })(set, get, store),
 
-    startGame: (questions, context, source = 'battle', practicePlanRun = null) => {
-        const revengeEntries = [...get().revengeQueue];
+    startGame: (questions, context, source = 'battle', practicePlanRun = null, options) => {
+        // Learning-run nodes must keep encounter content identical to the node's
+        // reported evidence, so they opt out of the standard revenge-queue merge.
+        // The queue is left intact for the next ordinary battle.
+        const includeRevengeQueue = options?.includeRevengeQueue !== false;
+        const revengeEntries = includeRevengeQueue ? [...get().revengeQueue] : [];
         const preparedRevenge = revengeEntries.map((entry, idx) =>
             applyLearningMetadataForSource(
                 applyQuestionDefaults({ ...entry, id: entry.id || Date.now() + idx, sourceContextSpan: 'revenge' }, idx),
@@ -425,7 +439,7 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
             pendingRewards: [],
             showRewardScreen: false,
             skillStats: {},
-            revengeQueue: [],
+            revengeQueue: includeRevengeQueue ? [] : state.revengeQueue,
             bossShieldProgress: 0,
             clarityEffect: null,
             knowledgeCards: state.knowledgeCards,
