@@ -350,6 +350,7 @@ jest.mock('@/lib/data/targetedReview', () => ({
 }));
 
 jest.mock('@/lib/data/contentReview', () => ({
+    ...jest.requireActual('@/lib/data/contentReview'),
     getContentReviewQueue: (...args: unknown[]) => mockGetContentReviewQueue(...args),
     reviewCachedQuestion: (...args: unknown[]) => mockReviewCachedQuestion(...args)
 }));

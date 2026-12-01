@@ -13,16 +13,10 @@ import {
     type UnitPackItem
 } from '@/lib/data/unitPack';
 import { GOLDEN_UNIT_PACK } from '@/lib/data/goldenUnitPack';
-import { getContentReviewQueue } from '@/lib/data/contentReview';
+import { getContentReviewQueue, isMeasurementApproved } from '@/lib/data/contentReview';
 import { gremlinForObjective, gremlinName, type GremlinProfile } from '@/lib/data/gremlins';
 import { objectiveTitle } from '@/lib/data/learningObjectives';
 import type { CachedQuestion } from '@/db/db';
-
-const REVIEWED_STATUSES: ReadonlySet<string> = new Set(['system-reviewed', 'educator-approved', 'educator-edited']);
-
-function isReviewed(status?: string): boolean {
-    return typeof status === 'string' && REVIEWED_STATUSES.has(status);
-}
 
 type PackSource = 'golden' | 'reviews';
 
@@ -61,7 +55,7 @@ export function cachedQuestionToPackItem(question: CachedQuestion, reviewerStatu
     const correctAnswer = question.options?.[question.correct_index];
     if (!correctAnswer) return undefined;
     const measurementRole = question.assessmentRole === 'delayed-probe' || question.assessmentRole === 'transfer';
-    const assessmentRole = measurementRole && isReviewed(reviewerStatus) ? question.assessmentRole : 'practice';
+    const assessmentRole = measurementRole && isMeasurementApproved(reviewerStatus) ? question.assessmentRole : 'practice';
     return {
         id: `review-${question.id ?? question.question.length}`,
         type: question.type,
@@ -126,13 +120,12 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
     // Local approved questions are read lazily and never leave the device.
     useEffect(() => {
         let cancelled = false;
-        Promise.resolve()
-            .then(() => getContentReviewQueue(100))
+        getContentReviewQueue(100)
             .then((queue) => {
                 if (cancelled) return;
                 const items: StudioItem[] = [];
-                (Array.isArray(queue) ? queue : []).forEach(({ question, review }) => {
-                    if (!review || !isReviewed(review.status)) return;
+                queue.forEach(({ question, review }) => {
+                    if (!review || !isMeasurementApproved(review.status)) return;
                     const raw = cachedQuestionToPackItem(question, review.status);
                     if (!raw) return;
                     // Shape-check here so the list only shows items the validator would accept.
