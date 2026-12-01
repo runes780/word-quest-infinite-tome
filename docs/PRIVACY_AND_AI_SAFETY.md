@@ -20,6 +20,7 @@ Current local data can include:
 - local API request metrics such as retries, rate-limit hits, latency, and errors
 - local settings and recovery snapshots
 - an optional 24-hour Evidence Expedition snapshot containing minimized route state, canonical objective IDs, stable content-family IDs, strategy choice, and aggregate encounter outcomes
+- an optional active `.wqpack.json` Reviewed Unit Pack (lesson content only) held in memory and mirrored in `sessionStorage` under `word-quest-active-unit-pack`; it is re-validated on read and cleared on demand
 
 Current public development workflows must not include:
 
@@ -44,6 +45,8 @@ Depending on the feature a user explicitly invokes, provider input can include:
 - the current study context for an optional endless-wave refill
 
 Provider requests do not include IndexedDB tables, browser profiles, guardian-dashboard records, report exports, API request metrics, optional self-confidence evidence, scaffold-decision fields, answer-level hint-use evidence, Evidence Expedition IDs/state, or unrelated localStorage fields. Adding any such field requires a separate privacy review, documentation update, and tests.
+
+The EdTech Joy Studio features are fully local and do not change prompt input: imported `.wqpack.json` unit packs, classroom receipts, Story Codex derivations, Gremlin tags, companion copy, and Pack Studio builds are never sent to a provider. A student session started from an imported pack makes zero AI requests.
 
 Provider requests should:
 
@@ -123,6 +126,23 @@ The experimental run map uses `word-quest-learning-run`, a separate versioned lo
 
 This snapshot is not cloud sync and is not included in the IndexedDB backup. Later unification with battle recovery requires a new compatibility and privacy review.
 
+### Zero-Cloud Unit Packs (`.wqpack.json`)
+
+`src/lib/data/unitPack.ts` defines the versioned `word-quest-unit-pack` v1 format that teachers author in the Pack Studio and students import with zero API key:
+
+- the pack is rebuilt from an explicit field allowlist; unknown top-level or item-level keys are discarded rather than serialized;
+- a recursive, case- and separator-insensitive denylist rejects the whole pack if any key looks like `apiKey`, `studentName`, `email`, `phone`, `schoolId`, `classroomId`, `password`, `token`, `secret`, or a contact-detail variant, at any depth (including inside interaction payloads);
+- a pack is at most 2 MB with 3–60 items; malformed JSON, oversized files, and wrong format/version are rejected before anything renders;
+- measurement integrity: any `delayed-probe` or `transfer` item without `system-reviewed`, `educator-approved`, or `educator-edited` status invalidates the whole pack; the run adapter additionally refuses unreviewed measurement items and never promotes practice items into measurement roles;
+- per-item quarantine removes unknown objectives, answer-key mismatches, answer-leaking grammar stems (the T01 detector), duplicate ids, rejected content, and runtime-only roles, and reports each skipped item to the teacher;
+- a malformed `interactionPayload` is dropped and the item falls back to a standard question;
+- every converted item carries a task contract aligned with its objective, so the store keeps the reviewed objective instead of re-inferring one from generic mechanic instructions;
+- packs never contain or request identity: the Golden Upper-Primary Unit Pack is synthetic, and the Playwright flow asserts that the sentinel strings planted in a test pack never reach a receipt.
+
+### Privacy-Safe Classroom Receipts
+
+`src/lib/data/classroomReceipt.ts` exports `word-quest-classroom-receipt` v1. A learner may export one per day after an explicit confirmation checkbox; the file is a strict nine-field allowlist: `format`, `version`, `packId` (slug only; credential-like ids are dropped), `dateBucket`, `totalAttempts`, `hintUsedCount`, per-objective counts (`supported`, `independent`, `delayed`, `transfer`, `correct`, `total`), and `causeTagCounts` restricted to the cause tags this codebase defines. It never contains names, question text, source material, answers, mistakes, or keys; a mandatory sentinel regression test (`classroomReceipt.test.ts`) and the browser flow both assert this. The Class Heatmap re-validates every imported file against the same allowlist (extra keys, inconsistent totals, or unknown tags are skipped with a reason), hides percentages below three attempts, and marks its local-only controls `data-export-private="true"` so they never enter a report export.
+
 Evidence Expedition keeps repeated same-question events for auditability, but the same question hash cannot advance objective mastery more than once inside a 24-hour run-mode window. This bounded gate adds no identity field, table, index, or remote telemetry.
 
 ### IndexedDB Backup and Restore
@@ -165,6 +185,8 @@ The report exporter assumes that study material, generated questions, mission ti
 | HTML attributes load remote resources or execute active content | Export clone -> image/print window | Strip event handlers, editable controls, and non-data resource URLs; include only inline or same-origin styles |
 | A public test or screenshot contains real learning data | Developer machine -> repository/issue/PR | Use fixtures under `tests/fixtures/` and synthetic credentials/material only |
 | Report metrics are treated as final judgments | Export -> guardian/educator decision | Label reports as learning evidence and retain human review; do not add ranking, diagnosis, or high-stakes conclusions |
+| A classroom receipt or unit pack carries learner text | Local events -> `.json` file | Strict field allowlist plus recursive key denylist and validator re-check on import; sentinel regression tests in `classroomReceipt.test.ts`, `unitPack.test.ts`, and the EdTech Joy Studio Playwright flow |
+| Educator workspace controls leak into a report image | Dashboard tabs -> export clone | Pack Studio, Class Heatmap, and the Adult Three Questions export button are marked `data-export-private="true"`; the learner receipt export requires an explicit confirmation checkbox |
 
 ### Current Export Contract
 
