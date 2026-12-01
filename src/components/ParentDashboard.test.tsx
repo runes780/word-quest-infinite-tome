@@ -5,6 +5,7 @@ import { ParentDashboard } from './ParentDashboard';
 import { SYNTHETIC_DASHBOARD_LABELS } from '../../tests/fixtures/syntheticLearning';
 
 const startGame = jest.fn();
+let mockLearningEvents: unknown[] = [];
 const scrollIntoView = jest.fn();
 const scrollTo = jest.fn();
 const mockGetContentReviewQueue = jest.fn(async () => []);
@@ -364,7 +365,13 @@ jest.mock('@/db/db', () => ({
     })),
     getMemoryStatus: jest.fn(() => ({ statusEmoji: '*', statusText: { en: 'Due now', zh: '到期' } })),
     logGuardianDashboardEvent: jest.fn(async () => undefined),
-    upsertStudyActionExecution: jest.fn(async () => undefined)
+    upsertStudyActionExecution: jest.fn(async () => undefined),
+    // Adult Three Questions reads recent local events lazily (dynamic import); tests seed synthetic rows only.
+    db: {
+        learningEvents: {
+            orderBy: () => ({ reverse: () => ({ limit: () => ({ toArray: async () => mockLearningEvents }) }) })
+        }
+    }
 }));
 
 describe('ParentDashboard visual information architecture', () => {
@@ -683,5 +690,77 @@ describe('ParentDashboard visual information architecture', () => {
 
         await waitFor(() => expect(openNodePrintView).toHaveBeenCalledTimes(1));
         expect(logGuardianDashboardEvent).toHaveBeenCalledWith('report_export');
+    });
+
+    describe('educator workspace tabs and adult three questions', () => {
+        beforeEach(() => {
+            mockLearningEvents = [];
+        });
+        test('Overview is the default tab and keeps every existing section mounted alongside the Adult Three Questions card', async () => {
+            render(<ParentDashboard />);
+            fireEvent.click(screen.getByLabelText('Open Guardian Dashboard'));
+            await waitFor(() => expect(screen.getByText('Good morning, Guardian!')).toBeInTheDocument());
+
+            const tablist = screen.getByRole('tablist', { name: 'Educator workspace' });
+            expect(tablist).toBeInTheDocument();
+            expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+            expect(screen.getByRole('tab', { name: 'Pack Studio' })).toHaveAttribute('aria-selected', 'false');
+            expect(screen.getByRole('tab', { name: 'Class Heatmap' })).toHaveAttribute('aria-selected', 'false');
+            expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute('data-export-private', 'true');
+
+            const overview = screen.getByTestId('educator-panel-overview');
+            expect(overview).not.toHaveAttribute('hidden');
+            expect(screen.getByTestId('adult-three-questions')).toBeInTheDocument();
+            expect(screen.getByText('Review Queue')).toBeInTheDocument();
+            expect(screen.getByText('Learning Events')).toBeInTheDocument();
+            expect(screen.queryByTestId('educator-pack-studio')).not.toBeInTheDocument();
+            expect(screen.queryByTestId('classroom-summary')).not.toBeInTheDocument();
+        });
+
+        test('Pack Studio and Class Heatmap mount on demand and hide the overview without unmounting it', async () => {
+            render(<ParentDashboard />);
+            fireEvent.click(screen.getByLabelText('Open Guardian Dashboard'));
+            await waitFor(() => expect(screen.getByText('Good morning, Guardian!')).toBeInTheDocument());
+
+            fireEvent.click(screen.getByRole('tab', { name: 'Pack Studio' }));
+            expect(screen.getByRole('tab', { name: 'Pack Studio' })).toHaveAttribute('aria-selected', 'true');
+            expect(screen.getByTestId('educator-pack-studio')).toBeInTheDocument();
+            expect(screen.getByTestId('educator-panel-overview')).toHaveAttribute('hidden');
+            expect(screen.getByRole('tabpanel', { name: 'Pack Studio' })).toBeInTheDocument();
+            // The studio download and review controls are local-only.
+            expect(screen.getByTestId('studio-download')).toHaveAttribute('data-export-private', 'true');
+
+            fireEvent.click(screen.getByRole('tab', { name: 'Class Heatmap' }));
+            expect(screen.getByTestId('classroom-summary')).toBeInTheDocument();
+            expect(screen.queryByTestId('educator-pack-studio')).not.toBeInTheDocument();
+            expect(screen.getByTestId('classroom-export-button')).toHaveAttribute('data-export-private', 'true');
+
+            fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+            expect(screen.getByTestId('educator-panel-overview')).not.toHaveAttribute('hidden');
+            expect(screen.getByText('Learning Events')).toBeInTheDocument();
+        });
+
+        test('the Adult Three Questions card can launch a real zero-AI ten-minute step and jump to the receipt export', async () => {
+            mockLearningEvents = [
+                { eventType: 'answer', result: 'wrong', evidenceStrength: 'independent', supportLevel: 0, learningObjectiveId: 'past_tense_basic', causeTag: 'past tense', source: 'battle', timestamp: Date.now() },
+                { eventType: 'answer', result: 'wrong', evidenceStrength: 'independent', supportLevel: 0, learningObjectiveId: 'past_tense_basic', causeTag: 'past tense', source: 'battle', timestamp: Date.now() },
+                { eventType: 'answer', result: 'correct', evidenceStrength: 'independent', supportLevel: 0, learningObjectiveId: 'present_simple', source: 'battle', timestamp: Date.now() }
+            ];
+            render(<ParentDashboard />);
+            fireEvent.click(screen.getByLabelText('Open Guardian Dashboard'));
+            await waitFor(() => expect(screen.getByText('Good morning, Guardian!')).toBeInTheDocument());
+
+            fireEvent.click(screen.getByTestId('adult-export-receipt'));
+            expect(screen.getByRole('tab', { name: 'Class Heatmap' })).toHaveAttribute('aria-selected', 'true');
+
+            fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+            const launch = await screen.findByTestId('adult-launch');
+            expect(screen.getByTestId('adult-q3-step')).toHaveTextContent('Spend 10 minutes on Basic Past Tense: catch the Clock-Thief Gremlin');
+            fireEvent.click(launch);
+            expect(startGame).toHaveBeenCalledWith(expect.any(Array), '10-Minute Step: Basic Past Tense', 'battle');
+            const monsters = startGame.mock.calls[startGame.mock.calls.length - 1][0] as Array<{ learningObjectiveId?: string; sourceContextSpan?: string }>;
+            expect(monsters.length).toBeGreaterThan(0);
+            expect(monsters.every((monster) => monster.learningObjectiveId === 'past_tense_basic' && Boolean(monster.sourceContextSpan))).toBe(true);
+        });
     });
 });

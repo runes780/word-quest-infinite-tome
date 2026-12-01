@@ -403,6 +403,29 @@ export const translations = {
             exportEmpty: "Nothing to export yet: finish a few practice questions first.",
             exportPrivateNote: "Privacy: receipts contain counts only.",
             empty: "No receipts yet. Ask students to open Class Heatmap on their device, tick the confirmation, and export their receipt."
+        },
+        adultCard: {
+            title: "Adult three questions",
+            subtitle: "Plain answers about what your learner did, where help was needed, and what to do next. Counts only — never XP or streaks.",
+            tabs: { overview: "Overview", studio: "Pack Studio", classroom: "Class Heatmap" },
+            q1Title: "1 · What did the learner do independently?",
+            q1Body: "{independent} independent correct answers across {objectives} objective(s): {list}.",
+            q1Retained: "Retained or transferred: {list}.",
+            q1Empty: "No independent recall yet. Independent means answered correctly without hints or scaffolds.",
+            q2Title: "2 · Where did clues or repair help?",
+            q2Body: "{supported} supported attempts, {repairs} repair(s) completed, hint use {rate}.",
+            q2Hidden: "hidden (fewer than 3 attempts)",
+            q2Gremlin: "Most common Gremlin: {gremlin} ({count} slips).",
+            q2Empty: "No supported attempts or mistakes recorded in this window.",
+            q3Title: "3 · What is the one useful next 10-minute step?",
+            q3Start: "Do one local quest together: about 10 minutes, no AI key needed.",
+            q3Practice: "Spend 10 minutes on {objective}: catch the {gremlin} with a Spot & Fix round.",
+            q3Review: "Schedule a 10-minute Memory Echo check tomorrow so retention counts, not just today's practice.",
+            q3Transfer: "Try a 10-minute New Story Quest so the skill shows up in a fresh context.",
+            launch: "Start the 10-minute step",
+            exportReceipt: "Export the anonymous receipt",
+            loading: "Reading local evidence…",
+            evidenceNote: "Dashboard metrics are supporting evidence, not a final judgement of the learner."
         }
     },
     zh: {
@@ -808,6 +831,29 @@ export const translations = {
             exportEmpty: "暂无可导出内容：先完成几道练习题。",
             exportPrivateNote: "隐私：回执只包含计数。",
             empty: "还没有回执。请学生在自己的设备上打开班级热力图，勾选确认后导出回执。"
+        },
+        adultCard: {
+            title: "成人三问",
+            subtitle: "用平实的话回答：学习者独立做了什么、哪里需要帮助、下一步做什么。只看计数，不看经验值或连续天数。",
+            tabs: { overview: "总览", studio: "造包工坊", classroom: "班级热力图" },
+            q1Title: "1 · 学习者独立完成了什么？",
+            q1Body: "{independent} 次独立答对，覆盖 {objectives} 个目标：{list}。",
+            q1Retained: "已保持或迁移：{list}。",
+            q1Empty: "还没有独立提取。独立指不靠提示或支架答对。",
+            q2Title: "2 · 哪里用到了线索或修复？",
+            q2Body: "{supported} 次支架作答，完成 {repairs} 次修复，提示使用率 {rate}。",
+            q2Hidden: "已隐藏（作答少于 3 次）",
+            q2Gremlin: "最常见的捣蛋鬼：{gremlin}（{count} 次失误）。",
+            q2Empty: "此时间段没有支架作答或错题记录。",
+            q3Title: "3 · 下一步最有用的 10 分钟是什么？",
+            q3Start: "一起完成一次本地任务：约 10 分钟，无需 AI 密钥。",
+            q3Practice: "花 10 分钟练习{objective}：用一轮排雷修复抓住{gremlin}。",
+            q3Review: "明天安排一次 10 分钟的记忆回声检查，让保持也被记录，而不只是今天的练习。",
+            q3Transfer: "尝试一次 10 分钟的新故事挑战，看看技能能否迁移到新语境。",
+            launch: "开始这 10 分钟",
+            exportReceipt: "导出匿名回执",
+            loading: "正在读取本地证据…",
+            evidenceNote: "面板指标只是辅助证据，不是对学习者的最终评判。"
         }
     }
 };
