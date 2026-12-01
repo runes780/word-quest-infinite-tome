@@ -24,14 +24,22 @@ import {
     Paperclip,
     FileText,
     CheckCircle2,
-    X
+    X,
+    FileUp,
+    BookMarked,
+    Package
 } from 'lucide-react';
 import { SAMPLE_LEVELS, SampleLevel } from '@/lib/sampleLevels';
 import { BlessingSelection, Blessing, BlessingEffect } from './BlessingSelection';
 import { DailyChallenge } from './DailyChallenge';
 import { SRSDashboard } from './SRSDashboard';
-import { FSRSCard, getPlayerProfile } from '@/db/db';
+import { FSRSCard, db, getPlayerProfile, type LearningEvent, type ObjectiveMasteryRecord } from '@/db/db';
 import { normalizeMissionMonsters } from '@/lib/data/missionSanitizer';
+import { parseUnitPackJson, unitPackToMonsters, type ReviewedUnitPack } from '@/lib/data/unitPack';
+import { setActiveUnitPack } from '@/lib/data/learningRunAdapter';
+import { GOLDEN_UNIT_PACK } from '@/lib/data/goldenUnitPack';
+import { deriveStoryCodex, type StoryCodexSummary } from '@/lib/data/storyCodex';
+import { StoryCodexModal } from './StoryCodexModal';
 import { getDailyPracticePlan, PracticePlan, PracticePlanStep } from '@/lib/data/dailyPracticePlan';
 import { buildDailyFlameStatus, DailyFlameStatus } from '@/lib/data/dailyFlame';
 import {
@@ -347,6 +355,70 @@ export function InputSection() {
     const [showMaterialBrief, setShowMaterialBrief] = useState(false);
     const [localQuestError, setLocalQuestError] = useState('');
 
+    // Unit pack import + Story Codex shortcuts (T11): both paths are fully local.
+    const packFileInputRef = useRef<HTMLInputElement | null>(null);
+    const [packNotice, setPackNotice] = useState('');
+    const [packError, setPackError] = useState('');
+    const [showCodex, setShowCodex] = useState(false);
+    const [codex, setCodex] = useState<StoryCodexSummary | null>(null);
+
+    const MAX_PACK_SESSION_ITEMS = 10;
+
+    // A student session draws practice items only; probes and transfer items are
+    // reserved for scheduled measurement and never surface in a free session.
+    const startSessionFromPack = useCallback((pack: ReviewedUnitPack) => {
+        const practice = pack.items
+            .filter((item) => item.assessmentRole === 'practice')
+            .sort((a, b) => Number(Boolean(b.interactionPayload)) - Number(Boolean(a.interactionPayload)))
+            .slice(0, MAX_PACK_SESSION_ITEMS);
+        if (practice.length === 0) {
+            setPackError(t.input.packImportInvalid.replace('{reason}', 'practice'));
+            return;
+        }
+        setActiveUnitPack(pack);
+        currentBlessingEffect = null;
+        startGame(
+            unitPackToMonsters({ ...pack, items: practice }),
+            `Unit Pack: ${pack.title}`,
+            'battle'
+        );
+        setPackError('');
+        setPackNotice(t.input.packImported.replace('{title}', pack.title).replace('{count}', String(practice.length)));
+    }, [startGame, t]);
+
+    const handleImportPackFile = useCallback(async (file: File) => {
+        setPackError('');
+        setPackNotice('');
+        let text: string;
+        try {
+            text = await readFileAsText(file);
+        } catch (error) {
+            console.error(error);
+            setPackError(t.input.packImportUnreadable);
+            return;
+        }
+        const result = parseUnitPackJson(text);
+        if (!result.valid || !result.pack) {
+            const reason = result.errors[0] ?? 'unknown';
+            setPackError(t.input.packImportInvalid.replace('{reason}', reason));
+            return;
+        }
+        startSessionFromPack(result.pack);
+    }, [startSessionFromPack, t]);
+
+    const handleOpenCodex = useCallback(async () => {
+        let events: LearningEvent[] = [];
+        let mastery: ObjectiveMasteryRecord[] = [];
+        try {
+            [events, mastery] = await Promise.all([db.learningEvents.toArray(), db.objectiveMastery.toArray()]);
+        } catch (error) {
+            // Local records unavailable: show an honest, empty codex instead of crashing.
+            console.error(error);
+        }
+        setCodex(deriveStoryCodex({ events, mastery, now: Date.now() }));
+        setShowCodex(true);
+    }, []);
+
     const handleStartMaterialQuest = (selectedTargetIds: string[]) => {
         if (!materialAnalysis) return;
         const plan = planLocalQuest(materialAnalysis, selectedTargetIds);
@@ -582,6 +654,60 @@ export function InputSection() {
                     onOpenSrs={() => setShowSRSDashboard(true)}
                     onOpenDaily={() => setShowDailyChallenge(true)}
                 />
+
+                <section
+                    className="mb-5 rounded-3xl border border-primary/15 bg-card/60 p-4 shadow-sm backdrop-blur-sm"
+                    aria-label={t.input.packShortcutsTitle}
+                    data-testid="pack-shortcuts"
+                >
+                    <h2 className="text-xs font-black uppercase tracking-wide text-primary">{t.input.packShortcutsTitle}</h2>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                        <button
+                            type="button"
+                            onClick={() => packFileInputRef.current?.click()}
+                            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border-2 border-primary/40 bg-background/70 px-4 py-2 text-sm font-bold text-foreground hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                            data-testid="import-unit-pack"
+                        >
+                            <FileUp className="h-4 w-4" aria-hidden="true" />
+                            {t.input.importUnitPack}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => startSessionFromPack(GOLDEN_UNIT_PACK)}
+                            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border-2 border-amber-500/40 bg-amber-500/10 px-4 py-2 text-sm font-bold text-amber-700 hover:bg-amber-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 dark:text-amber-300"
+                            data-testid="play-golden-pack"
+                        >
+                            <Package className="h-4 w-4" aria-hidden="true" />
+                            {t.input.playGoldenPack}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => void handleOpenCodex()}
+                            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border-2 border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm font-bold text-emerald-700 hover:bg-emerald-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 dark:text-emerald-300"
+                            data-testid="open-story-codex"
+                        >
+                            <BookMarked className="h-4 w-4" aria-hidden="true" />
+                            {t.input.openStoryCodex}
+                        </button>
+                        <input
+                            ref={packFileInputRef}
+                            type="file"
+                            accept=".wqpack.json,application/json"
+                            className="sr-only"
+                            tabIndex={-1}
+                            aria-hidden="true"
+                            data-testid="pack-file-input"
+                            onChange={(event) => {
+                                const file = event.target.files?.[0];
+                                event.target.value = '';
+                                if (file) void handleImportPackFile(file);
+                            }}
+                        />
+                    </div>
+                    <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t.input.packImportPrivacy}</p>
+                    {packNotice && <p role="status" className="mt-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300" data-testid="pack-notice">{packNotice}</p>}
+                    {packError && <p role="alert" className="mt-2 text-sm font-semibold text-amber-700 dark:text-amber-300" data-testid="pack-error">{packError}</p>}
+                </section>
 
                 <motion.div
                     initial={{ y: 20, opacity: 0 }}
@@ -839,6 +965,16 @@ export function InputSection() {
                     )}
                 </motion.div>
             </div>
+
+            {showCodex && codex && (
+                <StoryCodexModal
+                    open
+                    onClose={() => setShowCodex(false)}
+                    codex={codex}
+                    t={t}
+                    language={language}
+                />
+            )}
         </>
     );
 }

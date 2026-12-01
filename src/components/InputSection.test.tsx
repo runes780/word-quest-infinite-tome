@@ -1,5 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { InputSection } from './InputSection';
+import { GOLDEN_UNIT_PACK, GOLDEN_UNIT_PACK_JSON } from '@/lib/data/goldenUnitPack';
+import { buildReviewedUnitPack, serializeUnitPack } from '@/lib/data/unitPack';
+import { getActiveUnitPack, setActiveUnitPack } from '@/lib/data/learningRunAdapter';
+import { db } from '@/db/db';
 
 const startGame = jest.fn();
 const startLearningRun = jest.fn();
@@ -71,7 +75,12 @@ jest.mock('@/db/db', () => ({
         dailyXpEarned: 10,
         lastActiveDate: new Date().toISOString().slice(0, 10),
         globalLevel: 2
-    }))
+    })),
+    // Story Codex reads local evidence lazily; tests seed synthetic rows only.
+    db: {
+        learningEvents: { toArray: jest.fn(async () => [] as unknown[]) },
+        objectiveMastery: { toArray: jest.fn(async () => [] as unknown[]) }
+    }
 }));
 
 jest.mock('@/lib/data/dailyPracticePlan', () => ({
@@ -405,5 +414,141 @@ describe('InputSection local material quest', () => {
 
         expect(await screen.findByText(/Paste a few more full English sentences/i)).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Start local quest from this material' })).not.toBeInTheDocument();
+    });
+});
+
+describe('InputSection unit pack import and Story Codex shortcuts', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        setActiveUnitPack(null);
+        mockApiKey = '';
+    });
+
+    afterEach(() => {
+        setActiveUnitPack(null);
+    });
+
+    const importFile = async (content: string, name = 'lesson.wqpack.json') => {
+        render(<InputSection />);
+        const input = await screen.findByTestId('pack-file-input');
+        const file = new File([content], name, { type: 'application/json' });
+        await act(async () => {
+            fireEvent.change(input, { target: { files: [file] } });
+        });
+    };
+
+    test('offers the three zero-key shortcuts alongside the local expedition', async () => {
+        render(<InputSection />);
+
+        expect(await screen.findByRole('button', { name: 'Start local quest' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Import Unit Pack (.wqpack.json)' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Play the Golden Storybook Pack' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Open Story Codex' })).toBeInTheDocument();
+        expect(screen.getByText(/Unit packs are static files with no names, accounts, or keys/i)).toBeInTheDocument();
+    });
+
+    test('imports a valid pack, registers it, and starts a local session with zero AI requests', async () => {
+        await importFile(GOLDEN_UNIT_PACK_JSON);
+
+        await waitFor(() => expect(startGame).toHaveBeenCalledTimes(1));
+        const [monsters, context, source] = startGame.mock.calls[0];
+        expect(context).toContain(`Unit Pack: ${GOLDEN_UNIT_PACK.title}`);
+        expect(source).toBe('battle');
+        expect(monsters.length).toBeLessThanOrEqual(10);
+        expect(monsters.length).toBeGreaterThan(0);
+        monsters.forEach((monster: { assessmentRole?: string; interactionPayload?: unknown; sourceContextSpan?: string }) => {
+            expect(monster.assessmentRole).toBe('practice');
+            expect(monster.sourceContextSpan).toBeTruthy();
+        });
+        // Interactive mechanics come first for variety.
+        expect(monsters[0].interactionPayload).toBeTruthy();
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+        expect(setSettingsOpen).not.toHaveBeenCalled();
+        expect(getActiveUnitPack()?.packId).toBe(GOLDEN_UNIT_PACK.packId);
+        expect(screen.getByTestId('pack-notice')).toHaveTextContent(`Loaded "${GOLDEN_UNIT_PACK.title}" with 10 practice items. No AI request was made.`);
+        expect(screen.getByTestId('pack-notice')).toHaveAttribute('role', 'status');
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    test('plays the Golden Storybook Pack directly with zero AI requests', async () => {
+        render(<InputSection />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Play the Golden Storybook Pack' }));
+
+        await waitFor(() => expect(startGame).toHaveBeenCalledTimes(1));
+        expect(startGame.mock.calls[0][0].length).toBe(10);
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+        expect(getActiveUnitPack()?.packId).toBe(GOLDEN_UNIT_PACK.packId);
+    });
+
+    test('rejects an unreadable or malformed pack with a friendly message and never starts a session', async () => {
+        await importFile('{ this is not json');
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('That file is not a valid unit pack (invalid-json). Nothing was loaded.');
+        expect(startGame).not.toHaveBeenCalled();
+        expect(getActiveUnitPack()).toBeNull();
+    });
+
+    test('refuses a pack that carries PII or secret keys', async () => {
+        const leaky = JSON.parse(GOLDEN_UNIT_PACK_JSON) as Record<string, unknown>;
+        leaky.schoolId = 'SENTINEL_SCHOOL';
+        await importFile(JSON.stringify(leaky));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('That file is not a valid unit pack (forbidden-key:schoolId@$). Nothing was loaded.');
+        expect(startGame).not.toHaveBeenCalled();
+    });
+
+    test('refuses a pack with too few practice items instead of launching an empty session', async () => {
+        const tiny = buildReviewedUnitPack({
+            packId: 'tiny-pack',
+            title: 'Tiny',
+            items: [1, 2, 3].map((index) => ({
+                id: `probe-only-${index}`,
+                type: 'grammar',
+                question: `Two days ago, Ava ___ (visit) the garden ${index}. Choose the correct past-tense verb.`,
+                options: ['visited', 'visits', 'visit', 'visiting'],
+                correctIndex: 0,
+                correctAnswer: 'visited',
+                explanation: 'Two days ago signals the past, so visited is correct.',
+                hint: 'Find the past-time word first.',
+                skillTag: 'past_tense:regular_ed',
+                difficulty: 'medium',
+                questionMode: 'choice',
+                learningObjectiveId: 'past_tense_basic',
+                assessmentRole: 'delayed-probe',
+                reviewerStatus: 'system-reviewed',
+                probeStage: 'day-1',
+                sourceContextSpan: `Two days ago, Ava visited garden ${index}.`,
+                contextId: `tiny-context-${index}`
+            }))
+        });
+        await importFile(serializeUnitPack(tiny));
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('not a valid unit pack (practice)');
+        expect(startGame).not.toHaveBeenCalled();
+    });
+
+    test('opens the Story Codex from local evidence and closes it with Escape', async () => {
+        const localDb = db as unknown as { learningEvents: { toArray: jest.Mock }; objectiveMastery: { toArray: jest.Mock } };
+        localDb.learningEvents.toArray.mockResolvedValueOnce([{
+            eventType: 'answer',
+            result: 'correct',
+            evidenceStrength: 'delayed-independent',
+            assessmentRole: 'delayed-probe',
+            learningObjectiveId: 'past_tense_basic',
+            source: 'srs',
+            timestamp: Date.now()
+        }]);
+        render(<InputSection />);
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Open Story Codex' }));
+
+        const dialog = await screen.findByRole('dialog');
+        expect(dialog).toHaveAccessibleName('Story Codex');
+        expect(screen.getByTestId('codex-seal-past_tense_basic')).toHaveTextContent('Gold · Story Keeper');
+        expect(startGame).not.toHaveBeenCalled();
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     });
 });
