@@ -586,4 +586,163 @@ describe('BattleQuestionPanel learning metadata', () => {
             expect(onChoiceSelect).toHaveBeenCalledWith(0);
         });
     });
+
+    describe('storybook feedback drawer and Lumi integration', () => {
+        const renderPanel = (overrides: Partial<Parameters<typeof BattleQuestionPanel>[0]> = {}) =>
+            render(
+                <BattleQuestionPanel
+                    currentQuestion={{ ...bossQuestion, isBoss: false, bossStage: undefined, bossTotalStages: undefined, difficulty: 'medium', supportLevel: 1 }}
+                    t={translations.en}
+                    language="en"
+                    ttsEnabled={false}
+                    showHint={false}
+                    showResult={false}
+                    selectedOption={null}
+                    isCorrect={false}
+                    resultMessage=""
+                    currentMonsterHp={1}
+                    bossShieldProgress={0}
+                    bossComboThreshold={2}
+                    clarityEffect={null}
+                    selfConfidence={undefined}
+                    progressReward={null}
+                    onToggleHint={jest.fn()}
+                    onConfidenceChange={jest.fn()}
+                    onChoiceSelect={jest.fn()}
+                    onTypingAnswer={jest.fn()}
+                    onFillBlankAnswer={jest.fn()}
+                    onVoiceAnswer={jest.fn()}
+                    onSpeakQuestion={jest.fn()}
+                    onSpeakExplanation={jest.fn()}
+                    onOpenMentor={jest.fn()}
+                    onNext={jest.fn()}
+                    {...overrides}
+                />
+            );
+
+        test('shows a compact, curious Lumi with the owning Gremlin before answering and removes her once the drawer opens', () => {
+            const { rerender } = renderPanel();
+
+            const companion = screen.getByTestId('tome-companion');
+            expect(companion).toHaveAttribute('data-mood', 'curious');
+            expect(screen.getByTestId('tome-companion-svg')).toHaveAttribute('width', '44');
+            expect(screen.getByRole('status')).toHaveTextContent('Check the subject and the time word first!');
+            expect(screen.getByTestId('tome-companion-gremlin')).toHaveTextContent('Clock-Thief Gremlin');
+
+            rerender(
+                <BattleQuestionPanel
+                    currentQuestion={{ ...bossQuestion, isBoss: false, bossStage: undefined, bossTotalStages: undefined, difficulty: 'medium', supportLevel: 1 }}
+                    t={translations.en}
+                    language="en"
+                    ttsEnabled={false}
+                    showHint={false}
+                    showResult
+                    selectedOption={1}
+                    isCorrect
+                    resultMessage="Went is the past tense."
+                    currentMonsterHp={0}
+                    bossShieldProgress={0}
+                    bossComboThreshold={2}
+                    clarityEffect={null}
+                    selfConfidence={undefined}
+                    progressReward={null}
+                    onToggleHint={jest.fn()}
+                    onConfidenceChange={jest.fn()}
+                    onChoiceSelect={jest.fn()}
+                    onTypingAnswer={jest.fn()}
+                    onFillBlankAnswer={jest.fn()}
+                    onVoiceAnswer={jest.fn()}
+                    onSpeakQuestion={jest.fn()}
+                    onSpeakExplanation={jest.fn()}
+                    onOpenMentor={jest.fn()}
+                    onNext={jest.fn()}
+                />
+            );
+
+            // The drawer stays the single polite status region so assistive tech hears one update.
+            expect(screen.queryByTestId('tome-companion')).not.toBeInTheDocument();
+            expect(screen.getAllByRole('status')).toHaveLength(1);
+        });
+
+        test('success drawer: emerald framing, specific strategy praise, and a 48px Continue button that still reads Next Level', () => {
+            renderPanel({ showResult: true, selectedOption: 1, isCorrect: true, resultMessage: 'Went is the past tense.' });
+
+            const drawer = screen.getByRole('status');
+            expect(drawer.className).toContain('border-emerald-500/40');
+            expect(drawer.className).not.toContain('destructive');
+            expect(drawer).toHaveTextContent('Correct');
+            const line = screen.getByTestId('companion-line');
+            expect(line).toHaveAttribute('data-mood', 'celebrating');
+            expect(line).toHaveTextContent('Lumi · Celebrating');
+            expect(line).toHaveTextContent('Nice catch! You used the past-time word to lock the Clock-Thief out.');
+
+            const next = screen.getByRole('button', { name: /Next Level/i });
+            expect(next.className).toContain('min-h-[48px]');
+            expect(screen.getByTestId('feedback-continue-caption')).toHaveTextContent('Continue');
+        });
+
+        test('repair drawer: warm amber framing with a wrench, Lumi encouragement naming the Gremlin, and a fix-next caption', () => {
+            renderPanel({ showResult: true, selectedOption: 0, isCorrect: false, resultMessage: 'Yesterday signals the past.' });
+
+            const drawer = screen.getByRole('status');
+            expect(drawer.className).toContain('border-amber-500/40');
+            expect(drawer.className).not.toContain('destructive');
+            expect(drawer).toHaveTextContent("Let's repair this page");
+            expect(drawer).not.toHaveTextContent('Needs repair');
+            expect(drawer.querySelector('.lucide-wrench')).not.toBeNull();
+            const line = screen.getByTestId('companion-line');
+            expect(line).toHaveAttribute('data-mood', 'encouraging');
+            expect(line).toHaveTextContent('That Clock-Thief Gremlin is sneaky! Hunt for the past-time word');
+            expect(screen.getByText('Your answer:')).toBeInTheDocument();
+            expect(screen.getByTestId('feedback-continue-caption')).toHaveTextContent("Got it, let's fix the next one");
+        });
+
+        test('keeps every existing feedback cue intact inside the upgraded drawer', () => {
+            renderPanel({
+                showResult: true,
+                selectedOption: 0,
+                isCorrect: false,
+                resultMessage: 'Yesterday signals the past.',
+                selfConfidence: 'high',
+                progressReward: { kind: 'repair-success', xp: 5, gold: 2, counted: true },
+                scaffoldDecision: {
+                    transition: 'repair',
+                    reason: 'transfer-repair',
+                    nextSupportLevel: 2,
+                    nextAttemptKind: 'practice',
+                    evidence: {
+                        recentAttempts: 3,
+                        recentCorrect: 2,
+                        recentHintUses: 0,
+                        consecutiveWrong: 1,
+                        consecutiveNoHintSuccessesAtLevel: 0,
+                        transferAttempts: 1,
+                        transferCorrect: 0
+                    }
+                }
+            });
+
+            const drawer = screen.getByRole('status');
+            expect(drawer).toHaveTextContent('Correct answer:');
+            expect(drawer).toHaveTextContent('Why');
+            expect(drawer).toHaveTextContent('Reusable strategy');
+            expect(drawer).toHaveTextContent('You felt very sure');
+            expect(drawer).toHaveTextContent('Mistake repaired');
+            expect(screen.getByRole('button', { name: /Analyze/i })).toBeInTheDocument();
+        });
+
+        test('renders Chinese drawer copy and a zh Gremlin name', () => {
+            renderPanel({
+                t: translations.zh as unknown as (typeof translations)['en'],
+                language: 'zh',
+                showResult: true,
+                selectedOption: 0,
+                isCorrect: false,
+                resultMessage: 'Yesterday 提示过去时。'
+            });
+            expect(screen.getByRole('status')).toHaveTextContent('我们来修复这一页');
+            expect(screen.getByTestId('companion-line')).toHaveTextContent('时光偷词怪真狡猾！');
+            expect(screen.getByTestId('feedback-continue-caption')).toHaveTextContent('知道了，去修下一处');
+        });
+    });
 });

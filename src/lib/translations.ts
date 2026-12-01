@@ -122,7 +122,38 @@ export const translations = {
                     celebrating: { label: "Celebrating", message: "Nice catch! You used the clue!" },
                     encouraging: { label: "Encouraging", message: "That Gremlin is sneaky! Look at the highlighted clue and try a repair round." },
                     proud: { label: "Proud", message: "Page restored! You checked the clues and fixed the bug." }
+                },
+                nudges: {
+                    grammar: "Check the subject and the time word first!",
+                    vocab: "Read the words around the new word!",
+                    reading: "Find the sentence that proves your answer!",
+                    default: "Look for the clue word first!"
+                },
+                praise: {
+                    past_tense_basic: "Nice catch! You used the past-time word to lock the Clock-Thief out.",
+                    present_simple: "Nice catch! You checked the subject and kept the -s safe from the Echo-Skip.",
+                    preposition_place_time: "Nice catch! You sorted the clue and set the Signpost straight.",
+                    pronoun_reference: "Nice catch! You traced the pronoun back and saw through the Mirror-Trick.",
+                    reading_detail: "Nice catch! You found the proof sentence and lit up the Fog-Clue's hiding place.",
+                    reading_inference: "Nice catch! You connected the clues and lit up the Fog-Clue's hiding place.",
+                    vocab_context_meaning: "Nice catch! You used the surrounding clues to undo the Word-Swap."
+                },
+                praiseFallback: "Nice catch! You used the clue, not a guess.",
+                repairPrefix: "That {gremlin} is sneaky!",
+                repairFallback: "That one was tricky! Look at the highlighted clue and try a repair round.",
+                drawer: {
+                    repairHeading: "Let's repair this page",
+                    continueCaption: "Continue",
+                    fixNextCaption: "Got it, let's fix the next one"
                 }
+            },
+            storyProgress: {
+                label: "Story pages",
+                restored: "{done} of {total} pages restored",
+                completed: "Restored",
+                current: "Current page",
+                upcoming: "Upcoming",
+                repair: "Repair spark"
             }
         },
         shop: {
@@ -398,7 +429,38 @@ export const translations = {
                     celebrating: { label: "庆祝", message: "抓得真准！你用上了线索！" },
                     encouraging: { label: "鼓励", message: "捣蛋鬼真狡猾！看看高亮的线索，我们马上修复这一页！" },
                     proud: { label: "自豪", message: "书页修复完成！你找出了线索，还修好了漏洞！" }
+                },
+                nudges: {
+                    grammar: "先看看主语和时间词！",
+                    vocab: "读读生词前后的词！",
+                    reading: "找出能证明答案的那句话！",
+                    default: "先找找线索词！"
+                },
+                praise: {
+                    past_tense_basic: "抓得真准！你用过去时间词把时光偷词怪关在了门外。",
+                    present_simple: "抓得真准！你检查了主语，没让漏音小淘气跳掉 -s。",
+                    preposition_place_time: "抓得真准！你分清了线索，把路标怪转了回去。",
+                    pronoun_reference: "抓得真准！你把代词追回了原主，识破了影子指代怪。",
+                    reading_detail: "抓得真准！你找到了证据句，照亮了迷雾线索怪的藏身处。",
+                    reading_inference: "抓得真准！你把线索连了起来，照亮了迷雾线索怪的藏身处。",
+                    vocab_context_meaning: "抓得真准！你用周围线索撤销了换词恶作剧怪的把戏。"
+                },
+                praiseFallback: "抓得真准！你用的是线索，不是瞎猜。",
+                repairPrefix: "{gremlin}真狡猾！",
+                repairFallback: "这题有点绕！看看高亮的线索，我们马上修复这一页。",
+                drawer: {
+                    repairHeading: "我们来修复这一页",
+                    continueCaption: "继续",
+                    fixNextCaption: "知道了，去修下一处"
                 }
+            },
+            storyProgress: {
+                label: "故事书页",
+                restored: "已修复 {done}/{total} 页",
+                completed: "已修复",
+                current: "当前页",
+                upcoming: "待修复",
+                repair: "修复火花"
             }
         },
         shop: {

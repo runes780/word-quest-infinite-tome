@@ -1,7 +1,98 @@
-import { motion } from 'framer-motion';
-import { Heart, Shield, Coins } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { Heart, Shield, Coins, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Item, PlayerStats } from '@/store/gameStore';
+
+/**
+ * Story-page states for the segmented progress bar (T07). `repair` marks a
+ * completed repair question: it is shown as a warm amber "repair spark" pip,
+ * never as a lost page or a penalty.
+ */
+export type StoryPageState = 'completed' | 'repair' | 'current' | 'upcoming';
+
+export function deriveStoryPageStates(currentIndex: number, totalQuestions: number): StoryPageState[] {
+    const count = Number.isFinite(totalQuestions) ? Math.max(0, Math.floor(totalQuestions)) : 0;
+    const current = Number.isFinite(currentIndex) ? Math.max(0, Math.floor(currentIndex)) : 0;
+    return Array.from({ length: count }, (_, index) =>
+        index < current ? 'completed' : index === current ? 'current' : 'upcoming');
+}
+
+interface StoryPageProgressBarProps {
+    currentIndex: number;
+    totalQuestions: number;
+    /** Optional richer state per page (e.g. from the store); falls back to index-derived states. */
+    pageStates?: readonly StoryPageState[];
+    /** Wrapper class, e.g. `basis-full` when placed inside a flex-wrap container. */
+    className?: string;
+    t: {
+        battle: {
+            storyProgress: {
+                label: string;
+                restored: string;
+                completed: string;
+                current: string;
+                upcoming: string;
+                repair: string;
+            };
+        };
+    };
+}
+
+export function StoryPageProgressBar({ currentIndex, totalQuestions, pageStates, className, t }: StoryPageProgressBarProps) {
+    const reduceMotion = useReducedMotion();
+    const copy = t.battle.storyProgress;
+    const states = pageStates && pageStates.length === totalQuestions && totalQuestions > 0
+        ? pageStates
+        : deriveStoryPageStates(currentIndex, totalQuestions);
+    const restored = states.filter((state) => state === 'completed' || state === 'repair').length;
+    const repairSparks = states.filter((state) => state === 'repair').length;
+
+    return (
+        <div className={cn('mb-3', className)} data-testid="story-progress" data-reduced-motion={reduceMotion ? 'true' : 'false'}>
+            <div className="flex items-center justify-between gap-2 text-[11px] font-black uppercase tracking-wide text-muted-foreground">
+                <span>{copy.label}</span>
+                <span data-testid="story-progress-count">
+                    {copy.restored.replace('{done}', String(restored)).replace('{total}', String(totalQuestions))}
+                </span>
+            </div>
+            <div
+                role="progressbar"
+                aria-label={copy.label}
+                aria-valuemin={0}
+                aria-valuemax={Math.max(totalQuestions, 0)}
+                aria-valuenow={restored}
+                data-testid="story-progress-bar"
+                className="mt-1 flex gap-1"
+            >
+                {states.map((state, index) => (
+                    <motion.span
+                        key={index}
+                        aria-hidden="true"
+                        data-testid={`story-page-${index}`}
+                        data-state={state}
+                        title={state === 'repair' ? copy.repair : copy[state]}
+                        initial={false}
+                        animate={state === 'current' && !reduceMotion ? { opacity: [1, 0.55, 1] } : { opacity: 1 }}
+                        transition={state === 'current' && !reduceMotion ? { duration: 1.4, repeat: Infinity, ease: 'easeInOut' } : undefined}
+                        className={cn(
+                            'h-2.5 min-w-[6px] flex-1 rounded-full transition-colors',
+                            state === 'completed' && 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.6)]',
+                            state === 'repair' && 'bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.7)]',
+                            state === 'current' && 'bg-primary ring-2 ring-primary/40 ring-offset-1 ring-offset-background',
+                            state === 'upcoming' && 'bg-secondary'
+                        )}
+                    />
+                ))}
+            </div>
+            {repairSparks > 0 && (
+                <p className="mt-1 inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-amber-700 dark:text-amber-300" data-testid="story-progress-repair">
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    {repairSparks} {copy.repair}
+                </p>
+            )}
+        </div>
+    );
+}
 
 interface BattleHudProps {
     health: number;
@@ -17,6 +108,8 @@ interface BattleHudProps {
     fragmentsUntilCraft: number;
     shopLabel: string;
     onOpenShop: () => void;
+    /** Optional per-page states for the story progress bar (see `StoryPageState`). */
+    pageStates?: readonly StoryPageState[];
     t: {
         battle: {
             level: string;
@@ -28,6 +121,14 @@ interface BattleHudProps {
             knowledgeCards: string;
             rootFragments: string;
             fragmentsHint: string;
+            storyProgress: {
+                label: string;
+                restored: string;
+                completed: string;
+                current: string;
+                upcoming: string;
+                repair: string;
+            };
         };
     };
 }
@@ -46,11 +147,13 @@ export function BattleHud({
     fragmentsUntilCraft,
     shopLabel,
     onOpenShop,
+    pageStates,
     t
 }: BattleHudProps) {
     return (
         <>
             <div className="flex flex-wrap items-center justify-between gap-4 mb-4 bg-secondary/30 p-4 rounded-2xl backdrop-blur-sm border border-border">
+                <StoryPageProgressBar currentIndex={currentIndex} totalQuestions={totalQuestions} pageStates={pageStates} className="basis-full" t={t} />
                 <div className="flex min-w-0 flex-1 basis-full items-center gap-4 sm:basis-auto">
                     <div className="flex gap-1">
                         {[...Array(maxHealth)].map((_, i) => (

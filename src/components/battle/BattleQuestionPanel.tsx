@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Brain, CheckCircle2, Shield, Sparkles, Sword, HelpCircle, Lightbulb, Layers, XCircle } from 'lucide-react';
+import { Brain, CheckCircle2, Shield, Sparkles, Sword, HelpCircle, Lightbulb, Layers, Wrench } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TypingQuestion } from '@/components/TypingQuestion';
 import { FillBlankQuestion } from '@/components/FillBlankQuestion';
@@ -11,6 +11,8 @@ import { EvidenceHighlightQuestion } from '@/components/EvidenceHighlightQuestio
 import { SpotFixQuestion } from '@/components/SpotFixQuestion';
 import { SentenceBuilderQuestion } from '@/components/SentenceBuilderQuestion';
 import { ListenFirstQuestion } from '@/components/ListenFirstQuestion';
+import { TomeCompanion, type TomeMood } from '@/components/TomeCompanion';
+import { gremlinForObjective, gremlinName, gremlinStrategyTip, type GremlinProfile } from '@/lib/data/gremlins';
 import type {
     EvidenceHighlightPayload,
     ListenFirstPayload,
@@ -125,6 +127,20 @@ export function BattleQuestionPanel({
     const selectedAnswer = selectedOption === null ? undefined : currentQuestion.options[selectedOption];
     const strategyText = feedbackStrategyForObjective(currentQuestion.learningObjectiveId, uiLanguage);
 
+    // Lumi + Gremlin integration (T07): a curious nudge before answering, and
+    // specific strategy praise / warm repair encouragement in the feedback drawer.
+    const companionCopy = t.battle.companion;
+    const gremlin: GremlinProfile | undefined = gremlinForObjective(currentQuestion.learningObjectiveId);
+    const nudge = companionCopy.nudges[currentQuestion.type] ?? companionCopy.nudges.default;
+    const companionMood: TomeMood = showResult ? (isCorrect ? 'celebrating' : 'encouraging') : 'curious';
+    const praiseByObjective: Record<string, string> = companionCopy.praise;
+    const companionLine = isCorrect
+        ? praiseByObjective[currentQuestion.learningObjectiveId ?? ''] ?? companionCopy.praiseFallback
+        : gremlin
+            ? `${companionCopy.repairPrefix.replace('{gremlin}', gremlinName(gremlin, uiLanguage))} ${gremlinStrategyTip(gremlin, uiLanguage)}`
+            : companionCopy.repairFallback;
+    const continueCaption = isCorrect ? companionCopy.drawer.continueCaption : companionCopy.drawer.fixNextCaption;
+
     useEffect(() => {
         if (!showResult || typeof feedbackRef.current?.scrollIntoView !== 'function') return;
         feedbackRef.current.scrollIntoView({ behavior: 'auto', block: 'nearest' });
@@ -238,6 +254,20 @@ export function BattleQuestionPanel({
                         )}
                     </div>
                 </div>
+
+                {!showResult && (
+                    <div className="mb-4">
+                        <TomeCompanion
+                            mood={companionMood}
+                            message={nudge}
+                            gremlin={gremlin}
+                            t={t}
+                            language={uiLanguage}
+                            compact
+                            hideLabel
+                        />
+                    </div>
+                )}
 
                 <div className="mb-4 flex flex-wrap items-center gap-2">
                     {bossGateLabel && (
@@ -386,8 +416,8 @@ export function BattleQuestionPanel({
                         className={cn(
                             "mb-24 scroll-mb-28 rounded-2xl border-2 p-6 shadow-lg backdrop-blur-md sm:mb-0 sm:scroll-mb-0",
                             isCorrect
-                                ? "bg-green-500/10 border-green-500/30 shadow-green-500/10"
-                                : "bg-destructive/10 border-destructive/30 shadow-destructive/10"
+                                ? "bg-emerald-500/10 border-emerald-500/40 shadow-emerald-500/10"
+                                : "bg-amber-500/10 border-amber-500/40 shadow-amber-500/10"
                         )}
                         role="status"
                         aria-live="polite"
@@ -395,10 +425,20 @@ export function BattleQuestionPanel({
                     >
                         <div className="flex flex-col items-stretch gap-4 sm:flex-row sm:items-start sm:justify-between">
                             <div className="min-w-0 flex-1">
-                                <h4 className={cn("mb-2 flex items-center gap-2 text-xl font-black uppercase tracking-wide", isCorrect ? "text-green-600 dark:text-green-400" : "text-destructive")}>
-                                    {isCorrect ? <CheckCircle2 className="h-5 w-5" /> : <XCircle className="h-5 w-5" />}
-                                    {isCorrect ? (uiLanguage === 'zh' ? '回答正确' : 'Correct') : (uiLanguage === 'zh' ? '需要修复' : 'Needs repair')}
+                                <h4 className={cn("mb-2 flex items-center gap-2 text-xl font-black uppercase tracking-wide", isCorrect ? "text-emerald-600 dark:text-emerald-400" : "text-amber-700 dark:text-amber-300")}>
+                                    {isCorrect ? <CheckCircle2 className="h-5 w-5" /> : <Wrench className="h-5 w-5" />}
+                                    {isCorrect ? (uiLanguage === 'zh' ? '回答正确' : 'Correct') : companionCopy.drawer.repairHeading}
                                 </h4>
+                                <p
+                                    className="mb-3 rounded-xl border border-border/60 bg-background/50 px-3 py-2 text-sm font-medium leading-relaxed text-foreground"
+                                    data-testid="companion-line"
+                                    data-mood={companionMood}
+                                >
+                                    <span className="mr-1 text-xs font-black uppercase tracking-wide text-muted-foreground">
+                                        {companionCopy.name} · {companionCopy.moods[companionMood].label}
+                                    </span>
+                                    {companionLine}
+                                </p>
                                 <div className="mb-3 grid gap-2 text-sm sm:grid-cols-2">
                                     {!isCorrect && selectedAnswer && (
                                         <p className="rounded-xl bg-background/60 px-3 py-2">
@@ -491,9 +531,13 @@ export function BattleQuestionPanel({
                                 )}
                                 <button
                                     onClick={onNext}
-                                    className="min-h-11 w-full rounded-lg bg-primary px-6 py-2 font-black uppercase tracking-wide text-primary-foreground shadow-lg transition-all hover:bg-primary/90 hover:shadow-primary/25 sm:w-auto"
+                                    data-testid="feedback-continue"
+                                    className="min-h-[48px] w-full rounded-lg bg-primary px-6 py-2 font-black uppercase tracking-wide text-primary-foreground shadow-lg transition-all hover:bg-primary/90 hover:shadow-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:w-auto"
                                 >
                                     {t.battle.nextLevel}
+                                    <span className="block text-[11px] font-bold normal-case tracking-normal opacity-80" data-testid="feedback-continue-caption">
+                                        {continueCaption}
+                                    </span>
                                 </button>
                             </div>
                         </div>
