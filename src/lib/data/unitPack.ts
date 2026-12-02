@@ -12,13 +12,7 @@ import {
     type LearningObjectiveId,
     type SupportLevel
 } from './learningObjectives';
-import type {
-    CognitiveAction,
-    ContextRelation,
-    EncounterRole,
-    LearningTaskContract,
-    TargetFacet
-} from './learningTaskContract';
+import { ACTIONS_BY_FACET, type CognitiveAction, type ContextRelation, type EncounterRole, type LearningTaskContract, type TargetFacet } from './learningTaskContract';
 import { validateInteractionPayload, type QuestionInteractionPayload } from './questionInteractions';
 import { GRAMMAR_FORM_OBJECTIVE_IDS, questionStemLeaksAnswer } from './controlledContentPack';
 import { isGremlinId, type GremlinId } from './gremlins';
@@ -504,19 +498,6 @@ const FACET_BY_OBJECTIVE_TYPE: Record<'form' | 'meaning' | 'reference' | 'detail
     reference: 'pronoun-reference',
     detail: 'reading-detail',
     inference: 'reading-inference'
-};
-
-/** Mirrors the contract module's facet/action coherence table (not exported there). */
-const ACTIONS_BY_FACET: Record<TargetFacet, ReadonlySet<CognitiveAction>> = {
-    'vocab-form': new Set(['recognize-form', 'retrieve-form', 'transform-form']),
-    'vocab-meaning': new Set(['recognize-meaning', 'evaluate-fit', 'produce']),
-    'vocab-use': new Set(['evaluate-fit', 'produce', 'reconstruct']),
-    'grammar-form': new Set(['recognize-form', 'retrieve-form', 'transform-form', 'evaluate-fit']),
-    'grammar-meaning-use': new Set(['recognize-meaning', 'evaluate-fit', 'transform-form']),
-    'pronoun-form': new Set(['recognize-form', 'retrieve-form']),
-    'pronoun-reference': new Set(['resolve-reference', 'locate-evidence']),
-    'reading-detail': new Set(['locate-evidence', 'evaluate-fit']),
-    'reading-inference': new Set(['infer', 'locate-evidence'])
 };
 
 function contractAction(facet: TargetFacet, kind: string | undefined, mode: UnitPackQuestionMode): CognitiveAction {

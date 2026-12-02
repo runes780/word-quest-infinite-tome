@@ -6,10 +6,13 @@ import { Bug, Check, Lightbulb, Wrench, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { translations } from '@/lib/translations';
 import type { SpotFixPayload } from '@/lib/data/questionInteractions';
+import { getGremlin, gremlinName, type UiLanguage } from '@/lib/data/gremlins';
 
 interface SpotFixQuestionProps {
     payload: SpotFixPayload;
     t: (typeof translations)['en'];
+    /** UI language for the Gremlin badge name from the registry. */
+    language?: UiLanguage;
     /** When >= 2 and `clueIndex` is set, the grammar cue word gets a friendly "Clue!" badge. */
     supportLevel?: number;
     showResult: boolean;
@@ -26,7 +29,10 @@ function normalize(value: string): string {
     return value.trim().toLowerCase();
 }
 
-function gremlinDisplayName(gremlinId: string): string {
+/** Registry name with a readable fallback for ids the Gremlin registry does not know. */
+function gremlinDisplayName(gremlinId: string, language: UiLanguage): string {
+    const profile = getGremlin(gremlinId);
+    if (profile) return gremlinName(profile, language);
     return gremlinId
         .split('-')
         .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
@@ -48,6 +54,7 @@ function gremlinDisplayName(gremlinId: string): string {
 export function SpotFixQuestion({
     payload,
     t,
+    language = 'en',
     supportLevel,
     showResult,
     isCorrect,
@@ -110,7 +117,7 @@ export function SpotFixQuestion({
                     {copy.title}
                     {payload.gremlinId && (
                         <span className="rounded-full border border-amber-500/50 bg-background/60 px-2 py-0.5 text-[11px] font-black uppercase tracking-wide">
-                            {copy.gremlinTag}: {gremlinDisplayName(payload.gremlinId)}
+                            {copy.gremlinTag}: {gremlinDisplayName(payload.gremlinId, language)}
                         </span>
                     )}
                 </p>

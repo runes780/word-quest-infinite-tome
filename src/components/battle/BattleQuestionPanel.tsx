@@ -366,6 +366,7 @@ export function BattleQuestionPanel({
                     <SpotFixQuestion
                         payload={spotFixPayload}
                         t={t}
+                        language={uiLanguage}
                         supportLevel={currentQuestion.supportLevel}
                         showResult={showResult}
                         isCorrect={isCorrect}

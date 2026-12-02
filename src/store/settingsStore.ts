@@ -42,7 +42,10 @@ function applyTheme(theme: Theme) {
 }
 
 export function detectPreferredLanguage(): Language {
-    if (typeof navigator === 'undefined') return 'en';
+    // Node 21+ exposes a global navigator during prerender whose language follows the build
+    // machine locale; only a real browser preference may pick the UI language, so static
+    // prerenders stay deterministic (English) instead of depending on where the build ran.
+    if (typeof window === 'undefined' || typeof navigator === 'undefined') return 'en';
 
     const browserLanguages = [
         ...(Array.isArray(navigator.languages) ? navigator.languages : []),

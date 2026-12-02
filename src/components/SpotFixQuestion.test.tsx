@@ -54,7 +54,7 @@ describe('SpotFixQuestion', () => {
         expect(screen.getByRole('group', { name: "Spot the Gremlin's bug" })).toBeInTheDocument();
         expect(screen.queryByTestId('spot-fix-options')).not.toBeInTheDocument();
         expect(screen.getByTestId('spot-fix')).toHaveAttribute('data-gremlin-id', 'clock-thief');
-        expect(screen.getByText('Gremlin: Clock Thief')).toBeInTheDocument();
+        expect(screen.getByText('Gremlin: Clock-Thief Gremlin')).toBeInTheDocument();
         // No clue badge without high support.
         expect(screen.queryByTestId('spot-clue-0')).not.toBeInTheDocument();
     });
@@ -163,6 +163,7 @@ describe('SpotFixQuestion', () => {
             <SpotFixQuestion
                 payload={payload}
                 t={translations.zh as unknown as (typeof translations)['en']}
+                language="zh"
                 supportLevel={2}
                 showResult={false}
                 isCorrect={false}
@@ -170,6 +171,7 @@ describe('SpotFixQuestion', () => {
             />
         );
         expect(screen.getByText('找出捣蛋鬼留下的漏洞')).toBeInTheDocument();
+        expect(screen.getByText('捣蛋鬼: 时光偷词怪')).toBeInTheDocument();
         expect(screen.getByTestId('spot-clue-0')).toHaveTextContent('线索！');
         fireEvent.click(screen.getByTestId('spot-token-4'));
         expect(screen.getByTestId('spot-feedback')).toHaveTextContent('这个词没问题哦，再看看动词或线索词！');

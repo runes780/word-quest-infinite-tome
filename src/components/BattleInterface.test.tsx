@@ -142,4 +142,27 @@ describe('BattleInterface productive recall combat feedback', () => {
 
         expect(screen.getByText('-1')).toBeInTheDocument();
     });
+
+    test('lights a repair spark on the story-page progress bar for completed repair questions', () => {
+        useGameStore.getState().resetGame();
+        useGameStore.getState().startGame([typingQuestion, { ...typingQuestion, id: 2 }, { ...typingQuestion, id: 3 }], 'Repair Mission', 'battle');
+        act(() => {
+            useGameStore.setState({
+                currentIndex: 2,
+                questions: [
+                    { ...typingQuestion, isImmediateRepair: true },
+                    { ...typingQuestion, id: 2 },
+                    { ...typingQuestion, id: 3 }
+                ]
+            });
+        });
+
+        render(<BattleInterface />);
+
+        expect(screen.getByTestId('story-page-0')).toHaveAttribute('data-state', 'repair');
+        expect(screen.getByTestId('story-page-1')).toHaveAttribute('data-state', 'completed');
+        expect(screen.getByTestId('story-page-2')).toHaveAttribute('data-state', 'current');
+        expect(screen.getByTestId('story-progress-repair')).toHaveTextContent('1 Repair spark');
+        expect(screen.getByTestId('story-progress-count')).toHaveTextContent('2 of 3 pages restored');
+    });
 });

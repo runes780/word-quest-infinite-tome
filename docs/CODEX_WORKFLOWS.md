@@ -59,6 +59,9 @@ Codex Security or security-focused Codex reviews should inspect:
 - generated educational content suitability and human-review requirements
 - dependency vulnerabilities with practical impact
 - learning-event or dashboard tampering risks in local-only flows
+- `.wqpack.json` unit packs: recursive PII/secret-key denylist, measurement-integrity rejection of unreviewed delayed/transfer items, per-item quarantine, and the task contract that locks each reviewed objective (`src/lib/data/unitPack.ts`; sentinel tests in `unitPack.test.ts`)
+- classroom receipts: strict nine-field allowlist, canonical cause-tag allowlist, hidden percentages below three attempts, confirmation-gated learner export (`src/lib/data/classroomReceipt.ts`; sentinel regression test)
+- AI prompt input must stay unchanged by packs, receipts, Story Codex derivations, or Gremlin/companion copy — any new prompt field needs a privacy review and tests
 
 ## Maintainer Automation Backlog
 
@@ -78,10 +81,11 @@ Before Codex marks work ready, it must report the exact verification commands ru
 
 ```bash
 npm run lint
+
 npm test
 npm run test:eval
 npm run build
 npm run test:e2e
 ```
 
-For Evidence Expedition changes, also run `npm run test:sim`; it executes the seeded run-balance and impossible-state gate. The repository uses Node 24 LTS from `.nvmrc`. GitHub-authored actions are pinned to immutable full commit SHAs, the workflow token has `contents: read` only, duplicate branch/PR runs are cancelled, and the quality job has a bounded timeout. Dependabot checks pinned GitHub Actions weekly.
+For Evidence Expedition changes, also run `npm run test:sim`; it executes the seeded run-balance and impossible-state gate. For any change to the interactive mechanics (Evidence Highlight, Spot & Fix, Sentence Builder, Listen First), unit packs, receipts, or educator panels, keep `tests/browser/edtech-joy-studio.spec.ts` green: it covers the 375px/390px zero-key import flow, all four mechanics with zero AI requests, a wrong answer repaired through the same mechanic, Story Codex → Adult Three Questions → receipt export/import, and an axe scan (serious/critical WCAG 2.1/2.2) scoped to the surfaces those features own. Time-dependent tests must inject their clock (`buildLocalClassroomReceipt({ now })`) because CI runs in UTC. The repository uses Node 24 LTS from `.nvmrc`. GitHub-authored actions are pinned to immutable full commit SHAs, the workflow token has `contents: read` only, duplicate branch/PR runs are cancelled, and the quality job has a bounded timeout. Dependabot checks pinned GitHub Actions weekly.
