@@ -40,15 +40,16 @@ interface GoldenItem {
     interactionPayload?: Record<string, unknown>;
 }
 
-const SPOT_FIX_INSTRUCTION = 'One word is wrong. Tap the word that needs fixing, then choose the right word.';
-const BUILD_INSTRUCTION = 'Put the word tiles in order to rebuild the sentence.';
+// Mechanic items keep a self-contained, leak-free standard stem: the interaction component
+// is only an alternate renderer, and the stem is what the text-only SRS re-serve shows.
+const BUILD_INSTRUCTION = 'Choose the sentence that is built correctly.';
 
 const ITEMS: GoldenItem[] = [
     // --- Spot & Fix (5) -------------------------------------------------------
     {
         id: 'past-visited-spot-fix',
         type: 'grammar',
-        question: SPOT_FIX_INSTRUCTION,
+        question: 'Yesterday, Mia ___ (visit) the clockwork library. Choose the correct past-tense verb.',
         options: ['visited', 'visits', 'visit', 'visiting'],
         correctAnswer: 'visited',
         explanation: 'Yesterday signals the past, so the verb needs its -ed back.',
@@ -67,7 +68,7 @@ const ITEMS: GoldenItem[] = [
     {
         id: 'past-played-spot-fix',
         type: 'grammar',
-        question: SPOT_FIX_INSTRUCTION,
+        question: 'Last Sunday, Leo ___ (play) chess with Ava. Choose the correct past-tense verb.',
         options: ['played', 'play', 'plays', 'playing'],
         correctAnswer: 'played',
         explanation: 'Last Sunday signals the past, so played is the past form of play.',
@@ -86,7 +87,7 @@ const ITEMS: GoldenItem[] = [
     {
         id: 'present-walks-spot-fix',
         type: 'grammar',
-        question: SPOT_FIX_INSTRUCTION,
+        question: 'Every morning, Mia ___ (walk) to the library. Choose the correct verb form.',
         options: ['walks', 'walk', 'walked', 'walking'],
         correctAnswer: 'walks',
         explanation: 'Mia is one person in a daily routine, so the verb needs an -s.',
@@ -105,7 +106,7 @@ const ITEMS: GoldenItem[] = [
     {
         id: 'present-reads-spot-fix',
         type: 'grammar',
-        question: SPOT_FIX_INSTRUCTION,
+        question: 'Ava ___ (read) a map every Monday. Choose the correct verb form.',
         options: ['reads', 'read', 'readed', 'reading'],
         correctAnswer: 'reads',
         explanation: 'Ava is one person and this is a routine, so reads completes the sentence.',
@@ -124,7 +125,7 @@ const ITEMS: GoldenItem[] = [
     {
         id: 'prep-at-spot-fix',
         type: 'grammar',
-        question: SPOT_FIX_INSTRUCTION,
+        question: 'The library opens ___ nine o’clock. Choose the preposition for the clock time.',
         options: ['at', 'in', 'on', 'under'],
         correctAnswer: 'at',
         explanation: 'Use at before a clock time such as nine o’clock.',
@@ -145,7 +146,7 @@ const ITEMS: GoldenItem[] = [
     {
         id: 'prep-in-month-evidence',
         type: 'grammar',
-        question: 'Read the story. Tap the sentence that proves your answer, then choose the preposition for a month.',
+        question: 'Choose the preposition for a month such as June.',
         options: ['in', 'on', 'at', 'under'],
         correctAnswer: 'in',
         explanation: 'June is a month, and months take the preposition in.',
@@ -164,7 +165,7 @@ const ITEMS: GoldenItem[] = [
     {
         id: 'pronoun-she-evidence',
         type: 'reading',
-        question: 'Read the story. Tap the sentence that shows who She is, then choose who She refers to.',
+        question: 'Read: "Mia found a brass key under the desk. She polished it with a cloth." Who does She refer to?',
         options: ['Mia', 'the brass key', 'the desk', 'the cloth'],
         correctAnswer: 'Mia',
         explanation: 'She points back to Mia, the person who found the key.',
@@ -183,7 +184,7 @@ const ITEMS: GoldenItem[] = [
     {
         id: 'detail-owl-evidence',
         type: 'reading',
-        question: 'Read the story. Tap the sentence that tells where the owl was, then choose where it perched.',
+        question: 'Read: "The clockwork owl perched on a brass branch. Its eyes were two small gears. At noon it hooted three times." Where did the clockwork owl perch?',
         options: ['on a brass branch', 'on a bookshelf', 'by a window', 'under a ladder'],
         correctAnswer: 'on a brass branch',
         explanation: 'The first sentence directly states the owl perched on a brass branch.',
@@ -202,7 +203,7 @@ const ITEMS: GoldenItem[] = [
     {
         id: 'infer-passage-evidence',
         type: 'reading',
-        question: 'Read the story. Tap the sentences that give the clues, then choose what you can infer.',
+        question: 'Read: "Leo turned the brass key. The shelf slid aside with a clunk. A narrow stair led down into the dark." What can you infer?',
         options: ['A hidden passage opened.', 'The library closed early.', 'Leo lost the brass key.', 'It started to rain.'],
         correctAnswer: 'A hidden passage opened.',
         explanation: 'The shelf sliding aside and a stair leading down are clues that a passage opened.',
@@ -223,7 +224,7 @@ const ITEMS: GoldenItem[] = [
     {
         id: 'vocab-polished-listen',
         type: 'vocab',
-        question: 'Listen first. What does polished mean here?',
+        question: 'Read: "Mia polished the brass key until it shone." What does polished mean here?',
         options: ['rubbed until clean', 'painted red', 'broke into pieces', 'hid under a desk'],
         correctAnswer: 'rubbed until clean',
         explanation: 'Something shone after polishing, so polished means rubbed until clean.',
@@ -242,7 +243,7 @@ const ITEMS: GoldenItem[] = [
     {
         id: 'past-visited-listen',
         type: 'grammar',
-        question: 'Listen first. Which verb completes the sentence you heard?',
+        question: 'Yesterday, Ava ___ (visit) the map room. Which verb completes the sentence?',
         options: ['visited', 'visits', 'visit', 'visiting'],
         correctAnswer: 'visited',
         explanation: 'Yesterday signals the past, so visited completes the sentence.',
@@ -261,7 +262,7 @@ const ITEMS: GoldenItem[] = [
     {
         id: 'present-walks-listen',
         type: 'grammar',
-        question: 'Listen first. Which verb completes the sentence you heard?',
+        question: 'Every evening, Leo ___ (walk) past the fountain. Which verb completes the sentence?',
         options: ['walks', 'walk', 'walked', 'walking'],
         correctAnswer: 'walks',
         explanation: 'Leo is one person in a daily routine, so walks completes the sentence.',
@@ -341,7 +342,7 @@ const ITEMS: GoldenItem[] = [
     {
         id: 'past-visited-day-1',
         type: 'grammar',
-        question: 'Last Saturday, Leo ___ (visit) the museum. Which verb shows the past event?',
+        question: 'Last Saturday, Leo ___ (visit) the museum. Choose the correct past-tense verb.',
         options: ['visited', 'visits', 'visit', 'visiting'],
         correctAnswer: 'visited',
         explanation: 'Last Saturday signals the past, so visited is correct.',

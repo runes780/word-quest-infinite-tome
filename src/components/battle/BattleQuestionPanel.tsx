@@ -295,7 +295,15 @@ export function BattleQuestionPanel({
                     )}
                 </div>
 
-                <h3 className="text-2xl md:text-3xl font-bold text-foreground mb-4 leading-tight">
+                {/* Mechanic components render their own passage/tokens/tiles; the authored stem
+                    stays available to assistive tech and is what the text-only SRS re-serve shows. */}
+                <h3
+                    className={cn(
+                        'text-2xl md:text-3xl font-bold text-foreground mb-4 leading-tight',
+                        currentQuestion.interactionPayload && 'sr-only'
+                    )}
+                    data-testid="battle-question-stem"
+                >
                     {currentQuestion.question}
                 </h3>
 

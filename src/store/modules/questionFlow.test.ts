@@ -247,6 +247,49 @@ describe('task contract threading in the question flow', () => {
         expect(repair.isImmediateRepair).toBe(true);
     });
 
+    test('a mechanic item repairs through the same interaction instead of collapsing into a text-only cloze', () => {
+        const question = applyQuestionDefaults({
+            id: 70_101,
+            type: 'grammar',
+            question: 'Yesterday, Mia ___ (visit) the clockwork library. Choose the correct past-tense verb.',
+            options: ['visited', 'visits', 'visit', 'visiting'],
+            correct_index: 0,
+            explanation: 'Yesterday signals the past, so visited is correct.',
+            skillTag: 'past_tense:regular_ed',
+            difficulty: 'medium',
+            questionMode: 'typing',
+            correctAnswer: 'visited',
+            learningObjectiveId: 'past_tense_basic',
+            sourceContextSpan: 'Yesterday, Mia visited the clockwork library.',
+            interactionPayload: {
+                kind: 'spot-fix',
+                tokens: ['Yesterday', 'Mia', 'visit', 'the', 'clockwork', 'library', '.'],
+                bugIndex: 2,
+                correctFix: 'visited',
+                fixOptions: ['visited', 'visits', 'visit', 'visiting'],
+                clueIndex: 0
+            }
+        });
+
+        const repair = buildImmediateRepairQuestion(question, 'visits', 1);
+
+        expect(repair.interactionPayload).toEqual(question.interactionPayload);
+        expect(repair.question).toBe(question.question);
+        expect(repair.isImmediateRepair).toBe(true);
+        expect(repair.supportLevel).toBeGreaterThanOrEqual(2);
+        // The renderer the interaction needs survives (here: typing for Spot & Fix).
+        expect(repair.questionMode).toBe('typing');
+        expect(repair.options[repair.correct_index]).toBe('visited');
+        expect(repair.learningObjectiveId).toBe('past_tense_basic');
+
+        // Text-only questions keep the legacy cloze rewrite.
+        const textOnly = applyQuestionDefaults({ ...question, id: 70_102, interactionPayload: undefined });
+        const cloze = buildImmediateRepairQuestion(textOnly, 'visits', 1);
+        expect(cloze.interactionPayload).toBeUndefined();
+        expect(cloze.question).toContain('___');
+        expect(cloze.question).not.toContain('visited');
+    });
+
     test('reordering never leaves two same-target contract items adjacent', () => {
         const contractItem = (id: number, family: string, skillTag: string, supportLevel: 0 | 1 | 2 | 3) => ({
             id,

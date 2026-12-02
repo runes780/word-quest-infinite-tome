@@ -13,6 +13,7 @@ import { isGremlinId } from './gremlins';
 import { evidenceStrengthForAttempt } from './learningEvidenceContract';
 import { canonicalizeObjectiveForQuestion, validateLearningTaskContract } from './learningTaskContract';
 import { applyLearningMetadataForSource } from '@/store/modules/questionFlow';
+import { normalizeMissionMonsters } from './missionSanitizer';
 
 const countByMechanic = (kind: string) => GOLDEN_UNIT_PACK.items.filter((item) => item.interactionPayload?.kind === kind).length;
 
@@ -106,6 +107,39 @@ describe('golden upper-primary unit pack', () => {
         });
         const spotFix = goldenUnitPackMonsters().find((monster) => (monster as { packItemId: string }).packItemId === 'past-visited-spot-fix')!;
         expect(spotFix.learningTask).toEqual(expect.objectContaining({ targetFacet: 'grammar-form', cognitiveAction: 'transform-form' }));
+    });
+
+    test('gremlin tags resolve to registered Misconception Gremlins', () => {
+        GOLDEN_UNIT_PACK.items.forEach((item) => {
+            expect(item.gremlinId === undefined || isGremlinId(item.gremlinId)).toBe(true);
+        });
+    });
+
+    test('every practice stem stays self-contained on the text-only SRS re-serve path (no mechanic instructions)', () => {
+        const mechanicInstructions = /^(One word is wrong|Put the word tiles|Listen first|Read the story\. Tap|Tap the sentence)/i;
+        const practice = goldenUnitPackMonsters().filter((monster) => monster.assessmentRole === 'practice');
+        expect(practice.length).toBe(15);
+
+        practice.forEach((monster) => {
+            expect(monster.question).not.toMatch(mechanicInstructions);
+            // What an FSRS card stores and later re-serves: question text, options, correct index,
+            // answer, source span, and the task contract (never the interaction payload).
+            const [reServed] = normalizeMissionMonsters([{
+                ...monster,
+                difficulty: 'medium',
+                hint: monster.hint ?? 'Look for the clue word.',
+                interactionPayload: undefined
+            }]);
+            expect(reServed).toBeTruthy();
+            expect(reServed.question).not.toMatch(mechanicInstructions);
+            expect(reServed.options[reServed.correct_index]).toBe(monster.correctAnswer);
+            expect(reServed.learningObjectiveId).toBe(monster.learningObjectiveId);
+            if (monster.type === 'reading' || monster.type === 'vocab') {
+                expect(reServed.question).toContain(monster.sourceContextSpan as string);
+            } else {
+                expect(reServed.question).toMatch(/___|\(\w+\)|Choose/);
+            }
+        });
     });
 
     test('gremlin tags resolve to registered Misconception Gremlins', () => {
