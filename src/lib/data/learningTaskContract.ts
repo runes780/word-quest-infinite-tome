@@ -54,8 +54,8 @@ export interface LearningTaskContract {
 /** Facets whose cognitive action restores or recognizes a surface form. */
 const FORM_FACETS: ReadonlySet<TargetFacet> = new Set(['vocab-form', 'grammar-form', 'pronoun-form']);
 
-/** Which overt actions are coherent for each facet (ICAP: action ≠ renderer). */
-const ACTIONS_BY_FACET: Record<TargetFacet, ReadonlySet<CognitiveAction>> = {
+/** Which overt actions are coherent for each facet (ICAP: action ≠ renderer). Exported so pack converters share one table. */
+export const ACTIONS_BY_FACET: Record<TargetFacet, ReadonlySet<CognitiveAction>> = {
     'vocab-form': new Set(['recognize-form', 'retrieve-form', 'transform-form']),
     'vocab-meaning': new Set(['recognize-meaning', 'evaluate-fit', 'produce']),
     'vocab-use': new Set(['evaluate-fit', 'produce', 'reconstruct']),
