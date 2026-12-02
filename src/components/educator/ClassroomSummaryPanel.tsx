@@ -30,15 +30,15 @@ interface LoadedFile {
     error?: string;
 }
 
-/** Default receipt builder: local learning events only, never leaves the device. */
-export async function buildLocalClassroomReceipt(): Promise<ClassroomReceipt> {
+/** Default receipt builder: local learning events only, never leaves the device. `now` is injectable for deterministic tests. */
+export async function buildLocalClassroomReceipt(options: { now?: number } = {}): Promise<ClassroomReceipt> {
     let events: LearningEvent[] = [];
     try {
         events = await db.learningEvents.toArray();
     } catch (error) {
         console.error(error);
     }
-    return buildClassroomReceipt({ events, packId: getActiveUnitPack()?.packId ?? null, now: Date.now() });
+    return buildClassroomReceipt({ events, packId: getActiveUnitPack()?.packId ?? null, now: options.now ?? Date.now() });
 }
 
 function readFileAsText(file: File): Promise<string> {

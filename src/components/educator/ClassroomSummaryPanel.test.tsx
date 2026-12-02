@@ -171,7 +171,9 @@ describe('ClassroomSummaryPanel', () => {
         (db.learningEvents.toArray as jest.Mock).mockResolvedValueOnce([
             event({ learningObjectiveId: 'past_tense_basic', sourceContextSpan: 'SENTINEL_SOURCE_MATERIAL' })
         ]);
-        const receipt = await buildLocalClassroomReceipt();
+        // Inject the clock so the test does not depend on the runner's date or timezone (CI runs in UTC).
+        const receipt = await buildLocalClassroomReceipt({ now: NOW });
+        expect(receipt.dateBucket).toBe('2026-12-02');
         expect(receipt.totalAttempts).toBe(1);
         expect(receipt.objectives['past_tense_basic'].independent).toBe(1);
         expect(JSON.stringify(receipt)).not.toContain('SENTINEL');
