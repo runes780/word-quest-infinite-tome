@@ -189,7 +189,7 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
         <section className="space-y-4" aria-labelledby={`${titleInputId}-heading`} data-testid="educator-pack-studio">
             <div>
                 <h2 id={`${titleInputId}-heading`} className="text-xl font-black text-foreground">{copy.title}</h2>
-                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{copy.subtitle}</p>
+                <p className="mt-1 text-sm leading-relaxed text-slate-600">{copy.subtitle}</p>
             </div>
 
             <div role="group" aria-label={copy.title} className="flex flex-wrap gap-2">
@@ -214,7 +214,7 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
-                <label htmlFor={titleInputId} className="text-xs font-black uppercase tracking-wide text-muted-foreground">
+                <label htmlFor={titleInputId} className="text-xs font-black uppercase tracking-wide text-slate-600">
                     {copy.packTitle}
                     <input
                         id={titleInputId}
@@ -224,7 +224,7 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                         data-testid="studio-title"
                     />
                 </label>
-                <label htmlFor={titleZhInputId} className="text-xs font-black uppercase tracking-wide text-muted-foreground">
+                <label htmlFor={titleZhInputId} className="text-xs font-black uppercase tracking-wide text-slate-600">
                     {copy.packTitleZh}
                     <input
                         id={titleZhInputId}
@@ -234,7 +234,7 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                         data-testid="studio-title-zh"
                     />
                 </label>
-                <label htmlFor={gradeInputId} className="text-xs font-black uppercase tracking-wide text-muted-foreground">
+                <label htmlFor={gradeInputId} className="text-xs font-black uppercase tracking-wide text-slate-600">
                     {copy.gradeBand}
                     <input
                         id={gradeInputId}
@@ -260,9 +260,9 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                 </div>
             </div>
 
-            {source === 'reviews' && reviewsStatus === 'loading' && <p className="text-sm text-muted-foreground">{copy.loading}</p>}
-            {source === 'reviews' && reviewsStatus === 'ready' && reviewItems.length === 0 && <p className="text-sm text-muted-foreground">{copy.emptyReviews}</p>}
-            {source === 'reviews' && reviewsStatus === 'error' && <p className="text-sm text-muted-foreground" role="alert">{copy.emptyReviews}</p>}
+            {source === 'reviews' && reviewsStatus === 'loading' && <p className="text-sm text-slate-600">{copy.loading}</p>}
+            {source === 'reviews' && reviewsStatus === 'ready' && reviewItems.length === 0 && <p className="text-sm text-slate-600">{copy.emptyReviews}</p>}
+            {source === 'reviews' && reviewsStatus === 'error' && <p className="text-sm text-slate-600" role="alert">{copy.emptyReviews}</p>}
 
             <ul className="grid gap-2" data-testid="studio-items">
                 {activeItems.map((entry) => {
@@ -291,7 +291,7 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                                 <div className="min-w-0 flex-1">
                                     <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-black uppercase tracking-wide">
                                         <span className="rounded-full border border-border bg-background/70 px-2 py-0.5">{objectiveTitle(entry.item.learningObjectiveId, language)}</span>
-                                        <span className={cn('inline-flex items-center gap-1 rounded-full border px-2 py-0.5', kindCopy ? 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300' : 'border-border bg-background/70 text-muted-foreground')}>
+                                        <span className={cn('inline-flex items-center gap-1 rounded-full border px-2 py-0.5', kindCopy ? 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300' : 'border-border bg-background/70 text-slate-600')}>
                                             <KindIcon className="h-3 w-3" aria-hidden="true" />
                                             {kindCopy ? (isZh ? kindCopy.zh : kindCopy.en) : copy.standardChoice}
                                         </span>
@@ -364,13 +364,13 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                 </div>
             )}
             {build && build.warnings.length > 0 && (
-                <div className="text-xs text-muted-foreground" data-testid="studio-warnings">
+                <div className="text-xs text-slate-600" data-testid="studio-warnings">
                     <p className="font-black">{copy.warnings}</p>
                     <ul className="mt-1 list-disc pl-5">{build.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
                 </div>
             )}
             {build?.manualJson && (
-                <label className="block text-xs font-black uppercase tracking-wide text-muted-foreground">
+                <label className="block text-xs font-black uppercase tracking-wide text-slate-600">
                     {copy.download}
                     <textarea readOnly value={build.manualJson} rows={6} className="mt-1 w-full rounded-xl border border-border bg-background p-2 font-mono text-[11px] text-foreground" data-testid="studio-manual-json" />
                 </label>

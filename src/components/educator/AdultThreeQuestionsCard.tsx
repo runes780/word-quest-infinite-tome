@@ -211,7 +211,7 @@ export function AdultThreeQuestionsCard({
                 </div>
                 <div className="min-w-0">
                     <h2 id="adult-three-questions-heading" className="text-lg font-black text-slate-900">{copy.title}</h2>
-                    <p className="mt-1 text-sm leading-relaxed text-slate-500">{copy.subtitle}</p>
+                    <p className="mt-1 text-sm leading-relaxed text-slate-600">{copy.subtitle}</p>
                 </div>
             </div>
 
@@ -220,7 +220,7 @@ export function AdultThreeQuestionsCard({
             ) : (
                 <div className="mt-4 grid gap-3 lg:grid-cols-3">
                     <article className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3" data-testid="adult-q1">
-                        <h3 className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-emerald-700">
+                        <h3 className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-emerald-800">
                             <Rocket className="h-3.5 w-3.5" aria-hidden="true" />
                             {copy.q1Title}
                         </h3>
@@ -244,7 +244,7 @@ export function AdultThreeQuestionsCard({
                     </article>
 
                     <article className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3" data-testid="adult-q2">
-                        <h3 className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-amber-700">
+                        <h3 className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-amber-800">
                             <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
                             {copy.q2Title}
                         </h3>
@@ -271,7 +271,7 @@ export function AdultThreeQuestionsCard({
                     </article>
 
                     <article className="rounded-2xl border border-blue-200 bg-blue-50/60 p-3" data-testid="adult-q3">
-                        <h3 className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-blue-700">
+                        <h3 className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-blue-800">
                             <Search className="h-3.5 w-3.5" aria-hidden="true" />
                             {copy.q3Title}
                         </h3>
@@ -303,7 +303,7 @@ export function AdultThreeQuestionsCard({
                     </article>
                 </div>
             )}
-            <p className="mt-3 text-xs leading-relaxed text-slate-500">{copy.evidenceNote}</p>
+            <p className="mt-3 text-xs leading-relaxed text-slate-600">{copy.evidenceNote}</p>
         </section>
     );
 }

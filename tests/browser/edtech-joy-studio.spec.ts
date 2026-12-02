@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from 'playwright/test';
 
 /**
@@ -25,7 +26,7 @@ const PACK_JSON = JSON.stringify({
         {
             id: 'infer-rain-evidence',
             type: 'reading',
-            question: 'Read the story. Tap the sentence that proves your answer, then choose what you can infer.',
+            question: 'Read: "Ava packed an umbrella. The sky above the library turned grey." What can you infer?',
             options: ['It may rain soon.', 'It is lunchtime.', 'The bag is empty.', 'The room is warm.'],
             correctIndex: 0,
             correctAnswer: 'It may rain soon.',
@@ -49,7 +50,7 @@ const PACK_JSON = JSON.stringify({
         {
             id: 'past-visited-spot-fix',
             type: 'grammar',
-            question: 'One word is wrong. Tap the word that needs fixing, then choose the right word.',
+            question: 'Yesterday, Mia ___ (visit) the library. Choose the correct past-tense verb.',
             options: ['visited', 'visits', 'visit', 'visiting'],
             correctIndex: 0,
             correctAnswer: 'visited',
@@ -77,7 +78,7 @@ const PACK_JSON = JSON.stringify({
         {
             id: 'present-walks-build',
             type: 'grammar',
-            question: 'Put the word tiles in order to rebuild the sentence. Start with the time phrase.',
+            question: 'Choose the sentence that is built correctly.',
             options: ['Every morning Mia walks to the library.', 'Mia every morning walks to the library.', 'Every morning walks Mia to the library.', 'To the library every morning Mia walks.'],
             correctIndex: 0,
             correctAnswer: 'Every morning Mia walks to the library.',
@@ -100,7 +101,7 @@ const PACK_JSON = JSON.stringify({
         {
             id: 'prep-at-listen',
             type: 'grammar',
-            question: 'Listen first. Which preposition completes the sentence you heard?',
+            question: 'The library opens ___ nine o’clock. Choose the preposition for the clock time.',
             options: ['at', 'in', 'on', 'under'],
             correctIndex: 0,
             correctAnswer: 'at',
@@ -138,7 +139,7 @@ const SECOND_RECEIPT_JSON = JSON.stringify({
     causeTagCounts: { tense_confusion: 2 }
 });
 
-async function coldStartMobile(page: Page) {
+async function coldStartMobile(page: Page, width = 390) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.addInitScript(() => {
         localStorage.setItem('word-quest-settings', JSON.stringify({
@@ -159,10 +160,48 @@ async function coldStartMobile(page: Page) {
         if (AI_HOST_REGEX.test(request.url())) aiRequests.push(request.url());
     });
     await page.route(AI_HOST_REGEX, (route) => route.abort());
-    await page.setViewportSize({ width: 390, height: 812 });
+    await page.setViewportSize({ width, height: 812 });
     await page.goto('/demo');
     await expect(page.getByRole('heading', { name: 'Local practice is ready' })).toBeVisible();
     return aiRequests;
+}
+
+/**
+ * Automated accessibility gate scoped to the surfaces this branch owns (new components, panels,
+ * dialogs, drawers). Pre-existing contrast debt elsewhere on the legacy home screen and guardian
+ * dashboard is tracked as a separate follow-up rather than silently widened or hidden here.
+ */
+const BRANCH_SURFACES = [
+    '[data-testid="pack-shortcuts"]',
+    '[data-testid="evidence-highlight"]',
+    '[data-testid="spot-fix"]',
+    '[data-testid="sentence-build"]',
+    '[data-testid="listen-first"]',
+    '[data-testid="tome-companion"]',
+    '[role="status"][class*="rounded-2xl"]',
+    '[data-testid="educator-tabs"]',
+    '[data-testid="adult-three-questions"]',
+    '[data-testid="educator-pack-studio"]',
+    '[data-testid="classroom-summary"]',
+    '[role="dialog"]'
+].join(', ');
+
+async function expectNoSeriousAxeViolations(page: Page, label: string) {
+    const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+    const serious: string[] = [];
+    for (const violation of results.violations) {
+        if (violation.impact !== 'serious' && violation.impact !== 'critical') continue;
+        for (const node of violation.nodes) {
+            const inBranchSurface = await page.evaluate(({ surfaces, target }) => {
+                const element = document.querySelector(target);
+                return Boolean(element && element.closest(surfaces));
+            }, { surfaces: BRANCH_SURFACES, target: node.target.join(' ') });
+            if (inBranchSurface) serious.push(`${violation.id} (${violation.impact}): ${node.target.join(' ')}`);
+        }
+    }
+    expect(serious, label).toEqual([]);
 }
 
 async function expectNoHorizontalOverflow(page: Page) {
@@ -214,9 +253,11 @@ async function expectFeedbackDrawerThenContinue(page: Page, expectedLine: RegExp
     await next.click();
 }
 
-test('zero-key unit pack runs all four interactive mechanics on a 390px phone with no AI requests', async ({ page }) => {
+for (const width of [375, 390]) {
+    test(`zero-key unit pack runs all four interactive mechanics on a ${width}px phone with no AI requests`, async ({ page }) => {
     test.setTimeout(90_000);
-    const aiRequests = await coldStartMobile(page);
+    const aiRequests = await coldStartMobile(page, width);
+    await expectNoSeriousAxeViolations(page, 'home screen');
 
     await page.getByRole('button', { name: 'Import Unit Pack (.wqpack.json)' }).waitFor();
     await expectNoHorizontalOverflow(page);
@@ -267,6 +308,7 @@ test('zero-key unit pack runs all four interactive mechanics on a 390px phone wi
     await expectFeedbackDrawerThenContinue(page, /set the Signpost straight/i);
 
     await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'battle screen with a mechanic');
     expect(aiRequests).toEqual([]);
 
     // Evidence persisted locally with real strength values; the text clue made the last answer supported.
@@ -277,7 +319,8 @@ test('zero-key unit pack runs all four interactive mechanics on a 390px phone wi
     expect(answers.some((row) => row.evidenceStrength === 'supported' && row.hintUsed === true)).toBe(true);
     expect(answers.every((row) => typeof row.learningObjectiveId === 'string')).toBe(true);
     expect(JSON.stringify(answers)).not.toMatch(/apiKey|openrouter|sk-/i);
-});
+    });
+}
 
 test('Story Codex seals, the Adult Three Questions card, and privacy-safe class receipts round-trip locally', async ({ page }) => {
     test.setTimeout(90_000);
@@ -315,6 +358,13 @@ test('Story Codex seals, the Adult Three Questions card, and privacy-safe class 
     await expect(page.getByTestId('adult-q1')).toContainText('1 independent correct answers');
     await expect(page.getByTestId('adult-q3-step')).toContainText(/Memory Echo|New Story Quest|Spend 10 minutes/);
     await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'guardian dashboard overview');
+
+    await page.getByRole('tab', { name: 'Pack Studio' }).click();
+    await expect(page.getByTestId('educator-pack-studio')).toBeVisible();
+    await expect(page.getByTestId('studio-privacy')).toHaveAttribute('data-export-private', 'true');
+    await expectNoSeriousAxeViolations(page, 'pack studio');
+    await expectNoHorizontalOverflow(page);
 
     // Class Heatmap: export this device's receipt after the mandatory privacy confirmation.
     await page.getByRole('tab', { name: 'Class Heatmap' }).click();
@@ -347,7 +397,61 @@ test('Story Codex seals, the Adult Three Questions card, and privacy-safe class 
     await expect(page.getByTestId('classroom-gremlin-clock-thief')).toContainText('Clock-Thief Gremlin');
     await expect(page.getByTestId('classroom-print')).toBeVisible();
     await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'class heatmap');
     await expect(page.locator('body')).not.toContainText(SENTINEL);
 
     expect(aiRequests).toEqual([]);
+});
+
+test('a wrong answer opens a repair round that reruns the same mechanic and is recorded honestly', async ({ page }) => {
+    test.setTimeout(90_000);
+    const aiRequests = await coldStartMobile(page);
+    await page.getByTestId('pack-file-input').setInputFiles({
+        name: 'lesson.wqpack.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(PACK_JSON)
+    });
+    await expect(page.getByTestId('evidence-highlight')).toBeVisible();
+
+    // Evidence Highlight: a wrong choice is answered warmly and queues a same-pattern repair.
+    await page.getByTestId('evidence-segment-0').click();
+    await page.getByRole('button', { name: 'It is lunchtime.', exact: true }).click();
+    const repairDrawer = page.getByRole('status').filter({ hasText: /Correct answer/i });
+    await expect(repairDrawer).toContainText("Let's repair this page");
+    await expect(page.getByTestId('companion-line')).toContainText('That Fog-Clue Gremlin is sneaky!');
+    await expect(repairDrawer).toContainText(/same-pattern repair question has been added next/i);
+    await expect(page.getByTestId('feedback-continue-caption')).toHaveText("Got it, let's fix the next one");
+    await page.getByRole('button', { name: 'Next Level' }).click();
+
+    // The repair round reruns the mechanic (not a text-only cloze) with the clue scaffold visible.
+    await expect(page.getByTestId('evidence-highlight')).toBeVisible();
+    await expect(page.getByTestId('evidence-candidate-0')).toBeVisible();
+    await expect(page.getByTestId('battle-question-stem')).toHaveClass(/sr-only/);
+    await page.getByTestId('evidence-segment-0').click();
+    await page.getByRole('button', { name: 'It may rain soon.', exact: true }).click();
+    await expectFeedbackDrawerThenContinue(page, /lit up the Fog-Clue/i);
+
+    // Spot & Fix: catch the bug, choose the wrong fix, then repair it through the same tokens.
+    await expect(page.getByTestId('spot-fix')).toBeVisible();
+    await page.getByTestId('spot-token-2').click();
+    await page.getByTestId('spot-option-visits').click();
+    await expect(page.getByRole('status').filter({ hasText: /Correct answer/i })).toContainText("Let's repair this page");
+    await expect(page.getByTestId('spot-your-fix')).toHaveText(/Your fix: visits/);
+    await page.getByRole('button', { name: 'Next Level' }).click();
+
+    await expect(page.getByTestId('spot-fix')).toBeVisible();
+    await expect(page.getByTestId('spot-clue-0')).toBeVisible();
+    await page.getByTestId('spot-token-2').click();
+    await page.getByTestId('spot-option-visited').click();
+    await expectFeedbackDrawerThenContinue(page, /lock the Clock-Thief out/i);
+
+    expect(aiRequests).toEqual([]);
+    await expect.poll(async () => (await readLearningEvents(page)).filter((row) => row.eventType === 'answer').length).toBeGreaterThanOrEqual(4);
+    const answers = (await readLearningEvents(page)).filter((row) => row.eventType === 'answer');
+    const repairs = answers.filter((row) => row.assessmentRole === 'immediate-repair');
+    expect(repairs).toHaveLength(2);
+    expect(repairs.every((row) => row.result === 'correct' && row.evidenceStrength === 'supported')).toBe(true);
+    expect(repairs.every((row) => typeof row.learningObjectiveId === 'string')).toBe(true);
+    const wrongAttempts = answers.filter((row) => row.result === 'wrong');
+    expect(wrongAttempts).toHaveLength(2);
 });
