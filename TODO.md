@@ -1,5 +1,29 @@
 # Word Quest TODO（执行清单）
 
+## 2026-12-02 EdTech Joy Studio（T01–T14，分支 `feat/edtech-joy-studio`）
+
+- [x] T01 受控题库语法题干去泄露（基式/线索替代答案）+ 反泄露回归测试
+- [x] T02 四种结构化交互 payload 与严格校验/净化器
+- [x] T03–T05 寻证高亮 / 排雷修复 / 组句 / 听音先行组件，全部走既有证据管线
+- [x] T06 书灵 Lumi 与 6 个捣蛋鬼注册表
+- [x] T07 故事书页进度条、Lumi/Gremlin 集成、翡翠/琥珀反馈抽屉
+- [x] T08 蜿蜒远征小径、证据诚实的 Story Codex、灯笼日历
+- [x] T09 `.wqpack.json` v1 校验器与转换器（任务契约锁定已审核目标）
+- [x] T10 黄金小学高段单元包（20 题、4 种机制）与包感知远征适配器
+- [x] T11 造包工坊与学生零 Key 导入
+- [x] T12 隐私安全课堂回执与班级热力图
+- [x] T13 成人三问卡片与家长面板标签页
+- [x] T14 Playwright 全链路 E2E、文档同步、6 命令门禁
+- [x] 后续 #38：答错→同机制修复、题干推断按题型域约束、会话内按内容家族去重、axe 可访问性门禁（375/390px）
+- [x] 后续 #39：预渲染语言与构建机 locale 解耦（#418）、修复火花接线、捣蛋鬼徽章走注册表、契约表去重
+- [ ] 教师/教研人工审核黄金包，把 `system-reviewed` 升为 `educator-approved` 后再进课堂
+- [ ] 修复既有 UI 对比度债务（首页练习计划小标签、家长面板 `text-slate-500` 标签），然后把 axe 门禁从分支界面扩展到全页
+- [ ] Firefox / WebKit 至少跑核心流程；iOS Safari 真机验收听音先行
+- [ ] 教师主导的小规模先导研究（印章/灯笼为动机指标，delayed/transfer 为学习指标分开报告）
+
+> 对应设计：`docs/GLM_EXECUTION_PACK/00_MASTER_BLUEPRINT.md`、`01_GAMIFICATION_AND_JOY_DESIGN.md`；进度账本：`PROGRESS.json`
+> 研究边界：以上为经合成数据与自动化验证的工程改动，**不宣称真实学生实测收益**
+
 ## 2026-07-27 Epic Evolution — Evidence Expedition M1
 
 - [x] 完成仓库、分支、PR、代码路径与完整基线审计
