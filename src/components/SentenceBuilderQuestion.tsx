@@ -1,0 +1,233 @@
+'use client';
+
+import { useId, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { Check, Lock, Undo2, XCircle } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import type { translations } from '@/lib/translations';
+import { tileSequencesMatch, type SentenceBuildPayload } from '@/lib/data/questionInteractions';
+
+interface SentenceBuildPayloadProps {
+    payload: SentenceBuildPayload;
+    t: (typeof translations)['en'];
+    /** When >= 2, the first `lockedPrefixCount ?? 1` target tiles are pre-placed and locked in the tray. */
+    supportLevel?: number;
+    showResult: boolean;
+    /** The store's verdict, so the component stays consistent with the feedback drawer. */
+    isCorrect: boolean;
+    /** Assembled sentence reported through the existing typing-answer pipeline. */
+    onAnswer: (correct: boolean, assembledSentence: string) => void;
+}
+
+interface TileInstance {
+    /** Index into the authored `tiles` array; keeps duplicate words distinct. */
+    id: number;
+    text: string;
+}
+
+const PUNCTUATION_LEADING_REGEX = /^[.,!?;:]/;
+
+/** Joins tiles into a readable sentence: no space before trailing punctuation. */
+export function joinTiles(tiles: readonly string[]): string {
+    return tiles.reduce((sentence, tile) => {
+        if (!sentence) return tile;
+        return PUNCTUATION_LEADING_REGEX.test(tile) ? `${sentence}${tile}` : `${sentence} ${tile}`;
+    }, '');
+}
+
+/**
+ * Sentence Builder: click-to-assemble reconstruction. No drag-and-drop; every
+ * tile is a native button (keyboard + screen-reader operable, >= 44px).
+ * The assembled sequence is compared with `correctOrder` after case and
+ * punctuation normalisation and reported through `onTypingAnswer`.
+ */
+export function SentenceBuilderQuestion({
+    payload,
+    t,
+    supportLevel,
+    showResult,
+    isCorrect,
+    onAnswer
+}: SentenceBuildPayloadProps) {
+    const copy = t.battle.interactions.sentenceBuild;
+    const reduceMotion = useReducedMotion();
+    const trayId = useId();
+    const poolId = useId();
+    const payloadKey = `${payload.tiles.join('\u0001')}\u0002${payload.correctOrder.join('\u0001')}`;
+
+    const lockedCount = supportLevel !== undefined && supportLevel >= 2 ? (payload.lockedPrefixCount ?? 1) : 0;
+
+    // Pre-place the locked starter by consuming the first matching tile instance for each prefix word.
+    const initialTray: TileInstance[] = [];
+    const consumed = new Set<number>();
+    for (let index = 0; index < lockedCount && index < payload.correctOrder.length; index += 1) {
+        const target = payload.correctOrder[index];
+        const matchAt = payload.tiles.findIndex((tile, tileIndex) => tile.trim() === target.trim() && !consumed.has(tileIndex));
+        if (matchAt === -1) break;
+        consumed.add(matchAt);
+        initialTray.push({ id: matchAt, text: payload.tiles[matchAt].trim() });
+    }
+
+    const [tray, setTray] = useState<TileInstance[]>(initialTray);
+    const [submitted, setSubmitted] = useState<string | null>(null);
+
+    // Reset when the host reuses this instance for another sentence (previous-props pattern, no effect).
+    const [seenPayloadKey, setSeenPayloadKey] = useState(payloadKey);
+    if (seenPayloadKey !== payloadKey) {
+        setSeenPayloadKey(payloadKey);
+        setTray(initialTray);
+        setSubmitted(null);
+    }
+
+    const lockedIds = new Set(initialTray.map((tile) => tile.id));
+    const placedIds = new Set(tray.map((tile) => tile.id));
+    const pool: TileInstance[] = payload.tiles
+        .map((text, id) => ({ id, text: text.trim() }))
+        .filter((tile) => !placedIds.has(tile.id));
+    const complete = tray.length === payload.tiles.length;
+    const answered = submitted !== null;
+    const locked = showResult || answered;
+    const assembled = tray.map((tile) => tile.text);
+
+    const placeTile = (tile: TileInstance) => {
+        if (locked || placedIds.has(tile.id)) return;
+        setTray((previous) => [...previous, tile]);
+    };
+
+    const removeTile = (tile: TileInstance) => {
+        if (locked || lockedIds.has(tile.id)) return;
+        setTray((previous) => previous.filter((entry) => entry.id !== tile.id));
+    };
+
+    const undo = () => {
+        if (locked) return;
+        setTray((previous) => {
+            for (let index = previous.length - 1; index >= 0; index -= 1) {
+                if (!lockedIds.has(previous[index].id)) {
+                    return previous.slice(0, index);
+                }
+            }
+            return previous;
+        });
+    };
+
+    const submit = () => {
+        if (locked || !complete) return;
+        const correct = tileSequencesMatch(assembled, payload.correctOrder);
+        const sentence = joinTiles(assembled);
+        setSubmitted(sentence);
+        onAnswer(correct, sentence);
+    };
+
+    return (
+        <div className="space-y-4" data-testid="sentence-build" data-reduced-motion={reduceMotion ? 'true' : 'false'}>
+            <div className="rounded-2xl border-2 border-sky-500/20 bg-sky-500/5 p-4">
+                <p className="text-xs font-black uppercase tracking-wide text-sky-700 dark:text-sky-300">{copy.title}</p>
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{copy.instruction}</p>
+
+                {/* Tray */}
+                <div
+                    id={trayId}
+                    role="group"
+                    aria-label={copy.trayLabel}
+                    data-testid="sentence-tray"
+                    className={cn(
+                        'mt-3 min-h-[56px] rounded-xl border-2 border-dashed p-2 text-lg font-semibold leading-relaxed',
+                        tray.length === 0 ? 'border-border bg-background/40' : 'border-sky-500/40 bg-background/70'
+                    )}
+                >
+                    {tray.length === 0 && <span className="text-sm font-normal text-muted-foreground">{copy.trayEmpty}</span>}
+                    {tray.map((tile) => {
+                        const isLocked = lockedIds.has(tile.id);
+                        return (
+                            <button
+                                key={tile.id}
+                                type="button"
+                                data-testid={`sentence-tray-${tile.id}`}
+                                onClick={() => removeTile(tile)}
+                                disabled={locked || isLocked}
+                                aria-label={isLocked ? `${copy.lockedLabel}: ${tile.text}` : copy.removeTile.replace('{tile}', tile.text)}
+                                className={cn(
+                                    'm-1 inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-lg border-2 px-3 py-1 text-left align-middle transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2',
+                                    isLocked
+                                        ? 'border-sky-500/50 bg-sky-500/10 text-foreground'
+                                        : 'border-sky-500/40 bg-card text-foreground hover:border-destructive hover:bg-destructive/10'
+                                )}
+                            >
+                                {isLocked && <Lock className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-300" aria-hidden="true" />}
+                                {tile.text}
+                            </button>
+                        );
+                    })}
+                </div>
+
+                {/* Pool */}
+                <div id={poolId} role="group" aria-label={copy.poolLabel} data-testid="sentence-pool" className="mt-3 flex flex-wrap gap-2">
+                    {pool.map((tile) => (
+                        <button
+                            key={tile.id}
+                            type="button"
+                            data-testid={`sentence-tile-${tile.id}`}
+                            onClick={() => placeTile(tile)}
+                            disabled={locked}
+                            className="min-h-[44px] min-w-[44px] rounded-xl border-2 border-border bg-card px-4 py-2 text-base font-semibold transition-colors hover:border-sky-500 hover:bg-sky-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 disabled:cursor-default"
+                        >
+                            {tile.text}
+                        </button>
+                    ))}
+                </div>
+
+                {!locked && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            data-testid="sentence-undo"
+                            onClick={undo}
+                            disabled={tray.length <= lockedCount}
+                            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border-2 border-border bg-background/60 px-4 py-2 text-sm font-bold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-50"
+                        >
+                            <Undo2 className="h-4 w-4" aria-hidden="true" />
+                            {copy.undo}
+                        </button>
+                        <button
+                            type="button"
+                            data-testid="sentence-submit"
+                            onClick={submit}
+                            disabled={!complete}
+                            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-primary px-5 py-2 text-sm font-black uppercase tracking-wide text-primary-foreground shadow transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-50"
+                        >
+                            <Check className="h-4 w-4" aria-hidden="true" />
+                            {copy.submit}
+                        </button>
+                        {!complete && <p className="text-xs text-muted-foreground">{copy.submitHint}</p>}
+                    </div>
+                )}
+            </div>
+
+            {showResult && (
+                <motion.div
+                    initial={reduceMotion ? false : { y: 8, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    className={cn(
+                        'rounded-2xl border-2 p-4',
+                        isCorrect ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-destructive/30 bg-destructive/5'
+                    )}
+                    data-testid="sentence-result"
+                >
+                    <p className={cn('flex items-center gap-2 text-xs font-black uppercase tracking-wide', isCorrect ? 'text-emerald-700 dark:text-emerald-300' : 'text-destructive')}>
+                        {isCorrect ? <Check className="h-4 w-4" aria-hidden="true" /> : <XCircle className="h-4 w-4" aria-hidden="true" />}
+                        {copy.resultTitle}
+                    </p>
+                    <p className="mt-1 text-lg font-semibold leading-relaxed" data-testid="sentence-target">
+                        {joinTiles(payload.correctOrder)}
+                    </p>
+                    {!isCorrect && submitted && (
+                        <p className="mt-2 text-sm text-destructive" data-testid="sentence-your-sentence">
+                            {copy.yourSentence}: <span className="font-bold">{submitted}</span>
+                        </p>
+                    )}
+                </motion.div>
+            )}
+        </div>
+    );
+}

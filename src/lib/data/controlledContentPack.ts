@@ -5,6 +5,29 @@ import type { RetentionProbeStage } from './learningEvidenceContract';
 export const CONTROLLED_CONTENT_PACK_ID = 'daily-life-foundations';
 export const CONTROLLED_CONTENT_PACK_VERSION = 1;
 
+/**
+ * Objectives whose items test a discrete grammatical form (a verb inflection or
+ * a function word). Their stems must NEVER print the target answer: the learner
+ * gets a base form in parentheses or an explicit cue instead, so the item
+ * measures production rather than copy-recognition of a printed model.
+ */
+export const GRAMMAR_FORM_OBJECTIVE_IDS: readonly LearningObjectiveId[] = [
+    'present_simple',
+    'past_tense_basic',
+    'preposition_place_time'
+];
+
+/**
+ * Pure leak detector: returns true when `answer` appears in `stem` as a
+ * standalone word (case-insensitive). Shared by the anti-leakage regression
+ * test and available to downstream pack validators.
+ */
+export function questionStemLeaksAnswer(stem: string, answer: string): boolean {
+    const escaped = answer.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (!escaped) return false;
+    return new RegExp(`(^|[^A-Za-z])${escaped}(?![A-Za-z])`, 'i').test(stem);
+}
+
 export interface ControlledContentItem extends Monster {
     contentPackId: string;
     contentPackVersion: number;
@@ -39,10 +62,12 @@ const FAMILIES: FamilyDefinition[] = [
             'Leo walks to the park every afternoon.',
             'Ava walks to the shop every Saturday.'
         ],
+        // Leak-free: the base form is supplied in parentheses; the inflected
+        // answer is never printed in the stem.
         questions: [
-            'Read: "Mia walks to the library every morning." Complete the routine: Mia ___ to the library.',
-            'Read: "Leo walks to the park every afternoon." Which verb completes the routine: Leo ___ to the park?',
-            'Read: "Ava walks to the shop every Saturday." Type or choose the verb: Ava ___ to the shop.'
+            'Every morning, Mia ___ (walk) to the library. Choose the correct verb form.',
+            'Every afternoon, Leo ___ (walk) to the park. Which verb form completes the routine?',
+            'Every Saturday, Ava ___ (walk) to the shop. Choose the correct verb form.'
         ],
         explanations: [
             'Use walks with one person in a present-simple routine.',
@@ -64,9 +89,9 @@ const FAMILIES: FamilyDefinition[] = [
             'Two days ago, Ava visited the garden.'
         ],
         questions: [
-            'Read: "Yesterday, Mia visited the library." Complete the past event: Mia ___ the library.',
-            'Read: "Last Saturday, Leo visited the museum." Which verb shows the past event?',
-            'Read: "Two days ago, Ava visited the garden." Complete: Ava ___ the garden.'
+            'Yesterday, Mia ___ (visit) the library. Choose the correct past-tense verb.',
+            'Last Saturday, Leo ___ (visit) the museum. Which verb shows the past event?',
+            'Two days ago, Ava ___ (visit) the garden. Choose the correct past-tense verb.'
         ],
         explanations: [
             'Visited is the past form used with yesterday.',
@@ -135,10 +160,12 @@ const FAMILIES: FamilyDefinition[] = [
             'The bus arrives at seven o’clock.',
             'The shop closes at six o’clock.'
         ],
+        // Leak-free: the one-word answer ("at") must not appear anywhere in the
+        // stem, so the cue is described instead of shown.
         questions: [
-            'Read: "The class starts at nine o’clock." Complete: The class starts ___ nine o’clock.',
-            'Read: "The bus arrives at seven o’clock." Which preposition goes before the clock time?',
-            'Read: "The shop closes at six o’clock." Complete: The shop closes ___ six o’clock.'
+            'The class starts ___ nine o’clock. Choose the preposition for the clock time.',
+            'The bus arrives ___ seven o’clock. Which preposition goes before a clock time?',
+            'The shop closes ___ six o’clock. Choose the preposition for the clock time.'
         ],
         explanations: [
             'Use at before a clock time.',
@@ -193,6 +220,79 @@ const FAMILIES: FamilyDefinition[] = [
             'The weather clues suggest that it may rain.',
             'Thunder and an umbrella support the inference that it may rain.'
         ]
+    },
+    // --- Additional reviewed practice families (deeper, still leak-free) ---
+    {
+        objectiveId: 'past_tense_basic',
+        itemFamilyId: 'family_past_regular_played',
+        equivalenceGroup: 'equiv_past_regular_played_ed',
+        skillTag: 'past_tense:regular_played',
+        type: 'grammar',
+        correctAnswer: 'played',
+        options: ['played', 'play', 'plays', 'playing'],
+        contexts: [
+            'Yesterday, Leo played football with his friends.',
+            'Last Sunday, Ava played the piano for her family.',
+            'Three days ago, Mia played chess with her grandpa.'
+        ],
+        questions: [
+            'Yesterday, Leo ___ (play) football with his friends. Choose the correct past-tense verb.',
+            'Last Sunday, Ava ___ (play) the piano for her family. Which verb shows the past event?',
+            'Three days ago, Mia ___ (play) chess with her grandpa. Choose the correct past-tense verb.'
+        ],
+        explanations: [
+            'Yesterday signals the past, so played is the past form of play.',
+            'Last Sunday signals the past, so Ava played the piano.',
+            'Three days ago signals the past form played.'
+        ]
+    },
+    {
+        objectiveId: 'present_simple',
+        itemFamilyId: 'family_present_routine_third_person_reads',
+        equivalenceGroup: 'equiv_present_routine_reads_s',
+        skillTag: 'present_simple:daily_reading',
+        type: 'grammar',
+        correctAnswer: 'reads',
+        options: ['reads', 'read', 'readed', 'reading'],
+        contexts: [
+            'Leo reads a storybook before bed every night.',
+            'Ava reads the class notice board every Monday.',
+            'Mia reads a comic strip after dinner every day.'
+        ],
+        questions: [
+            'Every night, Leo ___ (read) a storybook before bed. Choose the correct verb form.',
+            'Every Monday, Ava ___ (read) the class notice board. Which verb form completes the routine?',
+            'Every day, Mia ___ (read) a comic strip after dinner. Choose the correct verb form.'
+        ],
+        explanations: [
+            'Leo is one person, so the routine verb is reads.',
+            'Ava is one person, so reads completes the routine.',
+            'Mia is one person, so the routine verb is reads.'
+        ]
+    },
+    {
+        objectiveId: 'preposition_place_time',
+        itemFamilyId: 'family_preposition_in_month',
+        equivalenceGroup: 'equiv_in_month',
+        skillTag: 'preposition_time:in_month',
+        type: 'grammar',
+        correctAnswer: 'in',
+        options: ['in', 'on', 'at', 'under'],
+        contexts: [
+            'Mia’s birthday is in June.',
+            'The class trip is in July.',
+            'The summer fair is in August.'
+        ],
+        questions: [
+            'Mia’s birthday is ___ June. Choose the preposition for the month.',
+            'The class trip is ___ July. Which preposition goes before a month?',
+            'The summer fair is ___ August. Choose the preposition for the month.'
+        ],
+        explanations: [
+            'Use in before a month such as June.',
+            'In is used before July, a month.',
+            'In is used before August, a month.'
+        ]
     }
 ];
 
@@ -206,7 +306,9 @@ export const CONTROLLED_CONTENT_ITEMS: ControlledContentItem[] = FAMILIES.flatMa
         options: family.options,
         correct_index: 0,
         explanation: family.explanations[variantIndex],
-        hint: variantRole === 'practice' ? 'Use the clue in the sentence.' : undefined,
+        // Generic scaffold that never names a function word (no "in"/"at") so a
+        // hint can never hand over a preposition answer verbatim.
+        hint: variantRole === 'practice' ? 'Look for the clue word or time cue before you choose.' : undefined,
         skillTag: family.skillTag,
         difficulty: 'medium' as const,
         questionMode: 'choice' as const,

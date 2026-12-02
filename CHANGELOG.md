@@ -2,6 +2,44 @@
 
 All notable public-facing changes are tracked here. The project is early-stage; releases may still be marked alpha until the maintainer declares a stable school or production deployment path.
 
+## Unreleased - 2026-12-02 — EdTech Joy Studio (`feat/edtech-joy-studio`)
+
+### Added
+
+- Four authentic language mechanics that keep the existing evidence pipeline: Evidence Highlight (tap the proof sentence before choices unlock), Spot & Fix (catch a Gremlin's missing `-ed` / `-s` / `in·on·at`), Sentence Builder (tap tiles, prefix lock at support level 2), and Listen First (text reveal is recorded as a hint). Structured interaction payloads are validated by `questionInteractions.ts` and preserved by the mission sanitizer.
+- Lumi the Tome Sprite (`TomeCompanion.tsx`, four calm moods) and six bilingual Misconception Gremlins (`gremlins.ts`) with colour-blind-safe accents; a segmented story-page progress bar and a warm amber repair drawer; a winding storybook trail with kid-friendly labels shown alongside the transparent evidence labels.
+- Story Codex with Bronze/Silver/Gold seals derived purely from local evidence (cannot be farmed), Gremlin catch counts, and a seven-day lantern calendar that never penalises missed days.
+- Versioned `.wqpack.json` Reviewed Unit Packs (`unitPack.ts`): allowlist rebuild, recursive PII/secret denylist, measurement-integrity rejection, per-item quarantine, graceful payload fallback, and a task contract that locks each reviewed objective. The Golden Upper-Primary Unit Pack ("Lost Clockwork Library", 20 synthetic items, all four mechanics, reviewed day-1/day-7/transfer variants) ships in `goldenUnitPack.ts`.
+- Zero-key student import on the home screen (Import Unit Pack, Play the Golden Storybook Pack, Open Story Codex) that starts a local session with zero AI requests; the Evidence Expedition adapter draws pack items by exact objective and role.
+- Educator Pack Studio (build and download a reviewed pack locally) and Class Heatmap (aggregate anonymous receipts, hidden percentages below three attempts, bilingual five-minute lesson focus, printable brief) behind Guardian Dashboard tabs, plus the Adult Three Questions card with a real zero-AI ten-minute step.
+- Privacy-safe classroom receipts (`word-quest-classroom-receipt` v1) with a nine-field allowlist and a mandatory sentinel regression test.
+- Playwright flow `edtech-joy-studio.spec.ts`: 390px import of a pack containing all four mechanics, ≥ 44px targets, no horizontal overflow, zero AI requests, persisted `learningEvents`, Story Codex seal, Adult Three Questions, and an exported + imported receipt with no sentinel text.
+
+### Changed
+
+- Grammar practice stems in the controlled content pack (and any imported pack) never print the inflected answer; the base form or a described cue is supplied instead, and an anti-leakage regression test guards every grammar-form item.
+- Battle feedback uses emerald for success and warm amber for repair with a wrench icon and storybook heading; the Continue button is 48px and keeps the E2E-locked `Next Level` label.
+- `ParentDashboard` keeps every existing section mounted inside the default Overview tab; Pack Studio and Class Heatmap mount on demand.
+
+### Fixed
+
+- Short word tiles in Spot & Fix and Sentence Builder now meet the 44px minimum width.
+- Reviewed pack objectives are no longer re-inferred from generic mechanic instructions such as "One word is wrong…".
+- Multi-file classroom receipt import copies the dropped `File` objects before clearing the input, so every valid receipt lands.
+
+### Verification
+
+- `npm run lint`
+- `npm test -- --runInBand`
+- `npm run test:eval`
+- `npm run test:sim`
+- `npm run build`
+- `npm run test:e2e`
+
+### Known pre-existing observation
+
+- The statically prerendered `/demo` page renders with the settings store's fallback language while a browser with a saved `en` preference hydrates in English, so production logs a React hydration text mismatch (`#418`) and re-renders that tree on the client. This predates this branch, does not affect data or tests, and is recorded here for transparency.
+
 ## Unreleased - 2026-07-15
 
 ### Added

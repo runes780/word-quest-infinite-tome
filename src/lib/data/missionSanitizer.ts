@@ -6,6 +6,7 @@ import {
     resolveAssessmentRole
 } from '@/lib/data/learningEvidenceContract';
 import { isLearningTaskContract } from '@/lib/data/learningTaskContract';
+import { sanitizeInteractionPayload } from '@/lib/data/questionInteractions';
 import {
     analyzeMaterialProfile,
     difficultyAtOrBelow,
@@ -442,7 +443,11 @@ export function normalizeMissionMonsters(input: unknown[], options: MissionSanit
             sourceContextSpan: sourceContextSpan || undefined,
             // Small, reviewable task-construct metadata (shape-checked) so a
             // sanitized or SRS re-served item keeps its measurement eligibility.
-            learningTask: isLearningTaskContract(source.learningTask) ? source.learningTask : undefined
+            learningTask: isLearningTaskContract(source.learningTask) ? source.learningTask : undefined,
+            // Optional structured interaction (shape-checked, rebuilt with only its
+            // contract fields). Malformed payloads are dropped so the battle UI
+            // falls back to the standard choice flow instead of rendering garbage.
+            interactionPayload: sanitizeInteractionPayload(source.interactionPayload)
         };
     });
 

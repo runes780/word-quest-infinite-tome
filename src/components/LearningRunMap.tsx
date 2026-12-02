@@ -1,31 +1,44 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
     ArrowRight,
+    BookOpen,
     Brain,
+    CalendarClock,
     Check,
     Clock3,
     Compass,
     Flag,
+    Flame,
+    Footprints,
+    Lightbulb,
     LockKeyhole,
+    Map as MapIcon,
     RotateCcw,
     Route,
     ShieldCheck,
-    Sparkles
+    Sparkles,
+    Target,
+    Wrench
 } from 'lucide-react';
 import {
     LEARNING_RUN_STRATEGIES,
     learningRunProgress,
     selectableLearningRunNodes,
     type LearningRunEncounterType,
-    type LearningRunNode
+    type LearningRunNode,
+    type LearningRunState,
+    type LearningRunStrategyId
 } from '@/lib/data/learningRunEngine';
 import { loadLearningRunNodeLaunch } from '@/lib/data/learningRunAdapter';
 import { useGameStore } from '@/store/gameStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { cn } from '@/lib/utils';
 import { objectiveTitle } from '@/lib/data/learningObjectives';
+import { TomeCompanion } from '@/components/TomeCompanion';
+import { translations } from '@/lib/translations';
 
 const TYPE_STYLE: Record<LearningRunEncounterType, string> = {
     practice: 'border-sky-500/35 bg-sky-500/10 text-sky-700 dark:text-sky-300',
@@ -46,6 +59,112 @@ const TYPE_LABEL: Record<LearningRunEncounterType, { en: string; zh: string }> =
 };
 
 const STAGE_TITLE_ZH = ['选择起始路线', '根据证据调整路线', '证据检查点'];
+
+// Kid-friendly copy (docs/GLM_EXECUTION_PACK/01_GAMIFICATION_AND_JOY_DESIGN.md, section 5).
+// Shown alongside the transparent evidence labels, never instead of them, so
+// adult-facing wording and every existing test selector stay intact.
+const KID_LABEL: Record<LearningRunEncounterType, { en: string; zh: string }> = {
+    practice: { en: 'Clue Warm-Up', zh: '线索热身' },
+    review: { en: 'Memory Map', zh: '记忆地图' },
+    repair: { en: 'Bug Fixer', zh: '漏洞修复' },
+    challenge: { en: 'Solo Challenge', zh: '独立通关' },
+    transfer: { en: 'New Story Quest', zh: '新故事挑战' },
+    checkpoint: { en: 'Story Finale', zh: '故事终章' }
+};
+
+const DELAYED_PROBE_KID_LABEL = { en: 'Memory Echo', zh: '记忆回声' };
+
+const KID_STRATEGY_LABEL: Record<LearningRunStrategyId, { en: string; zh: string }> = {
+    'reflection-kit': { en: 'Clue Lantern', zh: '线索提灯' },
+    'recall-compass': { en: 'Solo Compass', zh: '独立罗盘' },
+    'spacing-map': { en: 'Memory Map', zh: '记忆地图' }
+};
+
+const NODE_ICON: Record<LearningRunEncounterType, typeof Sparkles> = {
+    practice: Lightbulb,
+    review: CalendarClock,
+    repair: Wrench,
+    challenge: Target,
+    transfer: BookOpen,
+    checkpoint: Flag
+};
+
+function kidLabelFor(node: LearningRunNode, isZh: boolean): string {
+    const base = node.encounterType === 'review' && node.step.assessmentRole === 'delayed-probe'
+        ? DELAYED_PROBE_KID_LABEL
+        : KID_LABEL[node.encounterType];
+    return isZh ? base.zh : base.en;
+}
+
+/**
+ * Winding storybook trail: three stepping stones joined by a dashed path.
+ * Purely visual summary (aria-hidden) of the stage sections rendered below it;
+ * CSS-offset stones and a non-scaling-stroke SVG keep it inside 375px.
+ */
+function WindingTrail({ currentStage, stageCount, isZh }: { currentStage: number; stageCount: number; isZh: boolean }) {
+    const reduceMotion = useReducedMotion();
+    return (
+        <div className="relative mx-auto mt-2 w-full max-w-xl px-2" aria-hidden="true" data-testid="winding-trail" data-reduced-motion={reduceMotion ? 'true' : 'false'}>
+            <svg
+                className="absolute inset-x-2 top-3 h-10 w-[calc(100%-1rem)]"
+                viewBox="0 0 100 40"
+                preserveAspectRatio="none"
+                focusable="false"
+            >
+                <path
+                    d="M 8 20 C 25 0, 40 0, 50 20 S 75 40, 92 20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeDasharray="3 3"
+                    strokeWidth={2}
+                    vectorEffect="non-scaling-stroke"
+                    className="text-primary/50"
+                />
+            </svg>
+            <ol className="relative flex items-start justify-between">
+                {Array.from({ length: stageCount }, (_, index) => {
+                    const isPast = index < currentStage;
+                    const isCurrent = index === currentStage;
+                    const Icon = isPast ? Check : isCurrent ? Footprints : LockKeyhole;
+                    return (
+                        <li
+                            key={index}
+                            className={cn(
+                                'flex w-24 flex-col items-center gap-1 text-center',
+                                index % 2 === 1 && 'mt-4 sm:mt-6'
+                            )}
+                            data-testid={`trail-stone-${index}`}
+                            data-state={isPast ? 'completed' : isCurrent ? 'current' : 'upcoming'}
+                        >
+                            <motion.span
+                                initial={false}
+                                animate={isCurrent && !reduceMotion ? { scale: [1, 1.08, 1] } : { scale: 1 }}
+                                transition={isCurrent && !reduceMotion ? { duration: 1.6, repeat: Infinity, ease: 'easeInOut' } : undefined}
+                                className={cn(
+                                    'grid h-12 w-12 place-items-center rounded-full border-2 bg-card shadow',
+                                    isPast && 'border-emerald-500/60 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300',
+                                    isCurrent && 'border-primary ring-4 ring-primary/25 text-primary',
+                                    !isPast && !isCurrent && 'border-border text-muted-foreground'
+                                )}
+                            >
+                                {isCurrent ? <Flame className="h-5 w-5" /> : <Icon className="h-5 w-5" />}
+                            </motion.span>
+                            <span className={cn('text-[11px] font-black leading-tight', isCurrent ? 'text-primary' : 'text-muted-foreground')}>
+                                {isZh ? `第 ${index + 1} 段` : `Stage ${index + 1}`}
+                            </span>
+                            {isCurrent && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-primary">
+                                    <MapIcon className="h-3 w-3" />
+                                    {isZh ? '你在这里' : 'You are here'}
+                                </span>
+                            )}
+                        </li>
+                    );
+                })}
+            </ol>
+        </div>
+    );
+}
 
 const STRATEGY_ZH = {
     'reflection-kit': {
@@ -139,6 +258,12 @@ export function LearningRunMap() {
                                 <span className="mb-4 grid h-11 w-11 place-items-center rounded-xl bg-primary/15 text-primary">
                                     <Brain className="h-5 w-5" />
                                 </span>
+                                <span
+                                    className="mb-1 inline-flex w-fit items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-primary"
+                                    data-testid={`strategy-kid-${strategy.id}`}
+                                >
+                                    {isZh ? KID_STRATEGY_LABEL[strategy.id].zh : KID_STRATEGY_LABEL[strategy.id].en}
+                                </span>
                                 <span className="block text-lg font-black text-foreground">{copy.title}</span>
                                 <span className="mt-2 block text-sm leading-relaxed text-muted-foreground">{copy.description}</span>
                                 <span className="mt-3 block text-xs font-semibold leading-relaxed text-primary">
@@ -163,6 +288,16 @@ export function LearningRunMap() {
                     : summary.boundary}
                 progress={`${progress.completed}/${progress.total}`}
             >
+                <div className="mb-5" data-testid="run-complete-companion">
+                    <TomeCompanion
+                        mood="proud"
+                        message={completionPraise(summary, isZh)}
+                        t={companionTranslations(isZh)}
+                        language={isZh ? 'zh' : 'en'}
+                        compact
+                        hideLabel
+                    />
+                </div>
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                     <EvidenceMetric label={isZh ? '支架练习' : 'Supported'} value={summary.supportedAttempts} />
                     <EvidenceMetric label={isZh ? '独立提取' : 'Independent'} value={summary.independentAttempts} />
@@ -224,6 +359,25 @@ export function LearningRunMap() {
             minutes={progress.estimatedMinutes}
         >
             {launchError && <RunError message={launchError} />}
+
+            <div className="mb-4" data-testid="run-map-companion">
+                <TomeCompanion
+                    mood="curious"
+                    message={isZh
+                        ? '选一条路线吧——每条路都算练习，答错只会打开修复路线。'
+                        : 'Pick a path. Every path counts as practice, and a slip only opens a repair route.'}
+                    t={companionTranslations(isZh)}
+                    language={isZh ? 'zh' : 'en'}
+                    compact
+                    hideLabel
+                />
+            </div>
+
+            <WindingTrail
+                currentStage={activeLearningRun.currentStage}
+                stageCount={activeLearningRun.stages.length}
+                isZh={isZh}
+            />
 
             <div className="space-y-4">
                 {activeLearningRun.stages.map((stage) => {
@@ -381,6 +535,7 @@ function RunNodeCard({
 }) {
     const unavailable = !isSelectable;
     const copy = learningRunNodeDisplayCopy(node, isZh);
+    const NodeIcon = NODE_ICON[node.encounterType];
     return (
         <article className={cn(
             'rounded-2xl border p-4 transition',
@@ -389,9 +544,20 @@ function RunNodeCard({
             node.state === 'completed' && 'ring-1 ring-emerald-500/40'
         )}>
             <div className="flex items-start justify-between gap-3">
-                <span className="rounded-full border border-current/20 bg-background/60 px-2.5 py-1 text-[11px] font-black uppercase tracking-wide">
-                    {TYPE_LABEL[node.encounterType][isZh ? 'zh' : 'en']}
-                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-current/20 bg-background/60" aria-hidden="true">
+                        <NodeIcon className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="rounded-full border border-current/20 bg-background/60 px-2.5 py-1 text-[11px] font-black uppercase tracking-wide">
+                        {TYPE_LABEL[node.encounterType][isZh ? 'zh' : 'en']}
+                    </span>
+                    <span
+                        className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] font-black uppercase tracking-wide text-primary"
+                        data-testid={`node-kid-label-${node.id}`}
+                    >
+                        {kidLabelFor(node, isZh)}
+                    </span>
+                </div>
                 {node.state === 'completed' && <ShieldCheck className="h-5 w-5 text-emerald-500" aria-label="Completed" />}
                 {node.state === 'future' && <LockKeyhole className="h-4 w-4 text-muted-foreground" aria-label="Locked" />}
             </div>
@@ -447,6 +613,25 @@ function RunError({ message }: { message: string }) {
 
 function Spinner() {
     return <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />;
+}
+
+function companionTranslations(isZh: boolean): (typeof translations)['en'] {
+    return (isZh ? translations.zh : translations.en) as unknown as (typeof translations)['en'];
+}
+
+/** Specific, effort-focused praise for the expedition summary; never an ability claim. */
+export function completionPraise(summary: NonNullable<LearningRunState['summary']>, isZh: boolean): string {
+    const clues = summary.independentAttempts + summary.delayedAttempts + summary.transferAttempts;
+    const bugs = summary.repairAttempts;
+    if (isZh) {
+        return bugs > 0
+            ? `书页修复完成！你找出了 ${clues} 个线索，还修好了 ${bugs} 处漏洞。`
+            : `书页修复完成！你找出了 ${clues} 个线索。`;
+    }
+    if (bugs > 0) {
+        return `Page restored! You checked ${clues} clue${clues === 1 ? '' : 's'} and fixed ${bugs} bug${bugs === 1 ? '' : 's'}.`;
+    }
+    return `Page restored! You checked ${clues} clue${clues === 1 ? '' : 's'}.`;
 }
 
 function nextStepLabel(nextStep: 'repair' | 'review' | 'independent-practice' | 'return-later', isZh: boolean) {

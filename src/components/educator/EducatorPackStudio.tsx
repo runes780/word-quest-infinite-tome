@@ -1,0 +1,380 @@
+'use client';
+
+import { useEffect, useId, useMemo, useState } from 'react';
+import { Bug, Download, Ear, EyeOff, FileCheck2, Puzzle, Search, ShieldCheck, Wrench } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import type { translations } from '@/lib/translations';
+import {
+    UnitPackValidationError,
+    buildReviewedUnitPack,
+    serializeUnitPack,
+    type QuarantinedItem,
+    type ReviewedUnitPack,
+    type UnitPackItem
+} from '@/lib/data/unitPack';
+import { GOLDEN_UNIT_PACK } from '@/lib/data/goldenUnitPack';
+import { getContentReviewQueue, isMeasurementApproved } from '@/lib/data/contentReview';
+import { gremlinForObjective, gremlinName, type GremlinProfile } from '@/lib/data/gremlins';
+import { objectiveTitle } from '@/lib/data/learningObjectives';
+import type { CachedQuestion } from '@/db/db';
+
+type PackSource = 'golden' | 'reviews';
+
+interface EducatorPackStudioProps {
+    t: (typeof translations)['en'];
+    language?: 'en' | 'zh';
+    /** Lets the educator try the exact pack students will import (zero-key local session). */
+    onLaunchSession?: (pack: ReviewedUnitPack) => void;
+}
+
+interface StudioItem {
+    /** Stable id used for the toggle; the pack item keeps its own authored id. */
+    key: string;
+    item: UnitPackItem;
+}
+
+interface BuildResult {
+    pack?: ReviewedUnitPack;
+    errors: string[];
+    warnings: string[];
+    quarantined: QuarantinedItem[];
+    /** Set when the browser cannot stream a download (e.g. jsdom): the JSON to copy manually. */
+    manualJson?: string;
+}
+
+const PACK_ID_REGEX = /^[a-z0-9][a-z0-9-]{1,63}$/;
+
+export function slugifyPackId(title: string): string {
+    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
+    return PACK_ID_REGEX.test(slug) ? slug : 'teacher-pack';
+}
+
+/** Maps an approved cached question to a pack item; measurement roles are kept only when approved. */
+export function cachedQuestionToPackItem(question: CachedQuestion, reviewerStatus: UnitPackItem['reviewerStatus']): Record<string, unknown> | undefined {
+    if (question.type !== 'vocab' && question.type !== 'grammar' && question.type !== 'reading') return undefined;
+    const correctAnswer = question.options?.[question.correct_index];
+    if (!correctAnswer) return undefined;
+    const measurementRole = question.assessmentRole === 'delayed-probe' || question.assessmentRole === 'transfer';
+    const assessmentRole = measurementRole && isMeasurementApproved(reviewerStatus) ? question.assessmentRole : 'practice';
+    return {
+        id: `review-${question.id ?? question.question.length}`,
+        type: question.type,
+        question: question.question,
+        options: question.options,
+        correctIndex: question.correct_index,
+        correctAnswer,
+        explanation: question.explanation,
+        hint: question.hint,
+        skillTag: question.skillTag,
+        difficulty: 'medium',
+        questionMode: question.questionMode ?? 'choice',
+        learningObjectiveId: question.learningObjectiveId,
+        assessmentRole,
+        transferDistance: assessmentRole === 'transfer' ? (question.transferDistance === 'far' ? 'far' : 'near') : undefined,
+        probeStage: assessmentRole === 'delayed-probe' ? (question.probeStage === 'day-7' ? 'day-7' : 'day-1') : undefined,
+        reviewerStatus,
+        sourceContextSpan: question.sourceContextSpan,
+        itemFamilyId: question.itemFamilyId,
+        contextId: question.contextId,
+        equivalenceGroup: question.equivalenceGroup
+    };
+}
+
+function triggerDownload(fileName: string, json: string): boolean {
+    if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function' || typeof document === 'undefined') return false;
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = fileName;
+    anchor.rel = 'noopener';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    if (typeof URL.revokeObjectURL === 'function') window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
+}
+
+const KIND_LABEL: Record<string, { en: string; zh: string; icon: typeof Search }> = {
+    'evidence-highlight': { en: 'Evidence Highlight', zh: '寻证高亮', icon: Search },
+    'spot-fix': { en: 'Spot & Fix', zh: '排雷修复', icon: Wrench },
+    'sentence-build': { en: 'Sentence Builder', zh: '语块组句', icon: Puzzle },
+    'listen-first': { en: 'Listen First', zh: '听音先行', icon: Ear }
+};
+
+export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: EducatorPackStudioProps) {
+    const copy = t.educatorStudio;
+    const isZh = language === 'zh';
+    const titleInputId = useId();
+    const titleZhInputId = useId();
+    const gradeInputId = useId();
+
+    const [source, setSource] = useState<PackSource>('golden');
+    const [disabledKeys, setDisabledKeys] = useState<Set<string>>(() => new Set());
+    const [title, setTitle] = useState(GOLDEN_UNIT_PACK.title);
+    const [titleZh, setTitleZh] = useState(GOLDEN_UNIT_PACK.titleZh ?? '');
+    const [gradeBand, setGradeBand] = useState(GOLDEN_UNIT_PACK.gradeBand ?? 'upper-primary');
+    const [reviewItems, setReviewItems] = useState<StudioItem[]>([]);
+    const [reviewsStatus, setReviewsStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+    const [build, setBuild] = useState<BuildResult | null>(null);
+
+    // Local approved questions are read lazily and never leave the device.
+    useEffect(() => {
+        let cancelled = false;
+        getContentReviewQueue(100)
+            .then((queue) => {
+                if (cancelled) return;
+                const items: StudioItem[] = [];
+                queue.forEach(({ question, review }) => {
+                    if (!review || !isMeasurementApproved(review.status)) return;
+                    const raw = cachedQuestionToPackItem(question, review.status);
+                    if (!raw) return;
+                    // Shape-check here so the list only shows items the validator would accept.
+                    const item = { ...raw, id: String(raw.id) } as unknown as UnitPackItem;
+                    items.push({ key: `review-${question.id ?? items.length}`, item });
+                });
+                setReviewItems(items);
+                setReviewsStatus('ready');
+            })
+            .catch(() => {
+                if (!cancelled) setReviewsStatus('error');
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    const goldenItems = useMemo<StudioItem[]>(
+        () => GOLDEN_UNIT_PACK.items.map((item) => ({ key: `golden-${item.id}`, item })),
+        []
+    );
+    const activeItems = source === 'golden' ? goldenItems : reviewItems;
+    const enabledItems = activeItems.filter((entry) => !disabledKeys.has(entry.key));
+
+    const toggleKey = (key: string) => {
+        setDisabledKeys((previous) => {
+            const next = new Set(previous);
+            if (next.has(key)) next.delete(key);
+            else next.add(key);
+            return next;
+        });
+        setBuild(null);
+    };
+
+    const handleBuild = () => {
+        const items = enabledItems.map((entry) => entry.item);
+        try {
+            const pack = buildReviewedUnitPack({
+                packId: slugifyPackId(title),
+                title: title.trim() || 'Untitled pack',
+                titleZh: titleZh.trim() || undefined,
+                gradeBand: gradeBand.trim() || undefined,
+                reviewerStatus: 'educator-edited',
+                items
+            });
+            const json = serializeUnitPack(pack);
+            const downloaded = triggerDownload(`${pack.packId}.wqpack.json`, json);
+            setBuild({ pack, errors: [], warnings: [], quarantined: [], manualJson: downloaded ? undefined : json });
+        } catch (error) {
+            if (error instanceof UnitPackValidationError) {
+                setBuild({ errors: error.result.errors, warnings: error.result.warnings, quarantined: error.result.quarantined });
+                return;
+            }
+            throw error;
+        }
+    };
+
+    const gremlinFor = (item: UnitPackItem): GremlinProfile | undefined => gremlinForObjective(item.learningObjectiveId);
+
+    return (
+        <section className="space-y-4" aria-labelledby={`${titleInputId}-heading`} data-testid="educator-pack-studio">
+            <div>
+                <h2 id={`${titleInputId}-heading`} className="text-xl font-black text-foreground">{copy.title}</h2>
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{copy.subtitle}</p>
+            </div>
+
+            <div role="group" aria-label={copy.title} className="flex flex-wrap gap-2">
+                {([
+                    ['golden', copy.sourceGolden],
+                    ['reviews', copy.sourceReviews]
+                ] as const).map(([value, label]) => (
+                    <button
+                        key={value}
+                        type="button"
+                        onClick={() => { setSource(value); setBuild(null); }}
+                        aria-pressed={source === value}
+                        className={cn(
+                            'inline-flex min-h-[44px] items-center gap-2 rounded-xl border-2 px-4 py-2 text-sm font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
+                            source === value ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background/70 text-foreground hover:bg-secondary'
+                        )}
+                    >
+                        {value === 'golden' ? <FileCheck2 className="h-4 w-4" aria-hidden="true" /> : <ShieldCheck className="h-4 w-4" aria-hidden="true" />}
+                        {label}
+                    </button>
+                ))}
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+                <label htmlFor={titleInputId} className="text-xs font-black uppercase tracking-wide text-muted-foreground">
+                    {copy.packTitle}
+                    <input
+                        id={titleInputId}
+                        value={title}
+                        onChange={(event) => { setTitle(event.target.value); setBuild(null); }}
+                        className="mt-1 block min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm font-semibold text-foreground"
+                        data-testid="studio-title"
+                    />
+                </label>
+                <label htmlFor={titleZhInputId} className="text-xs font-black uppercase tracking-wide text-muted-foreground">
+                    {copy.packTitleZh}
+                    <input
+                        id={titleZhInputId}
+                        value={titleZh}
+                        onChange={(event) => { setTitleZh(event.target.value); setBuild(null); }}
+                        className="mt-1 block min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm font-semibold text-foreground"
+                        data-testid="studio-title-zh"
+                    />
+                </label>
+                <label htmlFor={gradeInputId} className="text-xs font-black uppercase tracking-wide text-muted-foreground">
+                    {copy.gradeBand}
+                    <input
+                        id={gradeInputId}
+                        value={gradeBand}
+                        onChange={(event) => { setGradeBand(event.target.value); setBuild(null); }}
+                        className="mt-1 block min-h-[44px] w-full rounded-xl border border-border bg-background px-3 text-sm font-semibold text-foreground"
+                        data-testid="studio-grade-band"
+                    />
+                </label>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-black uppercase tracking-wide text-primary">
+                    {copy.itemsTitle} · {copy.itemsCount.replace('{enabled}', String(enabledItems.length)).replace('{total}', String(activeItems.length))}
+                </h3>
+                <div className="flex gap-2">
+                    <button type="button" onClick={() => { setDisabledKeys(new Set()); setBuild(null); }} className="min-h-[44px] rounded-xl border border-border px-3 text-xs font-bold hover:bg-secondary">
+                        {copy.selectAll}
+                    </button>
+                    <button type="button" onClick={() => { setDisabledKeys(new Set(activeItems.map((entry) => entry.key))); setBuild(null); }} className="min-h-[44px] rounded-xl border border-border px-3 text-xs font-bold hover:bg-secondary">
+                        {copy.clearAll}
+                    </button>
+                </div>
+            </div>
+
+            {source === 'reviews' && reviewsStatus === 'loading' && <p className="text-sm text-muted-foreground">{copy.loading}</p>}
+            {source === 'reviews' && reviewsStatus === 'ready' && reviewItems.length === 0 && <p className="text-sm text-muted-foreground">{copy.emptyReviews}</p>}
+            {source === 'reviews' && reviewsStatus === 'error' && <p className="text-sm text-muted-foreground" role="alert">{copy.emptyReviews}</p>}
+
+            <ul className="grid gap-2" data-testid="studio-items">
+                {activeItems.map((entry) => {
+                    const enabled = !disabledKeys.has(entry.key);
+                    const kind = entry.item.interactionPayload?.kind;
+                    const kindCopy = kind ? KIND_LABEL[kind] : undefined;
+                    const KindIcon = kindCopy?.icon ?? EyeOff;
+                    const gremlin = gremlinFor(entry.item);
+                    return (
+                        <li key={entry.key}>
+                            <label
+                                className={cn(
+                                    'flex cursor-pointer items-start gap-3 rounded-2xl border-2 p-3 transition-colors focus-within:ring-2 focus-within:ring-primary',
+                                    enabled ? 'border-primary/30 bg-primary/5' : 'border-border bg-secondary/30 opacity-70'
+                                )}
+                                data-testid={`studio-item-${entry.item.id}`}
+                                data-enabled={enabled ? 'true' : 'false'}
+                            >
+                                <input
+                                    type="checkbox"
+                                    checked={enabled}
+                                    onChange={() => toggleKey(entry.key)}
+                                    aria-label={`${copy.itemsTitle}: ${entry.item.question.slice(0, 60)}`}
+                                    className="mt-1 h-5 w-5 shrink-0 accent-primary"
+                                />
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-black uppercase tracking-wide">
+                                        <span className="rounded-full border border-border bg-background/70 px-2 py-0.5">{objectiveTitle(entry.item.learningObjectiveId, language)}</span>
+                                        <span className={cn('inline-flex items-center gap-1 rounded-full border px-2 py-0.5', kindCopy ? 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300' : 'border-border bg-background/70 text-muted-foreground')}>
+                                            <KindIcon className="h-3 w-3" aria-hidden="true" />
+                                            {kindCopy ? (isZh ? kindCopy.zh : kindCopy.en) : copy.standardChoice}
+                                        </span>
+                                        <span className="rounded-full border border-border bg-background/70 px-2 py-0.5">
+                                            {entry.item.assessmentRole} · {entry.item.reviewerStatus}
+                                        </span>
+                                        {gremlin && (
+                                            <span className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-foreground" data-testid={`studio-gremlin-${entry.item.id}`}>
+                                                <Bug className="h-3 w-3" style={{ color: gremlin.accent.hex }} aria-hidden="true" />
+                                                {copy.gremlin}: {gremlinName(gremlin, language)}
+                                            </span>
+                                        )}
+                                    </div>
+                                    <p className="mt-1 line-clamp-2 text-sm font-medium leading-relaxed text-foreground">{entry.item.question}</p>
+                                </div>
+                            </label>
+                        </li>
+                    );
+                })}
+            </ul>
+
+            <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs font-semibold leading-relaxed text-amber-800 dark:text-amber-200" data-export-private="true" data-testid="studio-privacy">
+                <ShieldCheck className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden="true" />
+                {copy.privacyReminder}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+                <button
+                    type="button"
+                    onClick={handleBuild}
+                    disabled={enabledItems.length === 0}
+                    data-export-private="true"
+                    data-testid="studio-download"
+                    className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-primary px-5 py-2 text-sm font-black uppercase tracking-wide text-primary-foreground shadow hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-50"
+                >
+                    <Download className="h-4 w-4" aria-hidden="true" />
+                    {copy.download}
+                </button>
+                {onLaunchSession && build?.pack && (
+                    <button
+                        type="button"
+                        onClick={() => onLaunchSession(build.pack as ReviewedUnitPack)}
+                        className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border-2 border-border px-4 py-2 text-sm font-black text-foreground hover:bg-secondary"
+                    >
+                        <FileCheck2 className="h-4 w-4" aria-hidden="true" />
+                        {t.input.playGoldenPack}
+                    </button>
+                )}
+            </div>
+
+            {build && build.pack && (
+                <p role="status" className="text-sm font-semibold text-emerald-700 dark:text-emerald-300" data-testid="studio-build-ready">
+                    {copy.downloadReady.replace('{count}', String(build.pack.items.length))}
+                </p>
+            )}
+            {build && build.errors.length > 0 && (
+                <div role="alert" className="rounded-2xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive" data-testid="studio-build-errors">
+                    <p className="font-black">{copy.buildFailed}</p>
+                    <ul className="mt-1 list-disc pl-5">{build.errors.map((error) => <li key={error}>{error}</li>)}</ul>
+                </div>
+            )}
+            {build && build.quarantined.length > 0 && (
+                <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm" data-testid="studio-quarantined">
+                    <p className="font-black">{copy.quarantined}</p>
+                    <ul className="mt-1 list-disc pl-5">
+                        {build.quarantined.map((entry) => (
+                            <li key={`${entry.index}-${entry.reason}`}>{entry.itemId ?? `#${entry.index}`}: {entry.reason}</li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+            {build && build.warnings.length > 0 && (
+                <div className="text-xs text-muted-foreground" data-testid="studio-warnings">
+                    <p className="font-black">{copy.warnings}</p>
+                    <ul className="mt-1 list-disc pl-5">{build.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
+                </div>
+            )}
+            {build?.manualJson && (
+                <label className="block text-xs font-black uppercase tracking-wide text-muted-foreground">
+                    {copy.download}
+                    <textarea readOnly value={build.manualJson} rows={6} className="mt-1 w-full rounded-xl border border-border bg-background p-2 font-mono text-[11px] text-foreground" data-testid="studio-manual-json" />
+                </label>
+            )}
+        </section>
+    );
+}

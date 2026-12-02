@@ -276,4 +276,473 @@ describe('BattleQuestionPanel learning metadata', () => {
         expect(screen.getByRole('status')).toHaveTextContent('Practice recorded');
         expect(screen.getByRole('status')).toHaveTextContent('does not earn another progress reward');
     });
+
+    describe('evidence-highlight integration', () => {
+        const evidenceQuestion: Monster = {
+            ...bossQuestion,
+            id: 13,
+            isBoss: false,
+            bossStage: undefined,
+            bossTotalStages: undefined,
+            difficulty: 'medium',
+            type: 'reading',
+            question: 'What can you infer from the story?',
+            options: ['It may rain.', 'It is lunchtime.', 'The bag is empty.', 'The room is warm.'],
+            correct_index: 0,
+            correctAnswer: 'It may rain.',
+            explanation: 'Dark clouds and an umbrella are clues that it may rain.',
+            hint: 'Connect the weather clue to the action.',
+            skillTag: 'reading_inference:weather',
+            learningObjectiveId: 'reading_inference',
+            supportLevel: 1,
+            interactionPayload: {
+                kind: 'evidence-highlight',
+                passageSegments: ['Dark clouds filled the sky.', 'so Mia took an umbrella.', 'The street stayed dry.'],
+                evidenceIndices: [1],
+                scaffoldCandidateIndices: [0, 1]
+            }
+        };
+
+        const renderPanel = (overrides: Partial<Parameters<typeof BattleQuestionPanel>[0]> = {}) => {
+            const onChoiceSelect = jest.fn();
+            const onToggleHint = jest.fn();
+            const utils = render(
+                <BattleQuestionPanel
+                    currentQuestion={evidenceQuestion}
+                    t={translations.en}
+                    language="en"
+                    ttsEnabled={false}
+                    showHint={false}
+                    showResult={false}
+                    selectedOption={null}
+                    isCorrect={false}
+                    resultMessage=""
+                    currentMonsterHp={1}
+                    bossShieldProgress={0}
+                    bossComboThreshold={2}
+                    clarityEffect={null}
+                    selfConfidence={undefined}
+                    progressReward={null}
+                    onToggleHint={onToggleHint}
+                    onConfidenceChange={jest.fn()}
+                    onChoiceSelect={onChoiceSelect}
+                    onTypingAnswer={jest.fn()}
+                    onFillBlankAnswer={jest.fn()}
+                    onVoiceAnswer={jest.fn()}
+                    onSpeakQuestion={jest.fn()}
+                    onSpeakExplanation={jest.fn()}
+                    onOpenMentor={jest.fn()}
+                    onNext={jest.fn()}
+                    {...overrides}
+                />
+            );
+            return { ...utils, onChoiceSelect, onToggleHint };
+        };
+
+        test('shows the passage first and only reveals the standard choices after the clue is found', () => {
+            const { onChoiceSelect } = renderPanel();
+
+            expect(screen.getByTestId('evidence-highlight')).toBeInTheDocument();
+            expect(screen.getByText('Dark clouds filled the sky.')).toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: 'It may rain.' })).not.toBeInTheDocument();
+
+            fireEvent.click(screen.getByTestId('evidence-segment-2'));
+            expect(screen.queryByRole('button', { name: 'It may rain.' })).not.toBeInTheDocument();
+
+            fireEvent.click(screen.getByTestId('evidence-segment-1'));
+            expect(screen.getByTestId('evidence-segment-1')).toHaveAttribute('aria-pressed', 'true');
+            fireEvent.click(screen.getByRole('button', { name: 'It may rain.' }));
+            expect(onChoiceSelect).toHaveBeenCalledWith(0);
+        });
+
+        test('marks scaffold candidates only at support level 2 and keeps objective labels intact', () => {
+            renderPanel({ currentQuestion: { ...evidenceQuestion, supportLevel: 2 } });
+            expect(screen.getByTestId('evidence-candidate-0')).toHaveTextContent('Possible clue');
+            expect(screen.getByText('Reading Inference')).toBeInTheDocument();
+            expect(screen.getByText('scaffolded')).toBeInTheDocument();
+        });
+
+        test('revealing the clue forwards a single hint request to the parent', () => {
+            const { onToggleHint } = renderPanel();
+            fireEvent.click(screen.getByTestId('evidence-reveal'));
+            expect(onToggleHint).toHaveBeenCalledTimes(1);
+            expect(screen.getByRole('button', { name: 'It may rain.' })).toBeInTheDocument();
+        });
+
+        test('keeps the existing result feedback while highlighting the proof segments', () => {
+            renderPanel({ showResult: true, selectedOption: 0, isCorrect: true, resultMessage: 'Dark clouds and an umbrella are clues.' });
+
+            expect(screen.getByTestId('evidence-segment-1')).toHaveAttribute('aria-pressed', 'true');
+            expect(screen.getByTestId('evidence-segment-1')).toBeDisabled();
+            // The clue live region and the result live region coexist; the result one carries the verdict.
+            const statuses = screen.getAllByRole('status');
+            expect(statuses).toHaveLength(2);
+            expect(statuses.some((region) => region.textContent?.includes('Correct') && region.textContent?.includes('Correct answer:'))).toBe(true);
+            expect(screen.getByText('Correct answer:')).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'It may rain.' })).toBeDisabled();
+        });
+
+        test('falls back to the plain choice grid when the payload is missing or of another kind', () => {
+            renderPanel({ currentQuestion: { ...evidenceQuestion, interactionPayload: undefined } });
+            expect(screen.queryByTestId('evidence-highlight')).not.toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'It may rain.' })).toBeInTheDocument();
+        });
+    });
+
+    describe('spot-fix integration', () => {
+        const spotFixQuestion: Monster = {
+            ...bossQuestion,
+            id: 14,
+            isBoss: false,
+            bossStage: undefined,
+            bossTotalStages: undefined,
+            difficulty: 'medium',
+            type: 'grammar',
+            question: 'Yesterday, Mia ___ (visit) the library. Choose the correct past-tense verb.',
+            options: ['visited', 'visits', 'visit', 'visiting'],
+            correct_index: 0,
+            correctAnswer: 'visited',
+            explanation: 'Yesterday signals the past, so visited is correct.',
+            hint: 'Look for the time word.',
+            skillTag: 'past_tense:regular_ed',
+            learningObjectiveId: 'past_tense_basic',
+            questionMode: 'typing',
+            supportLevel: 1,
+            interactionPayload: {
+                kind: 'spot-fix',
+                tokens: ['Yesterday', 'Mia', 'visit', 'the', 'library', '.'],
+                bugIndex: 2,
+                correctFix: 'visited',
+                fixOptions: ['visited', 'visits', 'visit'],
+                clueIndex: 0,
+                gremlinId: 'clock-thief'
+            }
+        };
+
+        const renderPanel = (overrides: Partial<Parameters<typeof BattleQuestionPanel>[0]> = {}) => {
+            const onTypingAnswer = jest.fn();
+            const utils = render(
+                <BattleQuestionPanel
+                    currentQuestion={spotFixQuestion}
+                    t={translations.en}
+                    language="en"
+                    ttsEnabled={false}
+                    showHint={false}
+                    showResult={false}
+                    selectedOption={null}
+                    isCorrect={false}
+                    resultMessage=""
+                    currentMonsterHp={1}
+                    bossShieldProgress={0}
+                    bossComboThreshold={2}
+                    clarityEffect={null}
+                    selfConfidence={undefined}
+                    progressReward={null}
+                    onToggleHint={jest.fn()}
+                    onConfidenceChange={jest.fn()}
+                    onChoiceSelect={jest.fn()}
+                    onTypingAnswer={onTypingAnswer}
+                    onFillBlankAnswer={jest.fn()}
+                    onVoiceAnswer={jest.fn()}
+                    onSpeakQuestion={jest.fn()}
+                    onSpeakExplanation={jest.fn()}
+                    onOpenMentor={jest.fn()}
+                    onNext={jest.fn()}
+                    {...overrides}
+                />
+            );
+            return { ...utils, onTypingAnswer };
+        };
+
+        test('routes a spotted-and-fixed bug through onTypingAnswer instead of the typing input', () => {
+            const { onTypingAnswer } = renderPanel();
+
+            expect(screen.getByTestId('spot-fix')).toBeInTheDocument();
+            expect(screen.getByText('Basic Past Tense')).toBeInTheDocument();
+            expect(screen.queryByTestId('spot-fix-options')).not.toBeInTheDocument();
+
+            fireEvent.click(screen.getByTestId('spot-token-2'));
+            fireEvent.click(screen.getByTestId('spot-option-visited'));
+
+            expect(onTypingAnswer).toHaveBeenCalledWith(true, 'visited');
+        });
+
+        test('shows the corrected sentence alongside the existing feedback drawer', () => {
+            renderPanel({ showResult: true, isCorrect: true, selectedOption: 0, resultMessage: 'Yesterday signals the past.' });
+
+            expect(screen.getByTestId('spot-fixed-token')).toHaveTextContent('visited');
+            expect(screen.getByTestId('spot-result-clue-0')).toHaveTextContent('Yesterday');
+            expect(screen.getByText('Correct answer:')).toBeInTheDocument();
+            expect(screen.getByText('Reusable strategy')).toBeInTheDocument();
+        });
+    });
+
+    describe('sentence-build and listen-first integration', () => {
+        const renderPanel = (currentQuestion: Monster, overrides: Partial<Parameters<typeof BattleQuestionPanel>[0]> = {}) => {
+            const onTypingAnswer = jest.fn();
+            const onChoiceSelect = jest.fn();
+            const onToggleHint = jest.fn();
+            const utils = render(
+                <BattleQuestionPanel
+                    currentQuestion={currentQuestion}
+                    t={translations.en}
+                    language="en"
+                    ttsEnabled={false}
+                    showHint={false}
+                    showResult={false}
+                    selectedOption={null}
+                    isCorrect={false}
+                    resultMessage=""
+                    currentMonsterHp={1}
+                    bossShieldProgress={0}
+                    bossComboThreshold={2}
+                    clarityEffect={null}
+                    selfConfidence={undefined}
+                    progressReward={null}
+                    onToggleHint={onToggleHint}
+                    onConfidenceChange={jest.fn()}
+                    onChoiceSelect={onChoiceSelect}
+                    onTypingAnswer={onTypingAnswer}
+                    onFillBlankAnswer={jest.fn()}
+                    onVoiceAnswer={jest.fn()}
+                    onSpeakQuestion={jest.fn()}
+                    onSpeakExplanation={jest.fn()}
+                    onOpenMentor={jest.fn()}
+                    onNext={jest.fn()}
+                    {...overrides}
+                />
+            );
+            return { ...utils, onTypingAnswer, onChoiceSelect, onToggleHint };
+        };
+
+        test('sentence-build replaces the typing input and reports through onTypingAnswer', () => {
+            const { onTypingAnswer } = renderPanel({
+                ...bossQuestion,
+                id: 15,
+                isBoss: false,
+                bossStage: undefined,
+                bossTotalStages: undefined,
+                difficulty: 'medium',
+                type: 'grammar',
+                question: 'Build the sentence: Yesterday / Mia / visited / the / library / .',
+                options: ['Yesterday Mia visited the library.', 'Mia Yesterday visited the library.', 'Yesterday visited Mia the library.', 'The library visited Yesterday Mia.'],
+                correct_index: 0,
+                correctAnswer: 'Yesterday Mia visited the library.',
+                explanation: 'Yesterday comes first and the verb follows the subject.',
+                skillTag: 'past_tense:regular_ed',
+                learningObjectiveId: 'past_tense_basic',
+                questionMode: 'typing',
+                supportLevel: 2,
+                interactionPayload: {
+                    kind: 'sentence-build',
+                    tiles: ['library', 'Mia', 'visited', 'the', 'Yesterday', '.'],
+                    correctOrder: ['Yesterday', 'Mia', 'visited', 'the', 'library', '.']
+                }
+            });
+
+            expect(screen.getByTestId('sentence-build')).toBeInTheDocument();
+            expect(screen.getByTestId('sentence-tray-4')).toHaveTextContent('Yesterday');
+            [1, 2, 3, 0, 5].forEach((id) => fireEvent.click(screen.getByTestId(`sentence-tile-${id}`)));
+            fireEvent.click(screen.getByTestId('sentence-submit'));
+
+            expect(onTypingAnswer).toHaveBeenCalledWith(true, 'Yesterday Mia visited the library.');
+        });
+
+        test('listen-first wraps the standard choice grid and reveals the text as a hint', () => {
+            const { onChoiceSelect, onToggleHint } = renderPanel({
+                ...bossQuestion,
+                id: 16,
+                isBoss: false,
+                bossStage: undefined,
+                bossTotalStages: undefined,
+                difficulty: 'medium',
+                type: 'grammar',
+                question: 'Listen, then choose the missing preposition.',
+                options: ['at', 'on', 'in', 'under'],
+                correct_index: 0,
+                correctAnswer: 'at',
+                explanation: 'Use at before a clock time.',
+                skillTag: 'preposition_time:at',
+                learningObjectiveId: 'preposition_place_time',
+                questionMode: 'choice',
+                supportLevel: 1,
+                interactionPayload: {
+                    kind: 'listen-first',
+                    spokenText: 'The class starts at nine o’clock.',
+                    transcriptHint: 'The class starts ___ nine o’clock.',
+                    hideTextByDefault: true
+                }
+            });
+
+            expect(screen.getByTestId('listen-first')).toBeInTheDocument();
+            expect(screen.queryByTestId('listen-transcript')).not.toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'at' })).toBeInTheDocument();
+
+            fireEvent.click(screen.getByTestId('listen-show-text'));
+            expect(onToggleHint).toHaveBeenCalledTimes(1);
+            expect(screen.getByTestId('listen-transcript')).toHaveTextContent('The class starts ___ nine o’clock.');
+
+            fireEvent.click(screen.getByRole('button', { name: 'at' }));
+            expect(onChoiceSelect).toHaveBeenCalledWith(0);
+        });
+    });
+
+    describe('storybook feedback drawer and Lumi integration', () => {
+        const renderPanel = (overrides: Partial<Parameters<typeof BattleQuestionPanel>[0]> = {}) =>
+            render(
+                <BattleQuestionPanel
+                    currentQuestion={{ ...bossQuestion, isBoss: false, bossStage: undefined, bossTotalStages: undefined, difficulty: 'medium', supportLevel: 1 }}
+                    t={translations.en}
+                    language="en"
+                    ttsEnabled={false}
+                    showHint={false}
+                    showResult={false}
+                    selectedOption={null}
+                    isCorrect={false}
+                    resultMessage=""
+                    currentMonsterHp={1}
+                    bossShieldProgress={0}
+                    bossComboThreshold={2}
+                    clarityEffect={null}
+                    selfConfidence={undefined}
+                    progressReward={null}
+                    onToggleHint={jest.fn()}
+                    onConfidenceChange={jest.fn()}
+                    onChoiceSelect={jest.fn()}
+                    onTypingAnswer={jest.fn()}
+                    onFillBlankAnswer={jest.fn()}
+                    onVoiceAnswer={jest.fn()}
+                    onSpeakQuestion={jest.fn()}
+                    onSpeakExplanation={jest.fn()}
+                    onOpenMentor={jest.fn()}
+                    onNext={jest.fn()}
+                    {...overrides}
+                />
+            );
+
+        test('shows a compact, curious Lumi with the owning Gremlin before answering and removes her once the drawer opens', () => {
+            const { rerender } = renderPanel();
+
+            const companion = screen.getByTestId('tome-companion');
+            expect(companion).toHaveAttribute('data-mood', 'curious');
+            expect(screen.getByTestId('tome-companion-svg')).toHaveAttribute('width', '44');
+            expect(screen.getByRole('status')).toHaveTextContent('Check the subject and the time word first!');
+            expect(screen.getByTestId('tome-companion-gremlin')).toHaveTextContent('Clock-Thief Gremlin');
+
+            rerender(
+                <BattleQuestionPanel
+                    currentQuestion={{ ...bossQuestion, isBoss: false, bossStage: undefined, bossTotalStages: undefined, difficulty: 'medium', supportLevel: 1 }}
+                    t={translations.en}
+                    language="en"
+                    ttsEnabled={false}
+                    showHint={false}
+                    showResult
+                    selectedOption={1}
+                    isCorrect
+                    resultMessage="Went is the past tense."
+                    currentMonsterHp={0}
+                    bossShieldProgress={0}
+                    bossComboThreshold={2}
+                    clarityEffect={null}
+                    selfConfidence={undefined}
+                    progressReward={null}
+                    onToggleHint={jest.fn()}
+                    onConfidenceChange={jest.fn()}
+                    onChoiceSelect={jest.fn()}
+                    onTypingAnswer={jest.fn()}
+                    onFillBlankAnswer={jest.fn()}
+                    onVoiceAnswer={jest.fn()}
+                    onSpeakQuestion={jest.fn()}
+                    onSpeakExplanation={jest.fn()}
+                    onOpenMentor={jest.fn()}
+                    onNext={jest.fn()}
+                />
+            );
+
+            // The drawer stays the single polite status region so assistive tech hears one update.
+            expect(screen.queryByTestId('tome-companion')).not.toBeInTheDocument();
+            expect(screen.getAllByRole('status')).toHaveLength(1);
+        });
+
+        test('success drawer: emerald framing, specific strategy praise, and a 48px Continue button that still reads Next Level', () => {
+            renderPanel({ showResult: true, selectedOption: 1, isCorrect: true, resultMessage: 'Went is the past tense.' });
+
+            const drawer = screen.getByRole('status');
+            expect(drawer.className).toContain('border-emerald-500/40');
+            expect(drawer.className).not.toContain('destructive');
+            expect(drawer).toHaveTextContent('Correct');
+            const line = screen.getByTestId('companion-line');
+            expect(line).toHaveAttribute('data-mood', 'celebrating');
+            expect(line).toHaveTextContent('Lumi · Celebrating');
+            expect(line).toHaveTextContent('Nice catch! You used the past-time word to lock the Clock-Thief out.');
+
+            const next = screen.getByRole('button', { name: /Next Level/i });
+            expect(next.className).toContain('min-h-[48px]');
+            expect(screen.getByTestId('feedback-continue-caption')).toHaveTextContent('Continue');
+        });
+
+        test('repair drawer: warm amber framing with a wrench, Lumi encouragement naming the Gremlin, and a fix-next caption', () => {
+            renderPanel({ showResult: true, selectedOption: 0, isCorrect: false, resultMessage: 'Yesterday signals the past.' });
+
+            const drawer = screen.getByRole('status');
+            expect(drawer.className).toContain('border-amber-500/40');
+            expect(drawer.className).not.toContain('destructive');
+            expect(drawer).toHaveTextContent("Let's repair this page");
+            expect(drawer).not.toHaveTextContent('Needs repair');
+            expect(drawer.querySelector('.lucide-wrench')).not.toBeNull();
+            const line = screen.getByTestId('companion-line');
+            expect(line).toHaveAttribute('data-mood', 'encouraging');
+            expect(line).toHaveTextContent('That Clock-Thief Gremlin is sneaky! Hunt for the past-time word');
+            expect(screen.getByText('Your answer:')).toBeInTheDocument();
+            expect(screen.getByTestId('feedback-continue-caption')).toHaveTextContent("Got it, let's fix the next one");
+        });
+
+        test('keeps every existing feedback cue intact inside the upgraded drawer', () => {
+            renderPanel({
+                showResult: true,
+                selectedOption: 0,
+                isCorrect: false,
+                resultMessage: 'Yesterday signals the past.',
+                selfConfidence: 'high',
+                progressReward: { kind: 'repair-success', xp: 5, gold: 2, counted: true },
+                scaffoldDecision: {
+                    transition: 'repair',
+                    reason: 'transfer-repair',
+                    nextSupportLevel: 2,
+                    nextAttemptKind: 'practice',
+                    evidence: {
+                        recentAttempts: 3,
+                        recentCorrect: 2,
+                        recentHintUses: 0,
+                        consecutiveWrong: 1,
+                        consecutiveNoHintSuccessesAtLevel: 0,
+                        transferAttempts: 1,
+                        transferCorrect: 0
+                    }
+                }
+            });
+
+            const drawer = screen.getByRole('status');
+            expect(drawer).toHaveTextContent('Correct answer:');
+            expect(drawer).toHaveTextContent('Why');
+            expect(drawer).toHaveTextContent('Reusable strategy');
+            expect(drawer).toHaveTextContent('You felt very sure');
+            expect(drawer).toHaveTextContent('Mistake repaired');
+            expect(screen.getByRole('button', { name: /Analyze/i })).toBeInTheDocument();
+        });
+
+        test('renders Chinese drawer copy and a zh Gremlin name', () => {
+            renderPanel({
+                t: translations.zh as unknown as (typeof translations)['en'],
+                language: 'zh',
+                showResult: true,
+                selectedOption: 0,
+                isCorrect: false,
+                resultMessage: 'Yesterday 提示过去时。'
+            });
+            expect(screen.getByRole('status')).toHaveTextContent('我们来修复这一页');
+            expect(screen.getByTestId('companion-line')).toHaveTextContent('时光偷词怪真狡猾！');
+            expect(screen.getByTestId('feedback-continue-caption')).toHaveTextContent('知道了，去修下一处');
+        });
+    });
 });

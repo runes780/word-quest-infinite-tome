@@ -82,6 +82,12 @@ import {
     reviewCachedQuestion,
     type EducatorReviewDecision
 } from '@/lib/data/contentReview';
+import { AdultThreeQuestionsCard, type NextStepRecommendation } from './educator/AdultThreeQuestionsCard';
+import { EducatorPackStudio } from './educator/EducatorPackStudio';
+import { ClassroomSummaryPanel } from './educator/ClassroomSummaryPanel';
+import { getControlledPracticeItems } from '@/lib/data/controlledContentPack';
+
+type EducatorTab = 'overview' | 'studio' | 'classroom';
 
 const RANGE_OPTIONS = [7, 14, 30] as const;
 const MIN_AI_MONITOR_REQUESTS = 5;
@@ -180,6 +186,17 @@ export function ParentDashboard() {
     const reportRef = useRef<HTMLDivElement | null>(null);
     const exportReportRef = useRef<HTMLDivElement | null>(null);
     const [exportGeneratedAt, setExportGeneratedAt] = useState(() => Date.now());
+    // Educator workspace tabs (T13). Overview is the default and keeps every existing section mounted.
+    const [educatorTab, setEducatorTab] = useState<EducatorTab>('overview');
+
+    const handleLaunchAdultStep = useCallback((step: NextStepRecommendation) => {
+        if (!step.objectiveId) return;
+        // A real, local, zero-AI 10-minute step: reviewed controlled practice for the objective.
+        const monsters = getControlledPracticeItems(step.objectiveId, 5);
+        if (monsters.length === 0) return;
+        setIsOpen(false);
+        startGame(monsters, `10-Minute Step: ${objectiveTitle(step.objectiveId, isZh ? 'zh' : 'en')}`, 'battle');
+    }, [isZh, startGame]);
     const [exportSnapshotMounted, setExportSnapshotMounted] = useState(false);
     const sectionRefs = useRef<Partial<Record<DashboardSectionId, HTMLElement | null>>>({});
     const [activeSection, setActiveSection] = useState<DashboardSectionId>('overview');
@@ -827,6 +844,46 @@ export function ParentDashboard() {
                                         </div>
                                     )}
 
+                                    <div className="mb-4" role="tablist" aria-label={isZh ? '教育者工作区' : 'Educator workspace'} data-testid="educator-tabs">
+                                        {(['overview', 'studio', 'classroom'] as const).map((tabId) => (
+                                            <button
+                                                key={tabId}
+                                                type="button"
+                                                role="tab"
+                                                id={`educator-tab-${tabId}`}
+                                                aria-selected={educatorTab === tabId}
+                                                aria-controls={educatorTab === tabId ? `educator-panel-${tabId}` : undefined}
+                                                tabIndex={educatorTab === tabId ? 0 : -1}
+                                                onClick={() => setEducatorTab(tabId)}
+                                                data-export-private="true"
+                                                data-testid={`educator-tab-${tabId}`}
+                                                className={`rounded-xl px-4 py-2 text-sm font-black ${educatorTab === tabId ? 'bg-blue-600 text-white' : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}
+                                            >
+                                                {t.adultCard.tabs[tabId]}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    {educatorTab === 'studio' && (
+                                        <div role="tabpanel" id="educator-panel-studio" aria-labelledby="educator-tab-studio" data-testid="educator-panel-studio">
+                                            <EducatorPackStudio t={t} language={language} />
+                                        </div>
+                                    )}
+                                    {educatorTab === 'classroom' && (
+                                        <div role="tabpanel" id="educator-panel-classroom" aria-labelledby="educator-tab-classroom" data-testid="educator-panel-classroom">
+                                            <ClassroomSummaryPanel t={t} language={language} />
+                                        </div>
+                                    )}
+
+                                    <div role="tabpanel" id="educator-panel-overview" aria-labelledby="educator-tab-overview" hidden={educatorTab !== 'overview'} data-testid="educator-panel-overview">
+                                    <AdultThreeQuestionsCard
+                                        t={t}
+                                        language={language}
+                                        masteryRows={objectiveMasterySnapshot?.byObjective}
+                                        onLaunchStep={handleLaunchAdultStep}
+                                        onExportReceipt={() => setEducatorTab('classroom')}
+                                    />
+
                                     <section
                                         ref={registerSection('overview')}
                                         tabIndex={-1}
@@ -1193,6 +1250,7 @@ export function ParentDashboard() {
                                         </button>
                                     </div>
                                 </div>
+                                    </div>
                             </div>
                         </motion.div>
                         {hasHistory && exportSnapshotMounted && (

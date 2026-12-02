@@ -62,7 +62,99 @@ export const translations = {
             rewardTransferSuccess: "Transfer succeeded",
             rewardProtected: "Practice recorded",
             rewardProtectedDetail: "This attempt still counts as learning evidence, but repeated or capped evidence does not earn another progress reward.",
-            fragmentsHint: "{count} until new relic"
+            fragmentsHint: "{count} until new relic",
+            interactions: {
+                evidenceHighlight: {
+                    title: "Find the clue in the story",
+                    instruction: "Tap the sentence that proves the answer. Finding a clue unlocks the choices.",
+                    candidateBadge: "Possible clue",
+                    verifiedLabel: "Clue found",
+                    missFeedback: "Try looking for a clue word in the story!",
+                    foundFeedback: "Nice catch! That sentence is your proof. Now choose the best answer.",
+                    lockedChoices: "Find the clue to unlock the choices, or ask to see it (counts as a hint).",
+                    revealClue: "Show me the clue",
+                    revealedFeedback: "Here is the proof sentence. Now choose the best answer.",
+                    proofLabel: "Proof from the story",
+                    progress: "{found} of {total} clues found"
+                },
+                spotFix: {
+                    title: "Spot the Gremlin's bug",
+                    instruction: "One word is wrong. Tap the word that needs fixing.",
+                    gremlinTag: "Gremlin",
+                    clueBadge: "Clue!",
+                    missFeedback: "That word looks fine! Check the verb or cue word.",
+                    bugFound: "Got it! Now fix the bug.",
+                    fixTitle: "Fix the bug",
+                    fixInstruction: "Choose the word that fixes the sentence.",
+                    yourFix: "Your fix",
+                    correctFix: "Correct fix",
+                    fixedSentence: "Fixed sentence"
+                },
+                sentenceBuild: {
+                    title: "Build the sentence",
+                    instruction: "Tap the word tiles in order to build the sentence. No dragging needed.",
+                    lockedLabel: "Locked starter",
+                    trayLabel: "Your sentence",
+                    trayEmpty: "Tap a word tile below to start.",
+                    poolLabel: "Word tiles",
+                    undo: "Undo",
+                    submit: "Check sentence",
+                    submitHint: "Use every tile to check your sentence.",
+                    removeTile: "Remove {tile}",
+                    resultTitle: "Target sentence",
+                    yourSentence: "Your sentence"
+                },
+                listenFirst: {
+                    title: "Listen first",
+                    instruction: "Listen carefully, then answer. Reading the text counts as a clue.",
+                    listen: "Listen",
+                    playSlower: "Play slower",
+                    showText: "Show Text Clue",
+                    textClueLabel: "Text clue",
+                    audioUnavailable: "Audio is not available on this device. Tap \"Show Text Clue\" to read instead."
+                }
+            },
+            companion: {
+                name: "Lumi",
+                role: "Tome Sprite",
+                moods: {
+                    curious: { label: "Curious", message: "Look for the clue word first!" },
+                    celebrating: { label: "Celebrating", message: "Nice catch! You used the clue!" },
+                    encouraging: { label: "Encouraging", message: "That Gremlin is sneaky! Look at the highlighted clue and try a repair round." },
+                    proud: { label: "Proud", message: "Page restored! You checked the clues and fixed the bug." }
+                },
+                nudges: {
+                    grammar: "Check the subject and the time word first!",
+                    vocab: "Read the words around the new word!",
+                    reading: "Find the sentence that proves your answer!",
+                    default: "Look for the clue word first!"
+                },
+                praise: {
+                    past_tense_basic: "Nice catch! You used the past-time word to lock the Clock-Thief out.",
+                    present_simple: "Nice catch! You checked the subject and kept the -s safe from the Echo-Skip.",
+                    preposition_place_time: "Nice catch! You sorted the clue and set the Signpost straight.",
+                    pronoun_reference: "Nice catch! You traced the pronoun back and saw through the Mirror-Trick.",
+                    reading_detail: "Nice catch! You found the proof sentence and lit up the Fog-Clue's hiding place.",
+                    reading_inference: "Nice catch! You connected the clues and lit up the Fog-Clue's hiding place.",
+                    vocab_context_meaning: "Nice catch! You used the surrounding clues to undo the Word-Swap."
+                },
+                praiseFallback: "Nice catch! You used the clue, not a guess.",
+                repairPrefix: "That {gremlin} is sneaky!",
+                repairFallback: "That one was tricky! Look at the highlighted clue and try a repair round.",
+                drawer: {
+                    repairHeading: "Let's repair this page",
+                    continueCaption: "Continue",
+                    fixNextCaption: "Got it, let's fix the next one"
+                }
+            },
+            storyProgress: {
+                label: "Story pages",
+                restored: "{done} of {total} pages restored",
+                completed: "Restored",
+                current: "Current page",
+                upcoming: "Upcoming",
+                repair: "Repair spark"
+            }
         },
         shop: {
             title: "Merchant",
@@ -187,6 +279,14 @@ export const translations = {
             briefStart: "Start quest",
             briefCancel: "Cancel",
             localQuestBuildError: "This material could not produce a full local quest. Add a few more sentences, or use the AI mission instead.",
+            packShortcutsTitle: "Storybook packs & codex",
+            importUnitPack: "Import Unit Pack (.wqpack.json)",
+            playGoldenPack: "Play the Golden Storybook Pack",
+            openStoryCodex: "Open Story Codex",
+            packImported: "Loaded \"{title}\" with {count} practice items. No AI request was made.",
+            packImportInvalid: "That file is not a valid unit pack ({reason}). Nothing was loaded.",
+            packImportUnreadable: "The file could not be read. Export it again from the Pack Studio and retry.",
+            packImportPrivacy: "Unit packs are static files with no names, accounts, or keys. They are checked before anything loads.",
             aiOptionalHint: "AI mission is an optional enhancement. The local quest above needs no key.",
             analyzing: "Analyzing Intel...",
             initialize: "Initialize Mission",
@@ -213,6 +313,119 @@ export const translations = {
             enterText: "Enter your study text here...",
             startMission: "Start Mission",
             loading: "Loading..."
+        },
+        codex: {
+            title: "Story Codex",
+            subtitle: "Stamps you earn by real practice, real repair, and real remembering. They cannot be farmed by repeating easy questions.",
+            close: "Close",
+            sealsTitle: "Objective Seals",
+            gremlinsTitle: "Gremlins Caught",
+            lanternsTitle: "This Week's Lanterns",
+            pagesTitle: "Pages Restored",
+            tiers: {
+                locked: "Locked",
+                bronze: "Bronze · Explorer",
+                silver: "Silver · Clue Finder",
+                gold: "Gold · Story Keeper"
+            },
+            tierHints: {
+                locked: "Complete a practice on this skill to light it up.",
+                bronze: "Practice completed. Recall on your own and fix a Gremlin bug to reach Silver.",
+                silver: "Independent recall plus a repair. Remember it later or in a new story to reach Gold.",
+                gold: "Genuine remembering later or in a new story. Nicely done!"
+            },
+            lanterns: {
+                lit: "Lit",
+                quiet: "Quiet",
+                note: "Missed days stay quiet lanterns. Nothing is lost, and no streak is reset.",
+                weekdays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+                today: "Today"
+            },
+            catches: "{count} caught",
+            noneCaught: "Not caught yet",
+            noSeals: "No seals yet. Finish a practice to earn your first Bronze stamp.",
+            pages: "{count} pages restored"
+        },
+        educatorStudio: {
+            title: "Pack Studio",
+            subtitle: "Assemble a reviewed lesson pack on this device. Nothing is uploaded, and the download never contains names, accounts, or keys.",
+            sourceGolden: "Golden Storybook Pack",
+            sourceReviews: "My approved questions",
+            packTitle: "Pack title",
+            packTitleZh: "Title (Chinese, optional)",
+            gradeBand: "Grade band",
+            itemsTitle: "Items",
+            itemsCount: "{enabled} of {total} items selected",
+            selectAll: "Select all",
+            clearAll: "Clear all",
+            interactionKind: "Interaction",
+            gremlin: "Gremlin",
+            standardChoice: "Standard choice",
+            download: "Build & download .wqpack.json",
+            downloadReady: "Pack ready: {count} items. Share the file with students; they import it with zero AI key.",
+            buildFailed: "The pack is not valid yet:",
+            quarantined: "Skipped items (fix before sharing):",
+            warnings: "Notes:",
+            emptyReviews: "No approved questions yet. Approve generated questions in the review queue first.",
+            privacyReminder: "Privacy reminder: pack files carry lesson content only. Never add student names, school IDs, or contact details.",
+            loading: "Loading…"
+        },
+        classroom: {
+            title: "Class Heatmap",
+            subtitle: "Drop the anonymous receipts your students exported. Everything stays on this device; no names, question text, or keys are ever read.",
+            dropHint: "Drop .json receipts here or",
+            chooseFiles: "choose files",
+            loaded: "{count} valid receipt{plural} loaded",
+            invalidFile: "{name}: skipped ({reason})",
+            heatmapTitle: "Objective heatmap",
+            receiptsCount: "{count} receipts · {attempts} attempts · {days} day{plural}",
+            hintRate: "Hint use: {rate}",
+            hintRateHidden: "Hint use: hidden (fewer than 3 attempts)",
+            columns: {
+                objective: "Objective",
+                supported: "Clue Warm-Up",
+                independent: "Solo Challenge",
+                delayed: "Memory Echo",
+                transfer: "New Story Quest",
+                accuracy: "Accuracy"
+            },
+            hidden: "—",
+            hiddenLabel: "Not enough evidence (fewer than 3 attempts)",
+            gremlinsTitle: "Top Gremlins",
+            noGremlins: "No mistake causes recorded yet.",
+            focusTitle: "Next 5-minute lesson focus",
+            printBrief: "Print teaching brief",
+            exportTitle: "Export this device's receipt",
+            exportHint: "Share a day-level count summary with your teacher. It never includes names, question text, study material, answers, or keys.",
+            exportConfirm: "I have checked that this export is an anonymous count summary and that no one else's details are on this device profile.",
+            exportButton: "Export receipt (.json)",
+            exportReady: "Receipt exported for {date}.",
+            exportEmpty: "Nothing to export yet: finish a few practice questions first.",
+            exportPrivateNote: "Privacy: receipts contain counts only.",
+            empty: "No receipts yet. Ask students to open Class Heatmap on their device, tick the confirmation, and export their receipt."
+        },
+        adultCard: {
+            title: "Adult three questions",
+            subtitle: "Plain answers about what your learner did, where help was needed, and what to do next. Counts only — never XP or streaks.",
+            tabs: { overview: "Overview", studio: "Pack Studio", classroom: "Class Heatmap" },
+            q1Title: "1 · What did the learner do independently?",
+            q1Body: "{independent} independent correct answers across {objectives} objective(s): {list}.",
+            q1Retained: "Retained or transferred: {list}.",
+            q1Empty: "No independent recall yet. Independent means answered correctly without hints or scaffolds.",
+            q2Title: "2 · Where did clues or repair help?",
+            q2Body: "{supported} supported attempts, {repairs} repair(s) completed, hint use {rate}.",
+            q2Hidden: "hidden (fewer than 3 attempts)",
+            q2Gremlin: "Most common Gremlin: {gremlin} ({count} slips).",
+            q2Empty: "No supported attempts or mistakes recorded in this window.",
+            q3Title: "3 · What is the one useful next 10-minute step?",
+            q3Start: "Do one local quest together: about 10 minutes, no AI key needed.",
+            q3Practice: "Spend 10 minutes on {objective}: catch the {gremlin} with a Spot & Fix round.",
+            q3Review: "Schedule a 10-minute Memory Echo check tomorrow so retention counts, not just today's practice.",
+            q3Transfer: "Try a 10-minute New Story Quest so the skill shows up in a fresh context.",
+            launch: "Start the 10-minute step",
+            exportReceipt: "Export the anonymous receipt",
+            loading: "Reading local evidence…",
+            evidenceNote: "Dashboard metrics are supporting evidence, not a final judgement of the learner."
         }
     },
     zh: {
@@ -277,7 +490,99 @@ export const translations = {
             rewardTransferSuccess: "新语境迁移成功",
             rewardProtected: "练习证据已记录",
             rewardProtectedDetail: "本次仍计入学习证据；为避免重复刷取，重复题或达到上限的同类证据不再发放进步奖励。",
-            fragmentsHint: "距下一件遗物还差 {count} 个"
+            fragmentsHint: "距下一件遗物还差 {count} 个",
+            interactions: {
+                evidenceHighlight: {
+                    title: "在故事里找到线索",
+                    instruction: "点一点能证明答案的那句话，找到线索就会解锁选项。",
+                    candidateBadge: "可能是线索",
+                    verifiedLabel: "找到线索",
+                    missFeedback: "再看看故事里哪个词给了提示！",
+                    foundFeedback: "抓得真准！这句话就是证据，现在选出最佳答案吧。",
+                    lockedChoices: "找到线索即可解锁选项；也可以让我看线索（记为使用提示）。",
+                    revealClue: "让我看看线索",
+                    revealedFeedback: "这就是证明句，现在选出最佳答案吧。",
+                    proofLabel: "故事里的证据",
+                    progress: "已找到 {found}/{total} 条线索"
+                },
+                spotFix: {
+                    title: "找出捣蛋鬼留下的漏洞",
+                    instruction: "有一处词出错了，点一点需要修复的那个词。",
+                    gremlinTag: "捣蛋鬼",
+                    clueBadge: "线索！",
+                    missFeedback: "这个词没问题哦，再看看动词或线索词！",
+                    bugFound: "找到了！现在来修复它。",
+                    fixTitle: "修复漏洞",
+                    fixInstruction: "选出能让句子正确的词。",
+                    yourFix: "你的修复",
+                    correctFix: "正确修复",
+                    fixedSentence: "修复后的句子"
+                },
+                sentenceBuild: {
+                    title: "组句",
+                    instruction: "按顺序点击词块拼出句子，不需要拖动。",
+                    lockedLabel: "已锁定的开头",
+                    trayLabel: "你的句子",
+                    trayEmpty: "点击下方词块开始组句。",
+                    poolLabel: "词块",
+                    undo: "撤回",
+                    submit: "检查句子",
+                    submitHint: "用完所有词块后才能检查。",
+                    removeTile: "移除 {tile}",
+                    resultTitle: "目标句子",
+                    yourSentence: "你的句子"
+                },
+                listenFirst: {
+                    title: "先听一听",
+                    instruction: "仔细听，然后作答。查看文字会计为使用线索。",
+                    listen: "播放",
+                    playSlower: "慢速播放",
+                    showText: "显示文字线索",
+                    textClueLabel: "文字线索",
+                    audioUnavailable: "此设备暂不支持朗读，请点击“显示文字线索”阅读。"
+                }
+            },
+            companion: {
+                name: "小墨",
+                role: "书灵",
+                moods: {
+                    curious: { label: "好奇", message: "先找找线索词！" },
+                    celebrating: { label: "庆祝", message: "抓得真准！你用上了线索！" },
+                    encouraging: { label: "鼓励", message: "捣蛋鬼真狡猾！看看高亮的线索，我们马上修复这一页！" },
+                    proud: { label: "自豪", message: "书页修复完成！你找出了线索，还修好了漏洞！" }
+                },
+                nudges: {
+                    grammar: "先看看主语和时间词！",
+                    vocab: "读读生词前后的词！",
+                    reading: "找出能证明答案的那句话！",
+                    default: "先找找线索词！"
+                },
+                praise: {
+                    past_tense_basic: "抓得真准！你用过去时间词把时光偷词怪关在了门外。",
+                    present_simple: "抓得真准！你检查了主语，没让漏音小淘气跳掉 -s。",
+                    preposition_place_time: "抓得真准！你分清了线索，把路标怪转了回去。",
+                    pronoun_reference: "抓得真准！你把代词追回了原主，识破了影子指代怪。",
+                    reading_detail: "抓得真准！你找到了证据句，照亮了迷雾线索怪的藏身处。",
+                    reading_inference: "抓得真准！你把线索连了起来，照亮了迷雾线索怪的藏身处。",
+                    vocab_context_meaning: "抓得真准！你用周围线索撤销了换词恶作剧怪的把戏。"
+                },
+                praiseFallback: "抓得真准！你用的是线索，不是瞎猜。",
+                repairPrefix: "{gremlin}真狡猾！",
+                repairFallback: "这题有点绕！看看高亮的线索，我们马上修复这一页。",
+                drawer: {
+                    repairHeading: "我们来修复这一页",
+                    continueCaption: "继续",
+                    fixNextCaption: "知道了，去修下一处"
+                }
+            },
+            storyProgress: {
+                label: "故事书页",
+                restored: "已修复 {done}/{total} 页",
+                completed: "已修复",
+                current: "当前页",
+                upcoming: "待修复",
+                repair: "修复火花"
+            }
         },
         shop: {
             title: "商店",
@@ -402,6 +707,14 @@ export const translations = {
             briefStart: "开始任务",
             briefCancel: "取消",
             localQuestBuildError: "这份材料暂时无法组成完整的本地任务。请再补充几句原文，或改用 AI 任务。",
+            packShortcutsTitle: "故事包与图鉴",
+            importUnitPack: "导入单元包 (.wqpack.json)",
+            playGoldenPack: "玩黄金故事包",
+            openStoryCodex: "打开故事图鉴",
+            packImported: "已载入「{title}」，含 {count} 道练习题，全程未请求 AI。",
+            packImportInvalid: "这个文件不是有效的单元包（{reason}），没有载入任何内容。",
+            packImportUnreadable: "文件无法读取，请在造包工坊重新导出后再试。",
+            packImportPrivacy: "单元包是静态文件，不含姓名、账号或密钥；载入前会先做校验。",
             aiOptionalHint: "AI 任务是可选增强；上方的本地任务无需密钥。",
             analyzing: "正在分析情报...",
             initialize: "初始化任务",
@@ -428,6 +741,119 @@ export const translations = {
             enterText: "在此输入你的学习文本...",
             startMission: "开始任务",
             loading: "加载中..."
+        },
+        codex: {
+            title: "故事图鉴",
+            subtitle: "印章来自真实的练习、真实的修复和真正的记住；重复刷简单题是拿不到的。",
+            close: "关闭",
+            sealsTitle: "目标印章",
+            gremlinsTitle: "已捕获的捣蛋鬼",
+            lanternsTitle: "本周灯笼",
+            pagesTitle: "已修复书页",
+            tiers: {
+                locked: "未点亮",
+                bronze: "铜印 · 小探险家",
+                silver: "银印 · 线索猎人",
+                gold: "金印 · 故事守护者"
+            },
+            tierHints: {
+                locked: "完成一次这个技能的练习就能点亮。",
+                bronze: "已完成练习。独立回忆并修好一处捣蛋鬼漏洞即可升到银印。",
+                silver: "独立回忆 + 一次修复。之后隔段时间还记得，或在新故事里用出来，即可升到金印。",
+                gold: "真正的延迟记住或新故事迁移，真了不起！"
+            },
+            lanterns: {
+                lit: "点亮",
+                quiet: "安静",
+                note: "没练习的日子只是安静的灯笼，什么都不会丢失，也不会清零。",
+                weekdays: ["日", "一", "二", "三", "四", "五", "六"],
+                today: "今天"
+            },
+            catches: "已捕获 {count} 次",
+            noneCaught: "还没抓到",
+            noSeals: "还没有印章。完成一次练习就能获得第一枚铜印。",
+            pages: "已修复 {count} 页"
+        },
+        educatorStudio: {
+            title: "造包工坊",
+            subtitle: "在本机组装一份经过审核的课时包。不会上传任何内容，下载文件绝不含姓名、账号或密钥。",
+            sourceGolden: "黄金故事包",
+            sourceReviews: "我已审核的题目",
+            packTitle: "包标题",
+            packTitleZh: "中文标题（可选）",
+            gradeBand: "年段",
+            itemsTitle: "题目",
+            itemsCount: "已选 {enabled}/{total} 题",
+            selectAll: "全选",
+            clearAll: "全不选",
+            interactionKind: "交互类型",
+            gremlin: "捣蛋鬼",
+            standardChoice: "标准选择",
+            download: "生成并下载 .wqpack.json",
+            downloadReady: "包已就绪：{count} 题。把文件发给学生，他们无需 AI 密钥即可导入。",
+            buildFailed: "包还未通过校验：",
+            quarantined: "已跳过的题（分享前请修正）：",
+            warnings: "备注：",
+            emptyReviews: "还没有已审核的题目。请先在审核队列里通过生成的题目。",
+            privacyReminder: "隐私提醒：包文件只包含课时内容，绝不要加入学生姓名、学校编号或联系方式。",
+            loading: "加载中…"
+        },
+        classroom: {
+            title: "班级热力图",
+            subtitle: "把学生导出的匿名回执拖到这里。所有数据都留在本机；不会读取姓名、题目文本或密钥。",
+            dropHint: "把 .json 回执拖到这里，或",
+            chooseFiles: "选择文件",
+            loaded: "已载入 {count} 份有效回执",
+            invalidFile: "{name}：已跳过（{reason}）",
+            heatmapTitle: "目标热力图",
+            receiptsCount: "{count} 份回执 · {attempts} 次作答 · {days} 天",
+            hintRate: "提示使用率：{rate}",
+            hintRateHidden: "提示使用率：已隐藏（作答少于 3 次）",
+            columns: {
+                objective: "目标",
+                supported: "线索热身",
+                independent: "独立通关",
+                delayed: "记忆回声",
+                transfer: "新故事挑战",
+                accuracy: "正确率"
+            },
+            hidden: "—",
+            hiddenLabel: "证据不足（作答少于 3 次）",
+            gremlinsTitle: "最常见的捣蛋鬼",
+            noGremlins: "尚未记录错因。",
+            focusTitle: "下一步 5 分钟教学聚焦",
+            printBrief: "打印教学简报",
+            exportTitle: "导出本机回执",
+            exportHint: "与老师分享按天统计的计数摘要，绝不含姓名、题目文本、学习材料、答案或密钥。",
+            exportConfirm: "我已确认本次导出是匿名计数摘要，且本机档案上没有他人的信息。",
+            exportButton: "导出回执 (.json)",
+            exportReady: "已导出 {date} 的回执。",
+            exportEmpty: "暂无可导出内容：先完成几道练习题。",
+            exportPrivateNote: "隐私：回执只包含计数。",
+            empty: "还没有回执。请学生在自己的设备上打开班级热力图，勾选确认后导出回执。"
+        },
+        adultCard: {
+            title: "成人三问",
+            subtitle: "用平实的话回答：学习者独立做了什么、哪里需要帮助、下一步做什么。只看计数，不看经验值或连续天数。",
+            tabs: { overview: "总览", studio: "造包工坊", classroom: "班级热力图" },
+            q1Title: "1 · 学习者独立完成了什么？",
+            q1Body: "{independent} 次独立答对，覆盖 {objectives} 个目标：{list}。",
+            q1Retained: "已保持或迁移：{list}。",
+            q1Empty: "还没有独立提取。独立指不靠提示或支架答对。",
+            q2Title: "2 · 哪里用到了线索或修复？",
+            q2Body: "{supported} 次支架作答，完成 {repairs} 次修复，提示使用率 {rate}。",
+            q2Hidden: "已隐藏（作答少于 3 次）",
+            q2Gremlin: "最常见的捣蛋鬼：{gremlin}（{count} 次失误）。",
+            q2Empty: "此时间段没有支架作答或错题记录。",
+            q3Title: "3 · 下一步最有用的 10 分钟是什么？",
+            q3Start: "一起完成一次本地任务：约 10 分钟，无需 AI 密钥。",
+            q3Practice: "花 10 分钟练习{objective}：用一轮排雷修复抓住{gremlin}。",
+            q3Review: "明天安排一次 10 分钟的记忆回声检查，让保持也被记录，而不只是今天的练习。",
+            q3Transfer: "尝试一次 10 分钟的新故事挑战，看看技能能否迁移到新语境。",
+            launch: "开始这 10 分钟",
+            exportReceipt: "导出匿名回执",
+            loading: "正在读取本地证据…",
+            evidenceNote: "面板指标只是辅助证据，不是对学习者的最终评判。"
         }
     }
 };
