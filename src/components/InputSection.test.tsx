@@ -460,8 +460,10 @@ describe('InputSection unit pack import and Story Codex shortcuts', () => {
             expect(monster.assessmentRole).toBe('practice');
             expect(monster.sourceContextSpan).toBeTruthy();
         });
-        // Interactive mechanics come first for variety.
+        // Interactive mechanics come first for variety, every content family appears once.
         expect(monsters[0].interactionPayload).toBeTruthy();
+        expect(new Set(monsters.map((monster: { itemFamilyId?: string }) => monster.itemFamilyId)).size).toBe(monsters.length);
+        expect(new Set(monsters.slice(0, 4).map((monster: { interactionPayload?: { kind: string } }) => monster.interactionPayload?.kind)).size).toBe(4);
         expect(generateQuestionPackMock).not.toHaveBeenCalled();
         expect(setSettingsOpen).not.toHaveBeenCalled();
         expect(getActiveUnitPack()?.packId).toBe(GOLDEN_UNIT_PACK.packId);
@@ -475,7 +477,9 @@ describe('InputSection unit pack import and Story Codex shortcuts', () => {
         fireEvent.click(await screen.findByRole('button', { name: 'Play the Golden Storybook Pack' }));
 
         await waitFor(() => expect(startGame).toHaveBeenCalledTimes(1));
-        expect(startGame.mock.calls[0][0].length).toBe(10);
+        const goldenMonsters = startGame.mock.calls[0][0] as Array<{ itemFamilyId?: string }>;
+        expect(goldenMonsters.length).toBe(10);
+        expect(new Set(goldenMonsters.map((monster) => monster.itemFamilyId)).size).toBe(10);
         expect(generateQuestionPackMock).not.toHaveBeenCalled();
         expect(getActiveUnitPack()?.packId).toBe(GOLDEN_UNIT_PACK.packId);
     });

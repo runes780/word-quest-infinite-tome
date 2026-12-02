@@ -452,6 +452,50 @@ export function stableItemId(packId: string, itemId: string): number {
     return Math.abs(hash) || 1;
 }
 
+/**
+ * Picks the items for one learner-facing session: at most one item per content family
+ * (a second exposure of the same target in one sitting is supported practice by the
+ * task-contract rule, not new evidence), choosing greedily so the session touches as
+ * many different interaction mechanics as possible before repeating one.
+ */
+export function selectSessionItems<T extends { itemFamilyId?: string; interactionPayload?: QuestionInteractionPayload }>(
+    items: readonly T[],
+    limit: number
+): T[] {
+    const byFamily = new Map<string, T[]>();
+    items.forEach((item, index) => {
+        const family = item.itemFamilyId || `item-${index}`;
+        const list = byFamily.get(family) ?? [];
+        list.push(item);
+        byFamily.set(family, list);
+    });
+    const mechanicOf = (item: T) => item.interactionPayload?.kind ?? 'standard';
+    const chosen: T[] = [];
+    const chosenFamilies = new Set<string>();
+    const mechanicCounts = new Map<string, number>();
+
+    while (chosen.length < limit) {
+        const candidates = Array.from(byFamily.entries())
+            .filter(([family]) => !chosenFamilies.has(family))
+            .flatMap(([, list]) => list);
+        if (candidates.length === 0) break;
+        // Consider every item of every remaining family: the one whose mechanic is scarcest so far
+        // wins, then author order, so a family that owns both a Spot & Fix and a Sentence Builder
+        // item can supply either.
+        const best = candidates
+            .map((item) => ({
+                item,
+                score: (mechanicCounts.get(mechanicOf(item)) ?? 0) * 1000 + items.indexOf(item)
+            }))
+            .reduce((leading, entry) => (entry.score < leading.score ? entry : leading));
+        chosen.push(best.item);
+        chosenFamilies.add(best.item.itemFamilyId || `item-${items.indexOf(best.item)}`);
+        const mechanic = mechanicOf(best.item);
+        mechanicCounts.set(mechanic, (mechanicCounts.get(mechanic) ?? 0) + 1);
+    }
+    return chosen;
+}
+
 // --- Task contract (locks the reviewed objective against stem-text re-inference) ---
 
 const FACET_BY_OBJECTIVE_TYPE: Record<'form' | 'meaning' | 'reference' | 'detail' | 'inference', TargetFacet> = {

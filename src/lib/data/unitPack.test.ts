@@ -9,12 +9,14 @@ import {
     buildReviewedUnitPack,
     parseUnitPackJson,
     serializeUnitPack,
+    selectSessionItems,
     stableItemId,
     unitPackToMonsters,
     validateUnitPack,
     type BuildReviewedUnitPackInput
 } from './unitPack';
 import { questionStemLeaksAnswer } from './controlledContentPack';
+import { GOLDEN_UNIT_PACK } from './goldenUnitPack';
 import { canonicalizeObjectiveForQuestion, isObjectiveAlignedTask, validateLearningTaskContract } from './learningTaskContract';
 import { applyLearningMetadataForSource } from '@/store/modules/questionFlow';
 
@@ -405,6 +407,34 @@ describe('unitPackToMonsters', () => {
         expect(byId.get('read-park-transfer')?.learningTask).toEqual(expect.objectContaining({ contextRelation: 'novel-source', encounterRole: 'boss' }));
         expect(byId.get('walks-present-practice')?.learningTask).toEqual(expect.objectContaining({ contextRelation: 'same-source', encounterRole: 'skirmish' }));
         monsters.forEach((monster) => expect(validateLearningTaskContract(monster).accepted).toBe(true));
+    });
+
+    describe('selectSessionItems', () => {
+        const session = selectSessionItems(GOLDEN_UNIT_PACK.items.filter((item) => item.assessmentRole === 'practice'), 10);
+
+        test('takes at most one item per content family so a target is never re-exposed in one sitting', () => {
+            expect(session).toHaveLength(10);
+            expect(new Set(session.map((item) => item.itemFamilyId)).size).toBe(10);
+            expect(session.every((item) => item.assessmentRole === 'practice')).toBe(true);
+        });
+
+        test('spreads the four mechanics before repeating one, then stays deterministic', () => {
+            const kinds = session.map((item) => item.interactionPayload?.kind);
+            expect(new Set(kinds.slice(0, 4)).size).toBe(4);
+            const counts = kinds.reduce((acc: Record<string, number>, kind) => {
+                acc[kind ?? 'standard'] = (acc[kind ?? 'standard'] ?? 0) + 1;
+                return acc;
+            }, {});
+            expect(counts).toEqual({ 'evidence-highlight': 4, 'spot-fix': 3, 'sentence-build': 2, 'listen-first': 1 });
+            expect(selectSessionItems(GOLDEN_UNIT_PACK.items.filter((item) => item.assessmentRole === 'practice'), 10).map((item) => item.id))
+                .toEqual(session.map((item) => item.id));
+        });
+
+        test('respects the limit and tolerates empty input', () => {
+            expect(selectSessionItems(GOLDEN_UNIT_PACK.items, 0)).toEqual([]);
+            expect(selectSessionItems([], 10)).toEqual([]);
+            expect(selectSessionItems(GOLDEN_UNIT_PACK.items, 3)).toHaveLength(3);
+        });
     });
 });
 

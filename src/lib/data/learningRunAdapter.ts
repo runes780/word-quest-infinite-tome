@@ -6,7 +6,7 @@ import type {
     LearningRunNode,
     LearningRunState
 } from './learningRunEngine';
-import { parseUnitPackJson, unitPackToMonsters, type ReviewedUnitPack, type UnitPackMonster } from './unitPack';
+import { parseUnitPackJson, selectSessionItems, unitPackToMonsters, type ReviewedUnitPack, type UnitPackMonster } from './unitPack';
 
 export interface LearningRunNodeLaunch {
     monsters: Monster[];
@@ -89,7 +89,8 @@ export function selectUnitPackItemsForStep(
         }
         return true;
     });
-    return matches.slice(0, Math.max(1, limit));
+    // One item per content family per node so contract-carrying targets are not re-exposed.
+    return selectSessionItems(matches, Math.max(1, limit));
 }
 
 function selectedNode(state: LearningRunState, nodeId: string): LearningRunNode | null {

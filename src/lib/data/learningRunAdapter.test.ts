@@ -126,7 +126,10 @@ describe('learning run adapter with an active unit pack', () => {
         const practicePackItems = goldenUnitPackMonsters().filter((monster) => monster.learningObjectiveId === node.step.objectiveId && monster.assessmentRole === node.step.assessmentRole);
 
         expect(practicePackItems.length).toBeGreaterThan(0);
-        expect(packMonsters.length).toBe(Math.min(practicePackItems.length, node.step.questionCount));
+        // One item per content family per node, then the standard launch fills the node's count.
+        const distinctFamilies = new Set(practicePackItems.map((item) => item.itemFamilyId)).size;
+        expect(packMonsters.length).toBe(Math.min(distinctFamilies, node.step.questionCount));
+        expect(new Set(packMonsters.map((monster) => monster.itemFamilyId)).size).toBe(packMonsters.length);
         launch.monsters.slice(0, packMonsters.length).forEach((monster, index) => {
             expect(monster.id).toBe(practicePackItems[index].id);
             expect(monster.learningObjectiveId).toBe(node.step.objectiveId);
