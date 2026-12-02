@@ -26,6 +26,26 @@ All notable public-facing changes are tracked here. The project is early-stage; 
 
 - WCAG contrast debt on the legacy home Practice Plan step chips (`text-muted-foreground` on `bg-secondary`) and several `text-slate-500` labels in the guardian dashboard header. The new gate is scoped to branch-owned surfaces so this debt stays visible rather than hidden; a separate PR should fix the legacy styles and then widen the gate.
 
+## Unreleased - 2026-12-02 — EdTech Joy Studio cleanup (`feat/edtech-joy-studio-cleanup`, stacked on #38)
+
+### Added
+
+- Completed repair rounds now light a warm amber repair spark on the story-page progress bar (BattleInterface derives `pageStates` from each question's repair flag — the T07 follow-up that needed `BattleInterface` in scope).
+
+### Changed
+
+- The Spot & Fix Gremlin badge takes its name from the Gremlin registry, so it is bilingual instead of a Title Case slug.
+- The facet/action coherence table is exported from `learningTaskContract.ts` and shared with the pack converter instead of being copied.
+
+### Fixed
+
+- Static prerender no longer depends on the build-machine locale: Node 21+ exposes a global `navigator` during prerender, so a zh-CN machine baked Chinese text into the generated `/demo` page and English browsers logged a React `#418` hydration mismatch. `detectPreferredLanguage` only consults `navigator` inside a real browser (node-environment regression test).
+- The hydration observation recorded under the EdTech Joy Studio entry above is resolved by this change.
+
+### Verification
+
+- `npm run lint` · `npm test -- --runInBand` (104 suites, 780 tests) · `npm run test:eval` · `npm run test:sim` · `npm run build` · `npm run test:e2e` (8 passed); a Playwright console check confirms no hydration errors on `/demo` from a zh-CN build machine.
+
 ### Verification
 
 - `npm run lint` · `npm test -- --runInBand` (103 suites, 778 tests) · `npm run test:eval` · `npm run test:sim` · `npm run build` · `npm run test:e2e` (8 passed)
