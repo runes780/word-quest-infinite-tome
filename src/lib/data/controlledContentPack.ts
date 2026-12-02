@@ -90,7 +90,7 @@ const FAMILIES: FamilyDefinition[] = [
         ],
         questions: [
             'Yesterday, Mia ___ (visit) the library. Choose the correct past-tense verb.',
-            'Last Saturday, Leo ___ (visit) the museum. Which verb shows the past event?',
+            'Last Saturday, Leo ___ (visit) the museum. Choose the correct past-tense verb.',
             'Two days ago, Ava ___ (visit) the garden. Choose the correct past-tense verb.'
         ],
         explanations: [
@@ -237,7 +237,7 @@ const FAMILIES: FamilyDefinition[] = [
         ],
         questions: [
             'Yesterday, Leo ___ (play) football with his friends. Choose the correct past-tense verb.',
-            'Last Sunday, Ava ___ (play) the piano for her family. Which verb shows the past event?',
+            'Last Sunday, Ava ___ (play) the piano for her family. Choose the correct past-tense verb.',
             'Three days ago, Mia ___ (play) chess with her grandpa. Choose the correct past-tense verb.'
         ],
         explanations: [
