@@ -1,11 +1,10 @@
 import type { Monster, QuestionMode } from '@/store/gameStore';
 import { FALLBACK_QUESTIONS } from '@/lib/data/fallbackQuestions';
-import { canonicalizeLearningObjective } from '@/lib/data/learningObjectives';
 import {
     buildLearningEvidenceMetadata,
     resolveAssessmentRole
 } from '@/lib/data/learningEvidenceContract';
-import { isLearningTaskContract } from '@/lib/data/learningTaskContract';
+import { canonicalizeObjectiveForQuestion, isLearningTaskContract } from '@/lib/data/learningTaskContract';
 import { sanitizeInteractionPayload } from '@/lib/data/questionInteractions';
 import {
     analyzeMaterialProfile,
@@ -394,12 +393,17 @@ export function normalizeMissionMonsters(input: unknown[], options: MissionSanit
         const supportDifficulty = validationDifficulty || maxDifficulty;
         const fallbackHint = 'Use the words in the text.';
         const fallbackExplanation = `The answer is "${sanitizedOptions[safeCorrectIndex]}". The text gives this clue.`;
-        const canonicalObjective = canonicalizeLearningObjective({
+        const sanitizedTask = isLearningTaskContract(source.learningTask) ? source.learningTask : undefined;
+        // Contract-carrying questions (reviewed packs, guarded generators) keep their declared
+        // objective here too, so a generic or "Which verb…" stem cannot re-classify them on the
+        // SRS / practice-plan re-serve path. Legacy questions without a contract are unchanged.
+        const canonicalObjective = canonicalizeObjectiveForQuestion({
             suggestedObjectiveId: source.learningObjectiveId,
             skillTag: source.skillTag,
             type,
             question,
-            sourceContextSpan
+            sourceContextSpan,
+            learningTask: sanitizedTask
         });
         const attemptKind = asAttemptKind(source.attemptKind);
         const evidenceMetadata = buildLearningEvidenceMetadata({
@@ -443,7 +447,7 @@ export function normalizeMissionMonsters(input: unknown[], options: MissionSanit
             sourceContextSpan: sourceContextSpan || undefined,
             // Small, reviewable task-construct metadata (shape-checked) so a
             // sanitized or SRS re-served item keeps its measurement eligibility.
-            learningTask: isLearningTaskContract(source.learningTask) ? source.learningTask : undefined,
+            learningTask: sanitizedTask,
             // Optional structured interaction (shape-checked, rebuilt with only its
             // contract fields). Malformed payloads are dropped so the battle UI
             // falls back to the standard choice flow instead of rendering garbage.

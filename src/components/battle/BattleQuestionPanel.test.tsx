@@ -387,6 +387,44 @@ describe('BattleQuestionPanel learning metadata', () => {
             expect(screen.queryByTestId('evidence-highlight')).not.toBeInTheDocument();
             expect(screen.getByRole('button', { name: 'It may rain.' })).toBeInTheDocument();
         });
+
+        test('keeps the self-contained stem screen-reader-only for mechanic items and visible for standard questions', () => {
+            const { rerender } = renderPanel();
+            const stem = screen.getByTestId('battle-question-stem');
+            expect(stem).toHaveTextContent(evidenceQuestion.question);
+            expect(stem.className).toContain('sr-only');
+
+            rerender(
+                <BattleQuestionPanel
+                    currentQuestion={{ ...evidenceQuestion, interactionPayload: undefined }}
+                    t={translations.en}
+                    language="en"
+                    ttsEnabled={false}
+                    showHint={false}
+                    showResult={false}
+                    selectedOption={null}
+                    isCorrect={false}
+                    resultMessage=""
+                    currentMonsterHp={1}
+                    bossShieldProgress={0}
+                    bossComboThreshold={2}
+                    clarityEffect={null}
+                    selfConfidence={undefined}
+                    progressReward={null}
+                    onToggleHint={jest.fn()}
+                    onConfidenceChange={jest.fn()}
+                    onChoiceSelect={jest.fn()}
+                    onTypingAnswer={jest.fn()}
+                    onFillBlankAnswer={jest.fn()}
+                    onVoiceAnswer={jest.fn()}
+                    onSpeakQuestion={jest.fn()}
+                    onSpeakExplanation={jest.fn()}
+                    onOpenMentor={jest.fn()}
+                    onNext={jest.fn()}
+                />
+            );
+            expect(screen.getByTestId('battle-question-stem').className).not.toContain('sr-only');
+        });
     });
 
     describe('spot-fix integration', () => {

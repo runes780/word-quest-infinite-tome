@@ -1,4 +1,4 @@
-import { LEARNING_OBJECTIVES } from './learningObjectives';
+import { LEARNING_OBJECTIVES, canonicalizeLearningObjective } from './learningObjectives';
 import {
     CONTROLLED_CONTENT_ITEMS,
     GRAMMAR_FORM_OBJECTIVE_IDS,
@@ -155,6 +155,22 @@ describe('controlled content pack', () => {
                 expect(item.supportLevel).toBe(1);
                 expect(item.probeStage).toBeUndefined();
             });
+        });
+    });
+
+    test('every stem lets the re-serve pipeline re-infer the same objective it declares (controlled items carry no contract)', () => {
+        // Controlled items have no task contract, so the sanitizer re-infers their objective from the
+        // stem on the SRS / practice-plan path. A stem that reads like another objective would file the
+        // evidence under the wrong skill (e.g. "Which verb…" without a tense signal reads as reading detail).
+        CONTROLLED_CONTENT_ITEMS.forEach((item) => {
+            const inferred = canonicalizeLearningObjective({
+                suggestedObjectiveId: item.learningObjectiveId,
+                skillTag: item.skillTag,
+                type: item.type,
+                question: item.question,
+                sourceContextSpan: item.sourceContextSpan
+            });
+            expect(`${item.id}:${inferred.objectiveId}`).toBe(`${item.id}:${item.learningObjectiveId}`);
         });
     });
 });

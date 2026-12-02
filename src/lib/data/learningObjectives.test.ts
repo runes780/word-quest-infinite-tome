@@ -146,4 +146,50 @@ describe('learning objective catalog', () => {
         expect((formatLearningLabel as (value: string, language: 'en' | 'zh') => string)('reading:inference', 'zh')).toBe('阅读推断');
         expect((formatLearningLabel as (value: string, language: 'en' | 'zh') => string)('vocab_meaning', 'en')).toBe('Vocabulary Meaning');
     });
+
+    test('bounds stem inference to the declared question type so evidence is never filed under another domain', () => {
+        // Grammar: "Which verb…" reads like a reading-detail question to the generic catch-all.
+        expect(canonicalizeLearningObjective({
+            suggestedObjectiveId: 'present_simple',
+            skillTag: 'present_simple:daily_routine',
+            type: 'grammar',
+            question: 'Every afternoon, Leo ___ (walk) to the park. Which verb form completes the routine?'
+        }).objectiveId).toBe('present_simple');
+
+        // Reading: a passage in the past tense ("was", "did") is still a reading question.
+        expect(canonicalizeLearningObjective({
+            suggestedObjectiveId: 'reading_detail',
+            skillTag: 'reading_detail:location',
+            type: 'reading',
+            question: 'Read: "Mia returned the blue book to the library after lunch." Where did Mia return the book?'
+        }).objectiveId).toBe('reading_detail');
+
+        // Vocab: "was calm" is a past-tense signal but the task is vocabulary in context.
+        expect(canonicalizeLearningObjective({
+            suggestedObjectiveId: 'vocab_context_meaning',
+            skillTag: 'vocab_context:calm',
+            type: 'vocab',
+            question: 'Read: "The room was calm, with no loud sounds." What does calm mean here?'
+        }).objectiveId).toBe('vocab_context_meaning');
+
+        // Inference: "likely" is an inference signal inside the reading domain.
+        expect(mapSkillTagToObjectiveId({
+            skillTag: 'reading_inference:weather',
+            type: 'reading',
+            question: 'Read: "Leo saw dark clouds and carried an umbrella outside." What is likely to happen?'
+        })).toBe('reading_inference');
+
+        // Prepositions: months and clock times count as time clues.
+        expect(mapSkillTagToObjectiveId({
+            skillTag: 'preposition_time:in_month',
+            type: 'grammar',
+            question: 'The class trip is ___ July. Which preposition goes before a month?'
+        })).toBe('preposition_place_time');
+
+        // Legacy: without a declared type the generic catch-all still applies.
+        expect(mapSkillTagToObjectiveId({
+            skillTag: 'present_simple:daily_routine',
+            question: 'Which verb form completes the routine?'
+        })).toBe('reading_detail');
+    });
 });

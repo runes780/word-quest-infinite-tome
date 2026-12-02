@@ -271,6 +271,31 @@ function normalize(value?: string | null): string {
     return (value || '').trim().toLowerCase().replace(/[\s:-]+/g, '_');
 }
 
+/** Declared question type (grammar / vocab / reading) bounds which objectives a stem may infer. */
+const DOMAIN_BY_OBJECTIVE: Record<LearningObjectiveId, LearningObjectiveDomain> = {
+    present_simple: 'grammar',
+    past_tense_basic: 'grammar',
+    preposition_place_time: 'grammar',
+    vocab_context_meaning: 'vocab',
+    pronoun_reference: 'reading',
+    reading_detail: 'reading',
+    reading_inference: 'reading'
+};
+
+/** Stem signals in priority order; the caller picks the first one inside the declared domain. */
+function questionObjectiveCandidates(question: string, declaredType?: LearningObjectiveDomain): LearningObjectiveId[] {
+    const candidates: LearningObjectiveId[] = [];
+    if (/\b(?:present simple|simple present|every day|usually|always|often|daily routine)\b/.test(question)) candidates.push('present_simple');
+    if (/\b(?:past[- ]tense|yesterday|last weekend|last week|ago|went|was|were|did)\b/.test(question)) candidates.push('past_tense_basic');
+    if (/\b(?:pronoun|reference|refer(?:s|red|ring)?\s+to)\b/.test(question)) candidates.push('pronoun_reference');
+    if (/\b(?:preposition|in|on|at|under|behind|between|before|after)\b/.test(question) && /\b(?:place|time|where|when|table|room|monday|week|month|year|date|day|clock|hour)\b/.test(question)) candidates.push('preposition_place_time');
+    if (/\b(?:why|infer|inference|predict|imply|suggest|likely|cause|effect|reason)\b/.test(question)) candidates.push('reading_inference');
+    if (/\b(?:what does|mean|meaning|synonym|antonym|word|vocabulary|best word)\b/.test(question)) candidates.push('vocab_context_meaning');
+    // Legacy catch-all: a declared reading type, or generic question words.
+    if (declaredType === 'reading' || /\b(?:weather|stated|directly|detail|main idea|what|where|when|who|which|how)\b/.test(question)) candidates.push('reading_detail');
+    return candidates;
+}
+
 function inferObjectiveFromQuestion(input: {
     type?: LearningObjectiveDomain | string | null;
     question?: string | null;
@@ -278,29 +303,11 @@ function inferObjectiveFromQuestion(input: {
     const question = (input.question || '').trim().toLowerCase();
     if (!question) return undefined;
 
-    if (/\b(?:present simple|simple present|every day|usually|always|often|daily routine)\b/.test(question)) {
-        return 'present_simple';
-    }
-    if (/\b(?:past[- ]tense|yesterday|last weekend|last week|ago|went|was|were|did)\b/.test(question)) {
-        return 'past_tense_basic';
-    }
-    if (/\b(?:pronoun|reference|refer(?:s|red|ring)?\s+to)\b/.test(question)) {
-        return 'pronoun_reference';
-    }
-    if (/\b(?:preposition|in|on|at|under|behind|between|before|after)\b/.test(question) && /\b(?:place|time|where|when|table|room|monday|week)\b/.test(question)) {
-        return 'preposition_place_time';
-    }
-    if (/\b(?:why|infer|inference|predict|imply|suggest|cause|effect|reason)\b/.test(question)) {
-        return 'reading_inference';
-    }
-    if (/\b(?:what does|mean|meaning|synonym|antonym|word|vocabulary|best word)\b/.test(question)) {
-        return 'vocab_context_meaning';
-    }
-    if (input.type === 'reading' || /\b(?:weather|stated|directly|detail|main idea|what|where|when|who|which|how)\b/.test(question)) {
-        return 'reading_detail';
-    }
-
-    return undefined;
+    const declaredDomain = input.type === 'grammar' || input.type === 'vocab' || input.type === 'reading' ? input.type : undefined;
+    // A grammar stem that merely asks "Which verb…" must not be filed as reading detail, and a
+    // reading passage that contains "was" must not be filed as past tense: the declared type
+    // bounds the inference. Without a declared type the legacy order is unchanged.
+    return questionObjectiveCandidates(question, declaredDomain).find((objectiveId) => !declaredDomain || DOMAIN_BY_OBJECTIVE[objectiveId] === declaredDomain);
 }
 
 function inferObjectiveFromSkillTag(skillTag?: string | null): LearningObjectiveId | undefined {

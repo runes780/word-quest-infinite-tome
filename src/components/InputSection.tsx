@@ -35,7 +35,7 @@ import { DailyChallenge } from './DailyChallenge';
 import { SRSDashboard } from './SRSDashboard';
 import { FSRSCard, db, getPlayerProfile, type LearningEvent, type ObjectiveMasteryRecord } from '@/db/db';
 import { normalizeMissionMonsters } from '@/lib/data/missionSanitizer';
-import { parseUnitPackJson, unitPackToMonsters, type ReviewedUnitPack } from '@/lib/data/unitPack';
+import { parseUnitPackJson, selectSessionItems, unitPackToMonsters, type ReviewedUnitPack } from '@/lib/data/unitPack';
 import { setActiveUnitPack } from '@/lib/data/learningRunAdapter';
 import { GOLDEN_UNIT_PACK } from '@/lib/data/goldenUnitPack';
 import { deriveStoryCodex, type StoryCodexSummary } from '@/lib/data/storyCodex';
@@ -367,10 +367,12 @@ export function InputSection() {
     // A student session draws practice items only; probes and transfer items are
     // reserved for scheduled measurement and never surface in a free session.
     const startSessionFromPack = useCallback((pack: ReviewedUnitPack) => {
-        const practice = pack.items
-            .filter((item) => item.assessmentRole === 'practice')
-            .sort((a, b) => Number(Boolean(b.interactionPayload)) - Number(Boolean(a.interactionPayload)))
-            .slice(0, MAX_PACK_SESSION_ITEMS);
+        // One item per content family and as many different mechanics as possible: a second
+        // exposure of the same target in one sitting is supported practice, not new evidence.
+        const practice = selectSessionItems(
+            pack.items.filter((item) => item.assessmentRole === 'practice'),
+            MAX_PACK_SESSION_ITEMS
+        );
         if (practice.length === 0) {
             setPackError(t.input.packImportInvalid.replace('{reason}', 'practice'));
             return;

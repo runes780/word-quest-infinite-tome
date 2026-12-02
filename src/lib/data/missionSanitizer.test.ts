@@ -478,5 +478,34 @@ describe('normalizeMissionMonsters', () => {
             expect(normalized[0].id).toBe(900);
             expect(normalized[0].interactionPayload).toBeUndefined();
         });
+
+        test('keeps the declared objective of contract-carrying items on the re-serve path instead of re-inferring it from the stem', () => {
+            // "Which verb…" alone reads like a reading-detail question to the text inferrer.
+            const stem = 'Last Sunday, Leo ___ (play) chess with Ava. Which verb shows the past event?';
+            const base = grammarQuestionWithPayload(undefined);
+            const withContract = normalizeMissionMonsters([{
+                ...base,
+                question: stem,
+                options: ['played', 'play', 'plays', 'playing'],
+                correct_index: 0,
+                correctAnswer: 'played',
+                skillTag: 'past_tense:regular_played',
+                sourceContextSpan: 'Last Sunday, Leo played chess with Ava.',
+                learningTask: {
+                    schemaVersion: 1,
+                    targetFacet: 'grammar-form',
+                    cognitiveAction: 'recognize-form',
+                    contextRelation: 'same-source',
+                    measurementEligibility: 'objective-evidence',
+                    encounterRole: 'skirmish'
+                }
+            }]);
+            expect(withContract[0].learningObjectiveId).toBe('past_tense_basic');
+            expect(withContract[0].learningTask?.encounterRole).toBe('skirmish');
+
+            // Legacy text-only items keep today's inference; reviewed content avoids the gap by carrying a contract.
+            const legacy = normalizeMissionMonsters([{ ...base, question: stem, correctAnswer: 'played', options: ['played', 'play', 'plays', 'playing'] }]);
+            expect(legacy[0].learningObjectiveId).not.toBe('unclassified');
+        });
     });
 });

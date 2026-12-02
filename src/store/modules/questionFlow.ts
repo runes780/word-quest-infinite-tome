@@ -177,6 +177,13 @@ export const buildImmediateRepairQuestion = (
         learningRunNodeId: question.learningRunNodeId,
         learningRunEncounterType: question.learningRunEncounterType,
         learningRunStrategyId: question.learningRunStrategyId,
+        // A mechanic item re-renders its own content from the interaction payload, so the
+        // repair round stays the same authentic task (with more support) instead of
+        // collapsing into a text-only cloze.
+        interactionPayload: question.interactionPayload,
+        // Mechanic items keep the renderer their interaction needs (Evidence Highlight answers
+        // through the choice grid); the raised support level is the scaffold, not a mode change.
+        ...(question.interactionPayload ? { questionMode: question.questionMode } : {}),
         // A repair re-asks the same construct with more support; keep the
         // contract so a practice-only form task cannot leak into mastery here.
         learningTask: question.learningTask
@@ -195,6 +202,10 @@ const repairSourceContextSpan = (question: Monster) => {
 
 const buildRepairQuestionText = (question: Monster) => {
     const originalQuestion = shortQuestionText(question.question);
+    // Mechanic items keep their authored stem: the interaction component renders the
+    // passage / tokens / tiles itself, and the authored stem is already self-contained
+    // for the text-only SRS re-serve path.
+    if (question.interactionPayload) return originalQuestion;
     const sourceContextSpan = repairSourceContextSpan(question);
     const correctAnswer = question.correctAnswer || question.options[question.correct_index] || '';
 

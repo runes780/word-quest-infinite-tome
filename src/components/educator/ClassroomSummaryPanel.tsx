@@ -67,7 +67,7 @@ function triggerDownload(fileName: string, json: string): boolean {
 
 /** Colour + text: emerald ≥ 80%, amber ≥ 60%, warm red below; never colour alone. */
 function accuracyTone(accuracy: number | null): string {
-    if (accuracy === null) return 'bg-secondary text-muted-foreground';
+    if (accuracy === null) return 'bg-secondary text-slate-600';
     if (accuracy >= 0.8) return 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-200';
     if (accuracy >= 0.6) return 'bg-amber-500/20 text-amber-800 dark:text-amber-200';
     return 'bg-rose-500/15 text-rose-800 dark:text-rose-200';
@@ -135,7 +135,7 @@ export function ClassroomSummaryPanel({ t, language = 'en', onBuildLocalReceipt 
         <section className="space-y-4" aria-labelledby="classroom-summary-heading" data-testid="classroom-summary">
             <div>
                 <h2 id="classroom-summary-heading" className="text-xl font-black text-foreground">{copy.title}</h2>
-                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{copy.subtitle}</p>
+                <p className="mt-1 text-sm leading-relaxed text-slate-600">{copy.subtitle}</p>
             </div>
 
             <div
@@ -191,10 +191,10 @@ export function ClassroomSummaryPanel({ t, language = 'en', onBuildLocalReceipt 
             </div>
 
             {receipts.length === 0 ? (
-                <p className="text-sm text-muted-foreground" data-testid="classroom-empty">{copy.empty}</p>
+                <p className="text-sm text-slate-600" data-testid="classroom-empty">{copy.empty}</p>
             ) : (
                 <>
-                    <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
                         <span data-testid="classroom-receipts-count">
                             {copy.receiptsCount
                                 .replace('{count}', String(aggregate.receiptCount))
@@ -209,11 +209,11 @@ export function ClassroomSummaryPanel({ t, language = 'en', onBuildLocalReceipt 
                         </span>
                     </div>
 
-                    <div className="overflow-x-auto rounded-2xl border border-border" data-print-brief="true">
+                    <div className="overflow-x-auto rounded-2xl border border-border" role="region" aria-label={copy.heatmapTitle} tabIndex={0} data-print-brief="true">
                         <table className="w-full min-w-[36rem] border-collapse text-sm" role="table" aria-describedby="classroom-hidden-note">
                             <caption className="sr-only">{copy.heatmapTitle}</caption>
                             <thead>
-                                <tr className="bg-secondary/60 text-left text-[11px] font-black uppercase tracking-wide text-muted-foreground">
+                                <tr className="bg-secondary/60 text-left text-[11px] font-black uppercase tracking-wide text-slate-600">
                                     <th scope="col" className="px-3 py-2">{copy.columns.objective}</th>
                                     <th scope="col" className="px-3 py-2 text-right">{copy.columns.supported}</th>
                                     <th scope="col" className="px-3 py-2 text-right">{copy.columns.independent}</th>
@@ -248,7 +248,7 @@ export function ClassroomSummaryPanel({ t, language = 'en', onBuildLocalReceipt 
                     <div data-print-brief="true">
                         <h3 className="text-xs font-black uppercase tracking-wide text-primary">{copy.gremlinsTitle}</h3>
                         {aggregate.topGremlins.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">{copy.noGremlins}</p>
+                            <p className="text-sm text-slate-600">{copy.noGremlins}</p>
                         ) : (
                             <ul className="mt-1 flex flex-wrap gap-2">
                                 {aggregate.topGremlins.map((entry) => {
@@ -286,7 +286,7 @@ export function ClassroomSummaryPanel({ t, language = 'en', onBuildLocalReceipt 
                     <FileUp className="h-4 w-4" aria-hidden="true" />
                     {copy.exportTitle}
                 </h3>
-                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{copy.exportHint}</p>
+                <p className="mt-1 text-sm leading-relaxed text-slate-600">{copy.exportHint}</p>
                 <label className="mt-3 flex cursor-pointer items-start gap-2 text-sm font-semibold text-foreground">
                     <input
                         type="checkbox"
@@ -298,7 +298,7 @@ export function ClassroomSummaryPanel({ t, language = 'en', onBuildLocalReceipt 
                     />
                     <span>{copy.exportConfirm}</span>
                 </label>
-                <p id="classroom-export-note" className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
+                <p id="classroom-export-note" className="mt-2 flex items-center gap-1 text-xs text-slate-600">
                     <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                     {copy.exportPrivateNote}
                 </p>
@@ -323,7 +323,7 @@ export function ClassroomSummaryPanel({ t, language = 'en', onBuildLocalReceipt 
                     </p>
                 )}
                 {manualJson && (
-                    <label className="mt-2 block text-xs font-black uppercase tracking-wide text-muted-foreground">
+                    <label className="mt-2 block text-xs font-black uppercase tracking-wide text-slate-600">
                         {copy.exportButton}
                         <textarea readOnly value={manualJson} rows={6} className="mt-1 w-full rounded-xl border border-border bg-background p-2 font-mono text-[11px] text-foreground" data-testid="classroom-manual-json" />
                     </label>

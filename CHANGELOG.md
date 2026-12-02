@@ -2,6 +2,34 @@
 
 All notable public-facing changes are tracked here. The project is early-stage; releases may still be marked alpha until the maintainer declares a stable school or production deployment path.
 
+## Unreleased - 2026-12-02 — EdTech Joy Studio follow-ups (`feat/edtech-joy-studio-followups`, stacked on #37)
+
+### Added
+
+- Browser accessibility gate: `@axe-core/playwright` scans every surface this branch owns (home shortcuts, battle mechanics and feedback drawer, educator tabs, Adult Three Questions, Pack Studio, Class Heatmap, Story Codex dialog) for serious/critical WCAG 2.1/2.2 violations; the zero-key import flow now runs at both 375px and 390px.
+- A wrong-answer browser flow: a missed Evidence Highlight or Spot & Fix item queues a repair round that reruns the same mechanic with the clue scaffold visible and is recorded as `immediate-repair` / `supported` evidence.
+- `selectSessionItems`: student sessions and Evidence Expedition nodes take at most one item per content family, choosing greedily across mechanics for variety.
+- Live-store regression test for mechanic repairs (`gameStore.mechanic-repair.test.ts`) and a protective test that every controlled-pack stem re-infers its declared objective.
+
+### Changed
+
+- Mechanic items (Evidence Highlight, Spot & Fix, Sentence Builder, Listen First) now carry a self-contained standard stem; the interaction is only an alternate renderer, so the text-only SRS re-serve path stays answerable. The battle panel keeps that stem screen-reader-only while a mechanic renders.
+- Objective inference from stems is bounded by the declared question type (grammar / vocab / reading); legacy behaviour is unchanged when no type is declared. The mission sanitizer uses the contract-aware canonicaliser so reviewed pack items keep their objective on every path.
+
+### Fixed
+
+- Pre-existing misclassification on the SRS / practice-plan re-serve path: "Which verb…" grammar stems were filed as reading detail, reading passages containing "was"/"did" as past tense, and a vocab stem with "was calm" as past tense.
+- Repair rounds for mechanic items collapsed into text-only clozes and lost the renderer they needed.
+- Serious contrast failures in the Adult Three Questions card, Pack Studio, and Class Heatmap; the heatmap's scrollable table is now keyboard-focusable.
+
+### Known pre-existing debt (not introduced here, tracked for a follow-up)
+
+- WCAG contrast debt on the legacy home Practice Plan step chips (`text-muted-foreground` on `bg-secondary`) and several `text-slate-500` labels in the guardian dashboard header. The new gate is scoped to branch-owned surfaces so this debt stays visible rather than hidden; a separate PR should fix the legacy styles and then widen the gate.
+
+### Verification
+
+- `npm run lint` · `npm test -- --runInBand` (103 suites, 778 tests) · `npm run test:eval` · `npm run test:sim` · `npm run build` · `npm run test:e2e` (8 passed)
+
 ## Unreleased - 2026-12-02 — EdTech Joy Studio (`feat/edtech-joy-studio`)
 
 ### Added
