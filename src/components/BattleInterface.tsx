@@ -14,7 +14,7 @@ import type { Achievement } from './AchievementSystem';
 import { BattleScene } from './battle/BattleScene';
 import { BattleQuestionPanel } from './battle/BattleQuestionPanel';
 import { useEndlessWave } from './battle/useEndlessWave';
-import { BattleHud } from './battle/BattleHud';
+import { BattleHud, deriveStoryPageStates } from './battle/BattleHud';
 import { useBattleFeedback } from './battle/useBattleFeedback';
 import { useBattleAnswerFlow } from './battle/useBattleAnswerFlow';
 import {
@@ -232,6 +232,9 @@ export function BattleInterface() {
                     score={score}
                     currentIndex={currentIndex}
                     totalQuestions={questions.length}
+                    pageStates={deriveStoryPageStates(currentIndex, questions.length, {
+                        isRepair: (index) => Boolean(questions[index]?.isImmediateRepair)
+                    })}
                     goldScale={goldScale}
                     inventory={inventory}
                     knowledgeCardsCount={knowledgeCards.length}

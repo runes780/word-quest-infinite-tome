@@ -10,11 +10,17 @@ import type { Item, PlayerStats } from '@/store/gameStore';
  */
 export type StoryPageState = 'completed' | 'repair' | 'current' | 'upcoming';
 
-export function deriveStoryPageStates(currentIndex: number, totalQuestions: number): StoryPageState[] {
+export function deriveStoryPageStates(
+    currentIndex: number,
+    totalQuestions: number,
+    options: { isRepair?: (index: number) => boolean } = {}
+): StoryPageState[] {
     const count = Number.isFinite(totalQuestions) ? Math.max(0, Math.floor(totalQuestions)) : 0;
     const current = Number.isFinite(currentIndex) ? Math.max(0, Math.floor(currentIndex)) : 0;
-    return Array.from({ length: count }, (_, index) =>
-        index < current ? 'completed' : index === current ? 'current' : 'upcoming');
+    return Array.from({ length: count }, (_, index) => {
+        if (index < current) return options.isRepair?.(index) ? 'repair' : 'completed';
+        return index === current ? 'current' : 'upcoming';
+    });
 }
 
 interface StoryPageProgressBarProps {
