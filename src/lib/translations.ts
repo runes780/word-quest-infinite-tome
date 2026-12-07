@@ -330,8 +330,8 @@ export const translations = {
             },
             tierHints: {
                 locked: "Complete a practice on this skill to light it up.",
-                bronze: "Practice completed. Recall on your own and fix a Gremlin bug to reach Silver.",
-                silver: "Independent recall plus a repair. Remember it later or in a new story to reach Gold.",
+                bronze: "Practice completed. Answer 2 different questions all on your own, or recall on your own and fix a Gremlin bug, to reach Silver.",
+                silver: "Two different solo answers, or a solo recall plus a Gremlin repair. Remember it later or in a new story to reach Gold.",
                 gold: "Genuine remembering later or in a new story. Nicely done!"
             },
             lanterns: {
@@ -343,6 +343,10 @@ export const translations = {
             },
             catches: "{count} caught",
             noneCaught: "Not caught yet",
+            playbookHint: "Tap a Gremlin to open its playbook: how it tricks you and the move that beats it.",
+            trickLabel: "How it tricks you",
+            counterMoveLabel: "Your counter-move",
+            practiceGremlin: "Practice beating this Gremlin",
             noSeals: "No seals yet. Finish a practice to earn your first Bronze stamp.",
             pages: "{count} pages restored"
         },
@@ -758,8 +762,8 @@ export const translations = {
             },
             tierHints: {
                 locked: "完成一次这个技能的练习就能点亮。",
-                bronze: "已完成练习。独立回忆并修好一处捣蛋鬼漏洞即可升到银印。",
-                silver: "独立回忆 + 一次修复。之后隔段时间还记得，或在新故事里用出来，即可升到金印。",
+                bronze: "已完成练习。独立答对 2 道不同的题，或独立回忆并修好一处捣蛋鬼漏洞，即可升到银印。",
+                silver: "独立答对 2 道不同的题，或独立回忆 + 一次修复。之后隔段时间还记得，或在新故事里用出来，即可升到金印。",
                 gold: "真正的延迟记住或新故事迁移，真了不起！"
             },
             lanterns: {
@@ -771,6 +775,10 @@ export const translations = {
             },
             catches: "已捕获 {count} 次",
             noneCaught: "还没抓到",
+            playbookHint: "点一只捣蛋鬼，翻开它的反制手册：看它怎么捣乱，以及打败它的招数。",
+            trickLabel: "它怎么捣乱",
+            counterMoveLabel: "反杀口诀",
+            practiceGremlin: "练一练：打败这只捣蛋鬼",
             noSeals: "还没有印章。完成一次练习就能获得第一枚铜印。",
             pages: "已修复 {count} 页"
         },

@@ -4,6 +4,7 @@ import {
     computeWeeklyLanterns,
     dateKeyFromTimestamp,
     deriveStoryCodex,
+    distinctIndependentItemCount,
     isQualifyingAnswerEvent,
     isRepairSuccessEvent,
     sealTierForObjective
@@ -70,6 +71,46 @@ describe('story codex evidence guards', () => {
     });
 });
 
+describe('distinctIndependentItemCount', () => {
+    const objective = 'past_tense_basic';
+    const solo = (index: number, overrides: Partial<LearningEvent> = {}): LearningEvent =>
+        answer({ learningObjectiveId: objective, timestamp: NOW + index, evidenceStrength: 'independent', ...overrides });
+
+    test('counts nothing from an empty list or from events that carry no item identity', () => {
+        expect(distinctIndependentItemCount([])).toBe(0);
+        expect(distinctIndependentItemCount([solo(0), solo(1), solo(2)])).toBe(0);
+        // A contextId alone names a passage, not an item, so it never counts.
+        expect(distinctIndependentItemCount([solo(0, { contextId: 'story-1' }), solo(1, { contextId: 'story-2' })])).toBe(0);
+    });
+
+    test('collapses repeats of one question hash, one numeric id, or one item family into a single item', () => {
+        expect(distinctIndependentItemCount(Array.from({ length: 25 }, (_, index) => solo(index, { questionHash: 'same' })))).toBe(1);
+        expect(distinctIndependentItemCount(Array.from({ length: 25 }, (_, index) => solo(index, { questionId: 70_001 })))).toBe(1);
+        // Two variants of one family carry different hashes but are still one item: itemFamilyId wins.
+        expect(distinctIndependentItemCount([
+            solo(0, { itemFamilyId: 'family-go-went', questionHash: 'variant-a' }),
+            solo(1, { itemFamilyId: 'family-go-went', questionHash: 'variant-b' }),
+            solo(2, { itemFamilyId: 'family-go-went', questionId: 70_001 })
+        ])).toBe(1);
+    });
+
+    test('counts distinct families, or distinct pages when no family is recorded', () => {
+        expect(distinctIndependentItemCount([solo(0, { itemFamilyId: 'family-a' }), solo(1, { itemFamilyId: 'family-b' })])).toBe(2);
+        expect(distinctIndependentItemCount([solo(0, { questionHash: 'hash-a' }), solo(1, { questionHash: 'hash-b' })])).toBe(2);
+        expect(distinctIndependentItemCount([solo(0, { questionId: 1 }), solo(1, { questionId: 2 })])).toBe(2);
+    });
+
+    test('only counts correct answers at an independent evidence strength', () => {
+        expect(distinctIndependentItemCount([solo(0, { result: 'wrong', questionHash: 'q1' }), solo(1, { questionHash: 'q2' })])).toBe(1);
+        expect(distinctIndependentItemCount([solo(0, { evidenceStrength: 'supported', questionHash: 'q1' })])).toBe(0);
+        expect(distinctIndependentItemCount([solo(0, { eventType: 'hint', questionHash: 'q1' })])).toBe(0);
+        expect(distinctIndependentItemCount([
+            solo(0, { evidenceStrength: 'delayed-independent', questionHash: 'q1' }),
+            solo(1, { evidenceStrength: 'transfer-independent', questionHash: 'q2' })
+        ])).toBe(2);
+    });
+});
+
 describe('sealTierForObjective', () => {
     const objective = 'past_tense_basic';
 
@@ -84,9 +125,15 @@ describe('sealTierForObjective', () => {
         expect(sealTierForObjective(objective, [answer({ learningObjectiveId: objective, timestamp: NOW, result: 'wrong' })])).toBe('bronze');
     });
 
-    test('repeating easy independent practice never climbs past bronze without a repair', () => {
-        const farmed = Array.from({ length: 25 }, (_, index) => answer({ learningObjectiveId: objective, timestamp: NOW + index, result: 'correct', evidenceStrength: 'independent' }));
-        expect(sealTierForObjective(objective, farmed)).toBe('bronze');
+    test('repeating one item 25 times never climbs past bronze: same hash, same family, or no identity at all', () => {
+        const repeat = (overrides: (index: number) => Partial<LearningEvent>) =>
+            Array.from({ length: 25 }, (_, index) => answer({ learningObjectiveId: objective, timestamp: NOW + index, result: 'correct', evidenceStrength: 'independent', ...overrides(index) }));
+        expect(sealTierForObjective(objective, repeat(() => ({})))).toBe('bronze');
+        expect(sealTierForObjective(objective, repeat(() => ({ questionHash: 'same' })))).toBe('bronze');
+        // Variants of one family (different hashes, different ids) are still a single item.
+        expect(sealTierForObjective(objective, repeat((index) => ({ itemFamilyId: 'family-1', questionHash: `variant-${index}`, questionId: 70_000 + index })))).toBe('bronze');
+        // Anonymous events spread over several contexts cannot farm breadth either.
+        expect(sealTierForObjective(objective, repeat((index) => ({ contextId: `story-${index}` })))).toBe('bronze');
     });
 
     test('silver needs independent recall plus a completed repair', () => {
@@ -95,6 +142,37 @@ describe('sealTierForObjective', () => {
         expect(sealTierForObjective(objective, [independent])).toBe('bronze');
         expect(sealTierForObjective(objective, [repair])).toBe('bronze');
         expect(sealTierForObjective(objective, [independent, repair])).toBe('silver');
+        // One distinct item plus a repair is enough; the repair itself need not be independent.
+        expect(sealTierForObjective(objective, [
+            { ...independent, itemFamilyId: 'family-a', questionHash: 'q-a' },
+            { ...repair, itemFamilyId: 'family-b', questionHash: 'q-b' }
+        ])).toBe('silver');
+    });
+
+    test('silver unlocks on breadth alone: two distinct items answered correctly on their own, with zero mistakes', () => {
+        const byFamily = ['family-a', 'family-b'].map((itemFamilyId, index) =>
+            answer({ learningObjectiveId: objective, timestamp: NOW + index, evidenceStrength: 'independent', itemFamilyId, questionHash: `q-${index}` }));
+        expect(sealTierForObjective(objective, byFamily)).toBe('silver');
+
+        const byHash = ['hash-a', 'hash-b'].map((questionHash, index) =>
+            answer({ learningObjectiveId: objective, timestamp: NOW + index, evidenceStrength: 'independent', questionHash }));
+        expect(sealTierForObjective(objective, byHash)).toBe('silver');
+
+        const byId = [70_001, 70_002].map((questionId, index) =>
+            answer({ learningObjectiveId: objective, timestamp: NOW + index, evidenceStrength: 'independent', questionId }));
+        expect(sealTierForObjective(objective, byId)).toBe('silver');
+
+        // A single distinct item is not breadth, even when repeated.
+        expect(sealTierForObjective(objective, byHash.slice(0, 1))).toBe('bronze');
+        expect(sealTierForObjective(objective, [byHash[0], byHash[0], byHash[0]])).toBe('bronze');
+    });
+
+    test('breadth never reaches gold on its own; gold still needs delayed or transfer evidence', () => {
+        const threeDistinctSolo = ['a', 'b', 'c'].map((questionHash, index) =>
+            answer({ learningObjectiveId: objective, timestamp: NOW + index, evidenceStrength: 'independent', itemFamilyId: `family-${questionHash}`, questionHash }));
+        expect(sealTierForObjective(objective, threeDistinctSolo)).toBe('silver');
+        expect(sealTierForObjective(objective, threeDistinctSolo, masteryFor(objective))).toBe('silver');
+        expect(sealTierForObjective(objective, threeDistinctSolo, masteryFor(objective, { delayedProbeCorrect: 1 }))).toBe('gold');
     });
 
     test('gold needs genuine delayed or transfer evidence, from events or the mastery record', () => {
@@ -174,7 +252,7 @@ describe('deriveStoryCodex', () => {
         expect(codex.sealsByObjective['vocab_context_meaning']).toBe('bronze');
         expect(codex.sealsByObjective['reading_detail']).toBe('locked');
         const pastTense = codex.seals.find((seal) => seal.objectiveId === 'past_tense_basic')!;
-        expect(pastTense).toEqual(expect.objectContaining({ attempts: 2, correct: 2, independentCorrect: 1, repairCorrect: 1, delayedOrTransferCorrect: 0 }));
+        expect(pastTense).toEqual(expect.objectContaining({ attempts: 2, correct: 2, independentCorrect: 1, distinctIndependentItems: 1, repairCorrect: 1, delayedOrTransferCorrect: 0 }));
         expect(codex.gremlinCatches['clock-thief']).toBe(1);
         expect(codex.totalCatches).toBe(1);
         expect(codex.restoredPages).toBe(2);
@@ -192,6 +270,26 @@ describe('deriveStoryCodex', () => {
             ]
         });
         expect(codex.restoredPages).toBe(2);
+    });
+
+    test('reports distinct solo items per seal and lifts Silver on breadth while repeats stay Bronze', () => {
+        const codex = deriveStoryCodex({
+            now: NOW,
+            events: [
+                // Two different items answered on their own, no mistake ever made -> Silver on breadth.
+                answer({ learningObjectiveId: 'present_simple', timestamp: NOW, questionHash: 's-1', itemFamilyId: 'family-s-1' }),
+                answer({ learningObjectiveId: 'present_simple', timestamp: NOW + 1, questionHash: 's-2', itemFamilyId: 'family-s-2' }),
+                // One item re-answered 25 times (distinct hashes per variant, same family) -> still one item -> Bronze.
+                ...Array.from({ length: 25 }, (_, index) =>
+                    answer({ learningObjectiveId: 'vocab_context_meaning', timestamp: NOW + 2 + index, questionHash: `v-${index}`, itemFamilyId: 'family-v' }))
+            ]
+        });
+        const presentSimple = codex.seals.find((seal) => seal.objectiveId === 'present_simple')!;
+        expect(presentSimple).toEqual(expect.objectContaining({ tier: 'silver', attempts: 2, correct: 2, independentCorrect: 2, distinctIndependentItems: 2, repairCorrect: 0 }));
+        const vocab = codex.seals.find((seal) => seal.objectiveId === 'vocab_context_meaning')!;
+        expect(vocab).toEqual(expect.objectContaining({ tier: 'bronze', attempts: 25, correct: 25, independentCorrect: 25, distinctIndependentItems: 1, repairCorrect: 0 }));
+        // Every seal carries the field, including untouched objectives.
+        expect(codex.seals.find((seal) => seal.objectiveId === 'reading_detail')).toEqual(expect.objectContaining({ tier: 'locked', distinctIndependentItems: 0 }));
     });
 
     test('degrades safely with missing inputs', () => {

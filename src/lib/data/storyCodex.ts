@@ -9,7 +9,8 @@ import { GREMLINS, gremlinForCauseTag, gremlinForObjective, type GremlinId } fro
  * already exists (`learningEvents` + `objectiveMastery`). Nothing here is
  * persisted, nothing feeds back into mastery, and nothing can be farmed by
  * repeating an easy question: seals only rise on the evidence contract's own
- * strength values, and Gremlin catches need a real repair success.
+ * strength values, Silver needs breadth (distinct items) or a real repair, and
+ * Gremlin catches need a real repair success.
  */
 export type SealTier = 'locked' | 'bronze' | 'silver' | 'gold';
 
@@ -21,6 +22,8 @@ export interface SealEntry {
     attempts: number;
     correct: number;
     independentCorrect: number;
+    /** Distinct items (by `itemFamilyId`, else page identity) answered correctly on the learner's own. */
+    distinctIndependentItems: number;
     repairCorrect: number;
     delayedOrTransferCorrect: number;
 }
@@ -99,6 +102,36 @@ function pageIdentity(event: LearningEvent): string | undefined {
     return undefined;
 }
 
+/**
+ * Identity of the item an independent answer was given on, or `undefined` when the
+ * event carries no item identity at all. `itemFamilyId` wins so two variants of the
+ * same family count once; otherwise the page identity (`questionHash` / `questionId`)
+ * is used. A `contextId` alone names a passage, not an item, so it never counts.
+ */
+function independentItemIdentity(event: LearningEvent): string | undefined {
+    if (event.itemFamilyId) return `family:${event.itemFamilyId}`;
+    return pageIdentity(event);
+}
+
+/**
+ * Counts the distinct items a learner has answered correctly on their own
+ * (`independent`, `delayed-independent`, or `transfer-independent`).
+ *
+ * Anti-farming guard: repeating one question (same `questionHash`) or two variants
+ * of one family (same `itemFamilyId`) still counts as a single item, and events with
+ * no item identity never count, so anonymous repeats can never inflate this number.
+ */
+export function distinctIndependentItemCount(events: readonly LearningEvent[]): number {
+    const identities = new Set<string>();
+    events.forEach((event) => {
+        if (event.eventType !== 'answer' || event.result !== 'correct') return;
+        if (!INDEPENDENT_STRENGTHS.has(event.evidenceStrength as string)) return;
+        const identity = independentItemIdentity(event);
+        if (identity) identities.add(identity);
+    });
+    return identities.size;
+}
+
 export function sealTierForObjective(
     objectiveId: LearningObjectiveId,
     events: readonly LearningEvent[],
@@ -112,11 +145,12 @@ export function sealTierForObjective(
     const repairCompleted = own.some((event) => isRepairSuccessEvent(event));
     const retentionCorrect = correct.filter((event) => RETENTION_STRENGTHS.has(event.evidenceStrength as string));
     const masteryConfirmsRetention = Boolean(mastery && ((mastery.delayedProbeCorrect ?? 0) > 0 || mastery.transferCorrect > 0));
+    const distinctIndependentItems = distinctIndependentItemCount(independentCorrect);
 
     // Gold: genuine delayed-retention or fresh-context transfer evidence (never from repeated easy practice).
     if (retentionCorrect.length > 0 || masteryConfirmsRetention) return 'gold';
-    // Silver: independent recall plus a completed Gremlin repair.
-    if (independentCorrect.length > 0 && repairCompleted) return 'silver';
+    // Silver: breadth (two distinct items answered on their own, zero errors needed) OR depth (independent recall plus a completed Gremlin repair).
+    if ((independentCorrect.length > 0 && repairCompleted) || distinctIndependentItems >= 2) return 'silver';
     // Bronze: completed supported or independent practice on the objective.
     return 'bronze';
 }
@@ -172,6 +206,7 @@ export function deriveStoryCodex(input: {
             attempts: own.length,
             correct: correct.length,
             independentCorrect: correct.filter((event) => INDEPENDENT_STRENGTHS.has(event.evidenceStrength as string)).length,
+            distinctIndependentItems: distinctIndependentItemCount(correct),
             repairCorrect: own.filter((event) => isRepairSuccessEvent(event)).length,
             delayedOrTransferCorrect: correct.filter((event) => RETENTION_STRENGTHS.has(event.evidenceStrength as string)).length
         };
