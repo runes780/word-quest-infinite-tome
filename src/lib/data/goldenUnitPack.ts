@@ -1,4 +1,5 @@
 import { buildReviewedUnitPack, serializeUnitPack, unitPackToMonsters, type BuildReviewedUnitPackInput, type ReviewedUnitPack, type UnitPackMonster } from './unitPack';
+import type { DistractorFeedbackMap } from './distractorFeedback';
 
 /**
  * Golden Upper-Primary Unit Pack — "Lost Clockwork Library: Past Tense & Story Clues".
@@ -16,6 +17,12 @@ import { buildReviewedUnitPack, serializeUnitPack, unitPackToMonsters, type Buil
  * (go -> went, see -> saw). The irregular items deliberately offer the
  * overgeneralized form (*goed, *seed) as a distractor so a learner who only knows
  * "add -ed" meets the trap head-on instead of being silently rewarded.
+ *
+ * Diagnostic distractor feedback (P03): the key trap items carry a bilingual
+ * `distractorFeedback` map keyed by each wrong option. It explains why *that* option
+ * tempted the learner (overgeneralized -ed on a shape-shifter, the present habit
+ * form beside a past-time cue, `in` vs `at` before a clock time), so the repair
+ * drawer coaches the exact misconception instead of repeating the generic rule.
  */
 
 export const GOLDEN_UNIT_PACK_ID = 'golden-lost-clockwork-library';
@@ -44,6 +51,8 @@ interface GoldenItem {
     transferDistance?: 'near' | 'far';
     gremlinId?: string;
     interactionPayload?: Record<string, unknown>;
+    /** Diagnostic coaching keyed by each wrong option (never the correct answer). */
+    distractorFeedback?: DistractorFeedbackMap;
 }
 
 // Mechanic items keep a self-contained, leak-free standard stem: the interaction component
@@ -71,7 +80,12 @@ const ITEMS: GoldenItem[] = [
         contextId: 'golden_past_visited_context_1',
         equivalenceGroup: 'equiv_past_regular_ed',
         gremlinId: 'clock-thief',
-        interactionPayload: { kind: 'spot-fix', tokens: ['Yesterday', 'Mia', 'visit', 'the', 'clockwork', 'library', '.'], bugIndex: 2, correctFix: 'visited', fixOptions: ['visited', 'visits', 'visit', 'visiting'], clueIndex: 0, gremlinId: 'clock-thief' }
+        interactionPayload: { kind: 'spot-fix', tokens: ['Yesterday', 'Mia', 'visit', 'the', 'clockwork', 'library', '.'], bugIndex: 2, correctFix: 'visited', fixOptions: ['visited', 'visits', 'visit', 'visiting'], clueIndex: 0, gremlinId: 'clock-thief' },
+        distractorFeedback: {
+            visits: { causeTag: 'tense_confusion', tip: 'Visits is the present habit form (Mia visits every day). Yesterday points to the past, so visit needs its -ed back.', tipZh: 'visits 是表示日常习惯的现在时（Mia visits every day）。Yesterday 指向过去，所以 visit 要把 -ed 加回去。' },
+            visit: { causeTag: 'tense_confusion', tip: 'Visit is the base form, used after to or with I/you/we/they. Yesterday is a past-time clue, so the verb needs -ed.', tipZh: 'visit 是动词原形，用在 to 之后或 I/you/we/they 后面。Yesterday 是过去时间线索，动词要加 -ed。' },
+            visiting: { causeTag: 'tense_confusion', tip: 'Visiting shows an action happening now (is visiting). Yesterday means it already finished, so use visited.', tipZh: 'visiting 表示正在进行的动作（is visiting）。Yesterday 说明动作已经完成，所以用 visited。' }
+        }
     },
     {
         id: 'past-played-spot-fix',
@@ -111,7 +125,13 @@ const ITEMS: GoldenItem[] = [
         contextId: 'golden_past_went_context_1',
         equivalenceGroup: 'equiv_past_irregular_go_went',
         gremlinId: 'clock-thief',
-        interactionPayload: { kind: 'spot-fix', tokens: ['Yesterday', 'Mia', 'goed', 'up', 'the', 'clock', 'tower', 'stairs', '.'], bugIndex: 2, correctFix: 'went', fixOptions: ['went', 'goed', 'go', 'goes'], clueIndex: 0, gremlinId: 'clock-thief' }
+        interactionPayload: { kind: 'spot-fix', tokens: ['Yesterday', 'Mia', 'goed', 'up', 'the', 'clock', 'tower', 'stairs', '.'], bugIndex: 2, correctFix: 'went', fixOptions: ['went', 'goed', 'go', 'goes'], clueIndex: 0, gremlinId: 'clock-thief' },
+        distractorFeedback: {
+            // The overgeneralization trap itself: -ed slapped onto a verb that shape-shifts instead.
+            goed: { causeTag: 'distractor_trap', tip: 'Goed looks logical — you used the -ed rule! But go is a shape-shifter and never takes -ed. Its past form is a whole new word. Whisper it: go, went.', tipZh: 'goed 看起来很合理——你用上了 -ed 规则！但 go 是会变形的动词，从不加 -ed。它的过去式是一个全新的词。轻声读一读：go, went。' },
+            go: { causeTag: 'tense_confusion', tip: 'Go is the base form. Yesterday is a past-time clue, so the verb must change — and go changes shape instead of adding -ed.', tipZh: 'go 是动词原形。Yesterday 是过去时间线索，动词必须变化——go 是变形，而不是加 -ed。' },
+            goes: { causeTag: 'tense_confusion', tip: 'Goes is the present habit form for one person (Mia goes every day). Yesterday points to a finished trip, so goes cannot fit.', tipZh: 'goes 是第三人称单数的现在习惯形式（Mia goes every day）。Yesterday 指向已经结束的出行，所以 goes 不合适。' }
+        }
     },
     {
         // Irregular past #2: `seed` is the -ed-slapped-on trap for `see`; the stem still withholds `saw`.
@@ -131,7 +151,13 @@ const ITEMS: GoldenItem[] = [
         contextId: 'golden_past_saw_context_1',
         equivalenceGroup: 'equiv_past_irregular_see_saw',
         gremlinId: 'clock-thief',
-        interactionPayload: { kind: 'spot-fix', tokens: ['Last', 'night', 'Leo', 'seed', 'a', 'glowing', 'owl', 'near', 'the', 'shelves', '.'], bugIndex: 3, correctFix: 'saw', fixOptions: ['saw', 'seed', 'see', 'sees'], clueIndex: 1, gremlinId: 'clock-thief' }
+        interactionPayload: { kind: 'spot-fix', tokens: ['Last', 'night', 'Leo', 'seed', 'a', 'glowing', 'owl', 'near', 'the', 'shelves', '.'], bugIndex: 3, correctFix: 'saw', fixOptions: ['saw', 'seed', 'see', 'sees'], clueIndex: 1, gremlinId: 'clock-thief' },
+        distractorFeedback: {
+            // `seed` even reads like a real word, which is exactly why the -ed trap is so sticky here.
+            seed: { causeTag: 'distractor_trap', tip: 'Seed looks like see + -ed, but see is a shape-shifter and never takes -ed. Its past form is a new word. Careful: a seed is something you plant!', tipZh: 'seed 看起来像 see + -ed，但 see 是会变形的动词，从不加 -ed。它的过去式是一个新词。小心：seed 是种子！' },
+            see: { causeTag: 'tense_confusion', tip: 'See is the base form. Last night is a past-time clue, so the verb must change to its past form.', tipZh: 'see 是动词原形。Last night 是过去时间线索，动词必须变成过去式。' },
+            sees: { causeTag: 'tense_confusion', tip: 'Sees is the present habit form (Leo sees the owl every day). Last night means it already happened, so sees cannot fit.', tipZh: 'sees 是现在习惯形式（Leo sees the owl every day）。Last night 表示已经发生，所以 sees 不合适。' }
+        }
     },
     {
         id: 'present-walks-spot-fix',
@@ -150,7 +176,12 @@ const ITEMS: GoldenItem[] = [
         contextId: 'golden_present_walks_context_1',
         equivalenceGroup: 'equiv_present_routine_s',
         gremlinId: 'echo-skip',
-        interactionPayload: { kind: 'spot-fix', tokens: ['Every', 'morning', 'Mia', 'walk', 'to', 'the', 'library', '.'], bugIndex: 3, correctFix: 'walks', fixOptions: ['walks', 'walk', 'walked', 'walking'], clueIndex: 1, gremlinId: 'echo-skip' }
+        interactionPayload: { kind: 'spot-fix', tokens: ['Every', 'morning', 'Mia', 'walk', 'to', 'the', 'library', '.'], bugIndex: 3, correctFix: 'walks', fixOptions: ['walks', 'walk', 'walked', 'walking'], clueIndex: 1, gremlinId: 'echo-skip' },
+        distractorFeedback: {
+            walk: { causeTag: 'spelling_or_form', tip: 'Walk is the base form, used with I/you/we/they. Mia is one person, so the routine verb needs an -s: walks.', tipZh: 'walk 是动词原形，和 I/you/we/they 搭配。Mia 是一个人，习惯性动词要加 -s：walks。' },
+            walked: { causeTag: 'tense_confusion', tip: 'Walked is the past form. Every morning describes a habit that repeats again and again, so it lives in the present.', tipZh: 'walked 是过去式。Every morning 描述一次又一次重复的习惯，所以用现在时。' },
+            walking: { causeTag: 'spelling_or_form', tip: 'Walking needs a helper verb: is walking. The sentence has no is, so the simple present form walks fits best.', tipZh: 'walking 需要帮手：is walking。句子里没有 is，所以一般现在时 walks 最合适。' }
+        }
     },
     {
         id: 'present-reads-spot-fix',
@@ -169,7 +200,13 @@ const ITEMS: GoldenItem[] = [
         contextId: 'golden_present_reads_context_1',
         equivalenceGroup: 'equiv_present_routine_reads_s',
         gremlinId: 'echo-skip',
-        interactionPayload: { kind: 'spot-fix', tokens: ['Ava', 'read', 'a', 'map', 'every', 'Monday', '.'], bugIndex: 1, correctFix: 'reads', fixOptions: ['reads', 'read', 'readed', 'reading'], clueIndex: 4, gremlinId: 'echo-skip' }
+        interactionPayload: { kind: 'spot-fix', tokens: ['Ava', 'read', 'a', 'map', 'every', 'Monday', '.'], bugIndex: 1, correctFix: 'reads', fixOptions: ['reads', 'read', 'readed', 'reading'], clueIndex: 4, gremlinId: 'echo-skip' },
+        distractorFeedback: {
+            read: { causeTag: 'spelling_or_form', tip: 'Read is the base form, used with I/you/we/they. Ava is one person, so the routine verb needs an -s: reads.', tipZh: 'read 是动词原形，和 I/you/we/they 搭配。Ava 是一个人，习惯性动词要加 -s：reads。' },
+            // A second overgeneralized -ed trap: `readed` is not a word, and the sentence is not even past.
+            readed: { causeTag: 'distractor_trap', tip: 'Readed is not a word! Read is a shape-shifter whose past form is spelled the same (read). Here the routine cue every Monday just asks for -s.', tipZh: 'readed 不是一个单词！read 是会变形的动词，过去式拼写一样（read）。这里 every Monday 只是习惯线索，加 -s 就行。' },
+            reading: { causeTag: 'spelling_or_form', tip: 'Reading needs a helper verb: is reading. The sentence has no is, so the simple present form reads fits best.', tipZh: 'reading 需要帮手：is reading。句子里没有 is，所以一般现在时 reads 最合适。' }
+        }
     },
     {
         id: 'prep-at-spot-fix',
@@ -188,7 +225,12 @@ const ITEMS: GoldenItem[] = [
         contextId: 'golden_prep_at_context_1',
         equivalenceGroup: 'equiv_at_clock_time',
         gremlinId: 'signpost',
-        interactionPayload: { kind: 'spot-fix', tokens: ['The', 'library', 'opens', 'in', 'nine', 'o’clock', '.'], bugIndex: 3, correctFix: 'at', fixOptions: ['at', 'in', 'on', 'under'], clueIndex: 5, gremlinId: 'signpost' }
+        interactionPayload: { kind: 'spot-fix', tokens: ['The', 'library', 'opens', 'in', 'nine', 'o’clock', '.'], bugIndex: 3, correctFix: 'at', fixOptions: ['at', 'in', 'on', 'under'], clueIndex: 5, gremlinId: 'signpost' },
+        distractorFeedback: {
+            in: { causeTag: 'preposition', tip: 'In is for longer periods: in June, in summer, in the morning. Nine o’clock is an exact clock time, and clock times take at.', tipZh: 'in 用于较长的时间段：in June、in summer、in the morning。nine o’clock 是具体的钟点，钟点用 at。' },
+            on: { causeTag: 'preposition', tip: 'On is for days and dates: on Monday, on June 5th. Nine o’clock is a clock time, not a day, so it takes at.', tipZh: 'on 用于星期和日期：on Monday、on June 5th。nine o’clock 是钟点，不是日期，所以用 at。' },
+            under: { causeTag: 'preposition', tip: 'Under tells where something is (under the desk), not when. This sentence is about time, and clock times take at.', tipZh: 'under 表示位置（under the desk），不表示时间。这句话说的是时间，钟点用 at。' }
+        }
     },
 
     // --- Evidence Highlight (4) ---------------------------------------------
@@ -209,7 +251,12 @@ const ITEMS: GoldenItem[] = [
         contextId: 'golden_prep_in_context_1',
         equivalenceGroup: 'equiv_in_month',
         gremlinId: 'signpost',
-        interactionPayload: { kind: 'evidence-highlight', passageSegments: ['Mia’s birthday is in June.', 'Leo’s birthday is in July.', 'The summer fair is in August.'], evidenceIndices: [0, 1, 2], scaffoldCandidateIndices: [0, 1, 2], followUpPrompt: 'Which preposition goes before a month?' }
+        interactionPayload: { kind: 'evidence-highlight', passageSegments: ['Mia’s birthday is in June.', 'Leo’s birthday is in July.', 'The summer fair is in August.'], evidenceIndices: [0, 1, 2], scaffoldCandidateIndices: [0, 1, 2], followUpPrompt: 'Which preposition goes before a month?' },
+        distractorFeedback: {
+            on: { causeTag: 'preposition', tip: 'On is for single days and dates: on Monday, on June 5th. A whole month is a longer period, and months take in.', tipZh: 'on 用于具体的某一天或日期：on Monday、on June 5th。整个月是更长的时间段，月份用 in。' },
+            at: { causeTag: 'preposition', tip: 'At is for exact clock times: at nine o’clock. A month is a wide stretch of time, and wide stretches take in.', tipZh: 'at 用于具体的钟点：at nine o’clock。月份是一段较长的时间，较长的时间段用 in。' },
+            under: { causeTag: 'preposition', tip: 'Under tells where something is (under the desk), not when. The story says in June, in July, in August: months take in.', tipZh: 'under 表示位置（under the desk），不表示时间。故事里说 in June、in July、in August：月份用 in。' }
+        }
     },
     {
         id: 'pronoun-she-evidence',
@@ -509,7 +556,12 @@ const ITEMS: GoldenItem[] = [
         itemFamilyId: 'family_past_irregular_went',
         contextId: 'golden_past_went_context_2',
         equivalenceGroup: 'equiv_past_irregular_go_went',
-        gremlinId: 'clock-thief'
+        gremlinId: 'clock-thief',
+        distractorFeedback: {
+            go: { causeTag: 'tense_confusion', tip: 'Go is the base form. Last weekend is a past-time clue, so the verb must change — and go changes shape instead of adding -ed.', tipZh: 'go 是动词原形。Last weekend 是过去时间线索，动词必须变化——go 是变形，而不是加 -ed。' },
+            goes: { causeTag: 'tense_confusion', tip: 'Goes is the present habit form (Ava goes every week). Last weekend points to a finished trip, so goes cannot fit.', tipZh: 'goes 是现在习惯形式（Ava goes every week）。Last weekend 指向已经结束的出行，所以 goes 不合适。' },
+            going: { causeTag: 'tense_confusion', tip: 'Going needs a helper verb: is going would mean the trip is happening now. Last weekend is finished, so use the past form.', tipZh: 'going 需要帮手：is going 表示出行正在发生。Last weekend 已经结束，所以用过去式。' }
+        }
     }
 ];
 

@@ -184,6 +184,9 @@ export const buildImmediateRepairQuestion = (
         // Mechanic items keep the renderer their interaction needs (Evidence Highlight answers
         // through the choice grid); the raised support level is the scaffold, not a mode change.
         ...(question.interactionPayload ? { questionMode: question.questionMode } : {}),
+        // The repair round keeps the diagnostic coaching, keyed as it is by option text: if the
+        // learner falls for the same trap again, Lumi can still name exactly why it tempted them.
+        distractorFeedback: question.distractorFeedback,
         // A repair re-asks the same construct with more support; keep the
         // contract so a practice-only form task cannot leak into mastery here.
         learningTask: question.learningTask

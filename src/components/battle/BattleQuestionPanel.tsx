@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Brain, CheckCircle2, Shield, Sparkles, Sword, HelpCircle, Lightbulb, Layers, Wrench } from 'lucide-react';
+import { Brain, CheckCircle2, Shield, Sparkles, Sword, HelpCircle, Lightbulb, Layers, Target, Wrench } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TypingQuestion } from '@/components/TypingQuestion';
 import { FillBlankQuestion } from '@/components/FillBlankQuestion';
@@ -19,6 +19,7 @@ import type {
     SentenceBuildPayload,
     SpotFixPayload
 } from '@/lib/data/questionInteractions';
+import { lookupDistractorFeedback } from '@/lib/data/distractorFeedback';
 import type { Monster } from '@/store/gameStore';
 import type { translations } from '@/lib/translations';
 import { objectiveTitle, supportLevelLabel } from '@/lib/data/learningObjectives';
@@ -40,6 +41,8 @@ interface BattleQuestionPanelProps {
     selectedOption: number | null;
     isCorrect: boolean;
     resultMessage: string;
+    /** The learner's exact wrong text for typing / Spot & Fix / voice answers (where `selectedOption` is -1). */
+    wrongAnswerText?: string;
     currentMonsterHp: number;
     bossShieldProgress: number;
     bossComboThreshold: number;
@@ -69,6 +72,7 @@ export function BattleQuestionPanel({
     selectedOption,
     isCorrect,
     resultMessage,
+    wrongAnswerText,
     currentMonsterHp,
     bossShieldProgress,
     bossComboThreshold,
@@ -126,6 +130,13 @@ export function BattleQuestionPanel({
     const correctAnswer = currentQuestion.options[currentQuestion.correct_index] || currentQuestion.correctAnswer;
     const selectedAnswer = selectedOption === null ? undefined : currentQuestion.options[selectedOption];
     const strategyText = feedbackStrategyForObjective(currentQuestion.learningObjectiveId, uiLanguage);
+    // Diagnostic distractor coaching (P03): only for a wrong answer, and only when the
+    // pack authored feedback for *that* option. `wrongAnswerText` covers typing, Spot & Fix,
+    // Sentence Builder, and voice misses, where no option index was selected.
+    const learnerWrongAnswer = !isCorrect ? (selectedAnswer || wrongAnswerText || undefined) : undefined;
+    const distractorCoaching = learnerWrongAnswer
+        ? lookupDistractorFeedback(currentQuestion.distractorFeedback, learnerWrongAnswer, uiLanguage)
+        : null;
 
     // Lumi + Gremlin integration (T07): a curious nudge before answering, and
     // specific strategy praise / warm repair encouragement in the feedback drawer.
@@ -449,15 +460,28 @@ export function BattleQuestionPanel({
                                     {companionLine}
                                 </p>
                                 <div className="mb-3 grid gap-2 text-sm sm:grid-cols-2">
-                                    {!isCorrect && selectedAnswer && (
-                                        <p className="rounded-xl bg-background/60 px-3 py-2">
-                                            <span className="font-black">{uiLanguage === 'zh' ? '你的答案' : 'Your answer'}:</span> {selectedAnswer}
+                                    {!isCorrect && learnerWrongAnswer && (
+                                        <p className="rounded-xl bg-background/60 px-3 py-2" data-testid="learner-wrong-answer">
+                                            <span className="font-black">{uiLanguage === 'zh' ? '你的答案' : 'Your answer'}:</span> {learnerWrongAnswer.trim()}
                                         </p>
                                     )}
                                     <p className="rounded-xl bg-background/60 px-3 py-2">
                                         <span className="font-black">{uiLanguage === 'zh' ? '正确答案' : 'Correct answer'}:</span> {correctAnswer}
                                     </p>
                                 </div>
+                                {distractorCoaching && (
+                                    <div
+                                        className="mb-3 rounded-xl border-2 border-amber-500/60 bg-background/85 p-3 shadow-sm"
+                                        data-testid="distractor-coaching"
+                                        data-cause-tag={distractorCoaching.causeTag}
+                                    >
+                                        <p className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                                            <Target className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                            {t.battle.distractorCoaching.heading}
+                                        </p>
+                                        <p className="mt-1 text-sm font-medium leading-relaxed text-foreground">{distractorCoaching.tip}</p>
+                                    </div>
+                                )}
                                 <div className="flex items-start gap-2">
                                     <div className="min-w-0 flex-1">
                                         <p className="text-xs font-black uppercase tracking-wide text-muted-foreground">{uiLanguage === 'zh' ? '为什么' : 'Why'}</p>

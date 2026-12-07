@@ -59,7 +59,7 @@ Codex Security or security-focused Codex reviews should inspect:
 - generated educational content suitability and human-review requirements
 - dependency vulnerabilities with practical impact
 - learning-event or dashboard tampering risks in local-only flows
-- `.wqpack.json` unit packs: recursive PII/secret-key denylist, measurement-integrity rejection of unreviewed delayed/transfer items, per-item quarantine, and the task contract that locks each reviewed objective (`src/lib/data/unitPack.ts`; sentinel tests in `unitPack.test.ts`)
+- `.wqpack.json` unit packs: recursive PII/secret-key denylist, measurement-integrity rejection of unreviewed delayed/transfer items, per-item quarantine, the task contract that locks each reviewed objective, and the diagnostic `distractorFeedback` contract (allowlisted, correct-answer and non-option entries dropped, 240-character tip cap; `src/lib/data/unitPack.ts`, `src/lib/data/distractorFeedback.ts`; sentinel tests in `unitPack.test.ts` and `distractorFeedback.test.ts`)
 - classroom receipts: strict nine-field allowlist, canonical cause-tag allowlist, hidden percentages below three attempts, confirmation-gated learner export (`src/lib/data/classroomReceipt.ts`; sentinel regression test)
 - AI prompt input must stay unchanged by packs, receipts, Story Codex derivations, or Gremlin/companion copy — any new prompt field needs a privacy review and tests
 

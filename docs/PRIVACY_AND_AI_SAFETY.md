@@ -136,6 +136,7 @@ This snapshot is not cloud sync and is not included in the IndexedDB backup. Lat
 - measurement integrity: any `delayed-probe` or `transfer` item without `system-reviewed`, `educator-approved`, or `educator-edited` status invalidates the whole pack; the run adapter additionally refuses unreviewed measurement items and never promotes practice items into measurement roles;
 - per-item quarantine removes unknown objectives, answer-key mismatches, answer-leaking grammar stems (the T01 detector), duplicate ids, rejected content, and runtime-only roles, and reports each skipped item to the teacher;
 - a malformed `interactionPayload` is dropped and the item falls back to a standard question;
+- an optional `distractorFeedback` map (bilingual diagnostic coaching keyed by each *wrong* option) is rebuilt from an allowlist of `causeTag` / `tip` / `tipZh`; entries that target the correct answer, a non-option, or carry no usable tip are dropped with a warning, tips are single-line and capped at 240 characters, and the map lives only on the in-memory question (never in Dexie, FSRS cards, learning events, receipts, or report exports);
 - every converted item carries a task contract aligned with its objective, so the store keeps the reviewed objective instead of re-inferring one from generic mechanic instructions;
 - packs never contain or request identity: the Golden Upper-Primary Unit Pack is synthetic, and the Playwright flow asserts that the sentinel strings planted in a test pack never reach a receipt.
 

@@ -13,8 +13,9 @@ import { evaluateGeneratedQuestion } from './generatedContentEval';
 import { isGremlinId } from './gremlins';
 import { evidenceStrengthForAttempt } from './learningEvidenceContract';
 import { canonicalizeObjectiveForQuestion, validateLearningTaskContract } from './learningTaskContract';
-import { applyLearningMetadataForSource } from '@/store/modules/questionFlow';
+import { applyLearningMetadataForSource, buildImmediateRepairQuestion } from '@/store/modules/questionFlow';
 import { normalizeMissionMonsters } from './missionSanitizer';
+import { lookupDistractorFeedback, MAX_DISTRACTOR_TIP_CHARS, sanitizeDistractorFeedback } from './distractorFeedback';
 
 const countByMechanic = (kind: string) => GOLDEN_UNIT_PACK.items.filter((item) => item.interactionPayload?.kind === kind).length;
 const GOLDEN_ITEM_COUNT = 23;
@@ -298,5 +299,110 @@ describe('golden upper-primary unit pack', () => {
         const result = validateUnitPack(tampered);
         expect(result.valid).toBe(true);
         expect(result.quarantined).toEqual([{ index: 0, itemId: 'past-visited-spot-fix', reason: 'answer-leaking-stem' }]);
+    });
+
+    describe('diagnostic distractor feedback (P03)', () => {
+        // The key traps the blueprint names: regular -ed, both irregular shape-shifters, the
+        // third-person -s routine, and the at/in preposition split.
+        const COACHED_ITEM_IDS = [
+            'past-visited-spot-fix', 'past-went-spot-fix', 'past-saw-spot-fix', 'present-walks-spot-fix',
+            'present-reads-spot-fix', 'prep-at-spot-fix', 'prep-in-month-evidence', 'past-went-transfer'
+        ];
+        const CANONICAL_CAUSE_TAGS = new Set(['tense_confusion', 'vocab_meaning', 'distractor_trap', 'pronoun_reference', 'inference_gap', 'spelling_or_form', 'collocation_mixup', 'preposition', 'preposition_place_time', 'reading_detail', 'detail']);
+        const coachedItems = GOLDEN_UNIT_PACK.items.filter((item) => item.distractorFeedback);
+        const allEntries = coachedItems.flatMap((item) => Object.entries(item.distractorFeedback as Record<string, { tip: string; tipZh?: string; causeTag?: string }>).map(([option, entry]) => ({ item, option, entry })));
+
+        test('every coaching key is a real wrong option of its item, never the correct answer, with no bogus or duplicate keys', () => {
+            expect(coachedItems.length).toBeGreaterThanOrEqual(8);
+            coachedItems.forEach((item) => {
+                const map = item.distractorFeedback as Record<string, unknown>;
+                Object.keys(map).forEach((option) => {
+                    expect(item.options).toContain(option);
+                    expect(option.toLowerCase()).not.toBe(item.correctAnswer.toLowerCase());
+                });
+                // Keys are the exact option text, so a lookup by the chosen option can never miss.
+                Object.keys(map).forEach((option) => {
+                    expect(lookupDistractorFeedback(item.distractorFeedback, option, 'en')).not.toBeNull();
+                });
+                // Re-sanitizing an already sanitized map is a fixed point with nothing to warn about.
+                expect(sanitizeDistractorFeedback(map, item.options, item.correctAnswer)).toEqual({ value: map, warnings: [] });
+            });
+            // Nothing leaked in on items that carry no coaching.
+            GOLDEN_UNIT_PACK.items.filter((item) => !COACHED_ITEM_IDS.includes(item.id)).forEach((item) => {
+                expect(item.distractorFeedback).toBeUndefined();
+            });
+        });
+
+        test('the eight blueprint trap items coach every wrong option in both languages', () => {
+            COACHED_ITEM_IDS.forEach((id) => {
+                const item = goldenItem(id);
+                const wrongOptions = item.options.filter((option) => option !== item.correctAnswer);
+                expect(Object.keys(item.distractorFeedback as object).sort()).toEqual([...wrongOptions].sort());
+                wrongOptions.forEach((option) => {
+                    expect(lookupDistractorFeedback(item.distractorFeedback, option, 'zh')).not.toBeNull();
+                    expect(lookupDistractorFeedback(item.distractorFeedback, option, 'en')).not.toBeNull();
+                });
+                expect(lookupDistractorFeedback(item.distractorFeedback, item.correctAnswer, 'en')).toBeNull();
+            });
+            expect(coachedItems.map((item) => item.id).sort()).toEqual([...COACHED_ITEM_IDS].sort());
+        });
+
+        test('every tip is concise, encouraging, single-line, bilingual, and tagged with a canonical cause', () => {
+            expect(allEntries.length).toBe(COACHED_ITEM_IDS.length * 3);
+            allEntries.forEach(({ option, entry }) => {
+                expect(entry.tip.trim()).toBe(entry.tip);
+                expect(entry.tip.length).toBeGreaterThan(20);
+                expect(entry.tip.length).toBeLessThanOrEqual(MAX_DISTRACTOR_TIP_CHARS);
+                expect(entry.tipZh?.trim()).toBe(entry.tipZh);
+                expect(entry.tipZh?.length).toBeGreaterThan(4);
+                expect(entry.tipZh!.length).toBeLessThanOrEqual(MAX_DISTRACTOR_TIP_CHARS);
+                expect(`${entry.tip} ${entry.tipZh}`).not.toMatch(/[\u0000-\u001F\u007F]/);
+                // Names the chosen option as a word so the learner knows which trap is being explained.
+                expect(entry.tip).toMatch(new RegExp(`\\b${option.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i'));
+                // No PII-shaped content: no addresses, phone-like digit runs, or sentinel strings.
+                expect(`${entry.tip} ${entry.tipZh}`).not.toMatch(/@|\d{5,}|SENTINEL|sk-/);
+                expect(CANONICAL_CAUSE_TAGS.has(entry.causeTag as string)).toBe(true);
+            });
+        });
+
+        test('the irregular items diagnose the overgeneralized -ed trap on go and see by name', () => {
+            const goed = lookupDistractorFeedback(goldenItem('past-went-spot-fix').distractorFeedback, 'goed', 'en');
+            const seed = lookupDistractorFeedback(goldenItem('past-saw-spot-fix').distractorFeedback, 'seed', 'en');
+            [goed, seed].forEach((coaching) => {
+                expect(coaching?.causeTag).toBe('distractor_trap');
+                expect(coaching?.tip).toMatch(/-ed/);
+                expect(coaching?.tip).toMatch(/shape-shift/i);
+            });
+            expect(lookupDistractorFeedback(goldenItem('past-went-spot-fix').distractorFeedback, 'goed', 'zh')?.tip).toContain('变形');
+            expect(lookupDistractorFeedback(goldenItem('past-saw-spot-fix').distractorFeedback, 'seed', 'zh')?.tip).toContain('不加 -ed');
+            expect(lookupDistractorFeedback(goldenItem('present-reads-spot-fix').distractorFeedback, 'readed', 'en')?.causeTag).toBe('distractor_trap');
+        });
+
+        test('coaching survives the monster conversion, store metadata, SRS re-serve sanitizing, and the repair round', () => {
+            const monstersById = new Map(goldenUnitPackMonsters().map((monster) => [(monster as { packItemId: string }).packItemId, monster]));
+            const went = monstersById.get('past-went-spot-fix')!;
+
+            expect(went.distractorFeedback).toEqual(goldenItem('past-went-spot-fix').distractorFeedback);
+            expect(applyLearningMetadataForSource(went, 'battle').distractorFeedback).toEqual(went.distractorFeedback);
+            // Text-only SRS re-serve: the payload is gone but the diagnostic coaching stays.
+            const [reServed] = normalizeMissionMonsters([{ ...went, difficulty: 'medium', interactionPayload: undefined }]);
+            expect(reServed.interactionPayload).toBeUndefined();
+            expect(reServed.distractorFeedback).toEqual(went.distractorFeedback);
+
+            // Immediate repair: the learner's wrong pick is one of the repair options, so the same
+            // trap met again is still explained.
+            const repair = buildImmediateRepairQuestion(went, 'goed', 1);
+            expect(repair.isImmediateRepair).toBe(true);
+            expect(repair.options).toContain('goed');
+            expect(repair.distractorFeedback).toEqual(went.distractorFeedback);
+            expect(lookupDistractorFeedback(repair.distractorFeedback, 'goed', 'en')?.causeTag).toBe('distractor_trap');
+            expect(lookupDistractorFeedback(repair.distractorFeedback, repair.options[repair.correct_index], 'en')).toBeNull();
+
+            // Every coached golden item keeps its coaching through evaluation unchanged.
+            coachedItems.forEach((item) => {
+                const monster = monstersById.get(item.id)!;
+                expect(evaluateGeneratedQuestion(monster, {}).automatedPass).toBe(true);
+            });
+        });
     });
 });

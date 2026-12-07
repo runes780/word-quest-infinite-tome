@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { BattleQuestionPanel } from './BattleQuestionPanel';
 import { translations } from '@/lib/translations';
 import type { Monster } from '@/store/gameStore';
@@ -781,6 +781,165 @@ describe('BattleQuestionPanel learning metadata', () => {
             expect(screen.getByRole('status')).toHaveTextContent('我们来修复这一页');
             expect(screen.getByTestId('companion-line')).toHaveTextContent('时光偷词怪真狡猾！');
             expect(screen.getByTestId('feedback-continue-caption')).toHaveTextContent('知道了，去修下一处');
+        });
+    });
+
+    describe('diagnostic distractor coaching (P03)', () => {
+        const distractorFeedback = {
+            goed: { causeTag: 'distractor_trap', tip: 'Goed looks logical, but go is a shape-shifter and never takes -ed.', tipZh: 'goed 看起来很合理，但 go 是会变形的动词，从不加 -ed。' },
+            go: { causeTag: 'tense_confusion', tip: 'Go is the base form; Yesterday asks for the past.', tipZh: 'go 是动词原形；Yesterday 要求过去式。' },
+            goes: { tip: 'Goes is a present habit form; Yesterday points to a finished trip.' }
+        };
+        const coachedChoiceQuestion: Monster = {
+            ...bossQuestion,
+            id: 21,
+            isBoss: false,
+            bossStage: undefined,
+            bossTotalStages: undefined,
+            difficulty: 'medium',
+            supportLevel: 1,
+            question: 'Yesterday, Mia ___ (go) up the clock tower stairs. Choose the correct past-tense verb.',
+            options: ['went', 'go', 'goes', 'goed'],
+            correct_index: 0,
+            correctAnswer: 'went',
+            explanation: 'Yesterday signals the past. Go is a shape-shifting irregular verb.',
+            skillTag: 'past_tense:irregular_went',
+            distractorFeedback
+        };
+        const coachedSpotFixQuestion: Monster = {
+            ...coachedChoiceQuestion,
+            id: 22,
+            questionMode: 'typing',
+            interactionPayload: {
+                kind: 'spot-fix',
+                tokens: ['Yesterday', 'Mia', 'goed', 'up', 'the', 'clock', 'tower', 'stairs', '.'],
+                bugIndex: 2,
+                correctFix: 'went',
+                fixOptions: ['went', 'goed', 'go', 'goes'],
+                clueIndex: 0,
+                gremlinId: 'clock-thief'
+            }
+        };
+
+        const renderPanel = (overrides: Partial<Parameters<typeof BattleQuestionPanel>[0]> = {}) =>
+            render(
+                <BattleQuestionPanel
+                    currentQuestion={coachedChoiceQuestion}
+                    t={translations.en}
+                    language="en"
+                    ttsEnabled={false}
+                    showHint={false}
+                    showResult
+                    selectedOption={null}
+                    isCorrect={false}
+                    resultMessage="Yesterday signals the past, so went is correct."
+                    currentMonsterHp={1}
+                    bossShieldProgress={0}
+                    bossComboThreshold={2}
+                    clarityEffect={null}
+                    selfConfidence={undefined}
+                    progressReward={null}
+                    onToggleHint={jest.fn()}
+                    onConfidenceChange={jest.fn()}
+                    onChoiceSelect={jest.fn()}
+                    onTypingAnswer={jest.fn()}
+                    onFillBlankAnswer={jest.fn()}
+                    onVoiceAnswer={jest.fn()}
+                    onSpeakQuestion={jest.fn()}
+                    onSpeakExplanation={jest.fn()}
+                    onOpenMentor={jest.fn()}
+                    onNext={jest.fn()}
+                    {...overrides}
+                />
+            );
+
+        test('a wrong choice shows the option-specific coaching inside the amber repair drawer (EN)', () => {
+            renderPanel({ selectedOption: 3 });
+
+            const drawer = screen.getByRole('status');
+            expect(drawer.className).toContain('border-amber-500/40');
+            const coaching = screen.getByTestId('distractor-coaching');
+            expect(drawer).toContainElement(coaching);
+            expect(coaching).toHaveTextContent('Why that trap tempted you');
+            expect(coaching).toHaveTextContent(distractorFeedback.goed.tip);
+            expect(coaching).not.toHaveTextContent(distractorFeedback.goed.tipZh as string);
+            expect(coaching).toHaveAttribute('data-cause-tag', 'distractor_trap');
+            expect(screen.getByTestId('learner-wrong-answer')).toHaveTextContent('Your answer: goed');
+            // The existing feedback cues all remain.
+            expect(drawer).toHaveTextContent('Correct answer: went');
+            expect(drawer).toHaveTextContent('Why');
+            expect(drawer).toHaveTextContent('Reusable strategy');
+        });
+
+        test('the coaching heading and tip switch to Chinese, falling back to the English tip when no tipZh exists', () => {
+            renderPanel({
+                t: translations.zh as unknown as (typeof translations)['en'],
+                language: 'zh',
+                selectedOption: 3
+            });
+            const coaching = screen.getByTestId('distractor-coaching');
+            expect(coaching).toHaveTextContent('为什么这个选项容易踩坑');
+            expect(coaching).toHaveTextContent(distractorFeedback.goed.tipZh as string);
+            expect(screen.getByTestId('learner-wrong-answer')).toHaveTextContent('你的答案: goed');
+
+            cleanup();
+            renderPanel({
+                t: translations.zh as unknown as (typeof translations)['en'],
+                language: 'zh',
+                selectedOption: 2
+            });
+            // `goes` has no tipZh, so the English tip is shown rather than nothing.
+            expect(screen.getByTestId('distractor-coaching')).toHaveTextContent(distractorFeedback.goes.tip);
+        });
+
+        test('a Spot & Fix wrong fix (selectedOption -1, wrongAnswerText) shows BOTH the learner answer and the overgeneralization coaching', () => {
+            // The chosen fix arrives as the raw tapped/typed text.
+            renderPanel({
+                currentQuestion: coachedSpotFixQuestion,
+                selectedOption: -1,
+                wrongAnswerText: 'goed'
+            });
+
+            expect(screen.getByTestId('learner-wrong-answer')).toHaveTextContent('Your answer: goed');
+            const coaching = screen.getByTestId('distractor-coaching');
+            expect(coaching).toHaveTextContent('Why that trap tempted you');
+            expect(coaching).toHaveTextContent(distractorFeedback.goed.tip);
+            expect(coaching).toHaveAttribute('data-cause-tag', 'distractor_trap');
+            expect(screen.getByTestId('spot-fixed-token')).toHaveTextContent('went');
+        });
+
+        test('a typed answer that is not a coached option still shows the learner answer but no coaching callout', () => {
+            renderPanel({
+                currentQuestion: { ...coachedChoiceQuestion, questionMode: 'typing', interactionPayload: undefined },
+                selectedOption: -1,
+                wrongAnswerText: '  GOING  '
+            });
+
+            // Shown exactly as typed (trimmed), but no coaching exists for it, so no callout.
+            expect(screen.getByTestId('learner-wrong-answer')).toHaveTextContent('Your answer: GOING');
+            expect(screen.queryByTestId('distractor-coaching')).not.toBeInTheDocument();
+        });
+
+        test('a correct answer never shows the coaching callout, even when wrongAnswerText is stale or the question is coached', () => {
+            renderPanel({ selectedOption: 0, isCorrect: true, wrongAnswerText: 'goed' });
+
+            expect(screen.queryByTestId('distractor-coaching')).not.toBeInTheDocument();
+            expect(screen.queryByTestId('learner-wrong-answer')).not.toBeInTheDocument();
+            expect(screen.getByRole('status').className).toContain('border-emerald-500/40');
+        });
+
+        test('an uncoached question keeps the drawer exactly as before (no callout)', () => {
+            renderPanel({ currentQuestion: { ...coachedChoiceQuestion, distractorFeedback: undefined }, selectedOption: 3 });
+
+            expect(screen.queryByTestId('distractor-coaching')).not.toBeInTheDocument();
+            expect(screen.getByTestId('learner-wrong-answer')).toHaveTextContent('Your answer: goed');
+            expect(screen.getByRole('status')).not.toHaveTextContent('Why that trap tempted you');
+        });
+
+        test('nothing is rendered before an answer is submitted', () => {
+            renderPanel({ showResult: false, selectedOption: null });
+            expect(screen.queryByTestId('distractor-coaching')).not.toBeInTheDocument();
+            expect(screen.queryByText('Why that trap tempted you')).not.toBeInTheDocument();
         });
     });
 });

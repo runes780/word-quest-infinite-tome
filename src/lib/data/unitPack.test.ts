@@ -290,6 +290,115 @@ describe('validateUnitPack', () => {
         expect(result.pack).not.toHaveProperty('extraTopLevel');
         expect(result.pack?.items[0]).not.toHaveProperty('extraItemKey');
     });
+
+    describe('distractorFeedback (diagnostic coaching per wrong option)', () => {
+        const coachedItem = item({
+            id: 'went-past-practice',
+            question: 'Yesterday, Mia ___ (go) up the clock tower stairs. Choose the correct past-tense verb.',
+            options: ['went', 'go', 'goes', 'goed'],
+            correctIndex: 0,
+            correctAnswer: 'went',
+            explanation: 'Yesterday signals the past, and go is a shape-shifter: its past form is went.',
+            sourceContextSpan: 'Yesterday, Mia went up the clock tower stairs.',
+            contextId: 'family_past_irregular_went_context_1',
+            distractorFeedback: {
+                goed: { causeTag: 'distractor_trap', tip: 'Go never takes -ed; its past form is a whole new word.', tipZh: 'go 从不加 -ed；它的过去式是一个全新的词。' },
+                go: { tip: 'Go is the base form; Yesterday asks for the past.' },
+                goes: { tip: 'Goes is a present habit form; Yesterday points to a finished trip.' }
+            }
+        });
+
+        test('round-trips a valid map through buildReviewedUnitPack, parseUnitPackJson, and unitPackToMonsters', () => {
+            const built = buildReviewedUnitPack({ packId: 'coached-pack', title: 'Coached', items: [coachedItem, ITEM_FIXTURES['read-rain-inference'], ITEM_FIXTURES['walks-present-practice']] });
+            expect(built.items[0].distractorFeedback).toEqual(coachedItem.distractorFeedback);
+
+            const parsed = parseUnitPackJson(serializeUnitPack(built));
+            expect(parsed.valid).toBe(true);
+            expect(parsed.warnings).toEqual([]);
+            expect(parsed.pack?.items[0].distractorFeedback).toEqual(coachedItem.distractorFeedback);
+
+            const [monster] = unitPackToMonsters(built);
+            expect(monster.distractorFeedback).toEqual(coachedItem.distractorFeedback);
+            expect(Object.keys(monster.distractorFeedback as object).sort()).toEqual(['go', 'goed', 'goes']);
+            expect(monster.distractorFeedback).not.toHaveProperty('went');
+
+            // Items without coaching keep the field absent instead of an empty map.
+            const uncoached = unitPackToMonsters(built)[1];
+            expect(uncoached.distractorFeedback).toBeUndefined();
+        });
+
+        test('drops entries on the correct answer or a non-option with a warning and keeps the rest of the item valid', () => {
+            const result = validateUnitPack(pack({ items: [
+                { ...item(), distractorFeedback: {
+                    visited: { tip: 'This is the answer, not a trap.' },
+                    going: { tip: 'Not an option here.' },
+                    visits: { causeTag: 'tense_confusion', tip: 'Visits is a present habit form; Yesterday points to the past.' },
+                    VISITING: { tip: 'Visiting shows an action happening now.' }
+                } },
+                ITEM_FIXTURES['read-rain-inference'],
+                ITEM_FIXTURES['walks-present-practice']
+            ] }));
+
+            expect(result.valid).toBe(true);
+            expect(result.quarantined).toEqual([]);
+            expect(result.warnings).toEqual([
+                'item visit-past-practice: distractorFeedback["visited"]: matches the correct answer; dropped',
+                'item visit-past-practice: distractorFeedback["going"]: not a wrong option; dropped'
+            ]);
+            // Keys are canonical option text, whatever casing the author used.
+            expect(result.pack?.items[0].distractorFeedback).toEqual({
+                visits: { causeTag: 'tense_confusion', tip: 'Visits is a present habit form; Yesterday points to the past.' },
+                visiting: { tip: 'Visiting shows an action happening now.' }
+            });
+        });
+
+        test('strips unknown entry fields and bounds text, never letting extra keys ride along', () => {
+            const result = validateUnitPack(pack({ items: [
+                { ...item(), distractorFeedback: {
+                    visits: { tip: 'Visits is a present habit form.', authorNote: 'internal', tipZh: 'x'.repeat(300), causeTag: 'Tense  Confusion' },
+                    visit: 'not an object',
+                    visiting: { tip: '   ' }
+                } },
+                ITEM_FIXTURES['read-rain-inference'],
+                ITEM_FIXTURES['walks-present-practice']
+            ] }));
+
+            expect(result.valid).toBe(true);
+            const serialized = JSON.stringify(result.pack?.items[0].distractorFeedback);
+            expect(serialized).not.toContain('internal');
+            expect(result.pack?.items[0].distractorFeedback).toEqual({
+                visits: { tip: 'Visits is a present habit form.', causeTag: 'tense_confusion', tipZh: 'x'.repeat(240) }
+            });
+            expect(result.warnings).toEqual([
+                'item visit-past-practice: distractorFeedback["visits"]: tipZh truncated to 240 chars',
+                'item visit-past-practice: distractorFeedback["visit"]: entry is not an object; dropped',
+                'item visit-past-practice: distractorFeedback["visiting"]: missing tip; dropped'
+            ]);
+        });
+
+        test('a PII-looking key planted inside a coaching entry rejects the whole pack like anywhere else', () => {
+            const result = validateUnitPack(pack({ items: [
+                { ...item(), distractorFeedback: { visits: { tip: 'Visits is a present habit form.', realName: 'SENTINEL_REAL_NAME' } } },
+                ITEM_FIXTURES['read-rain-inference'],
+                ITEM_FIXTURES['walks-present-practice']
+            ] }));
+
+            expect(result.valid).toBe(false);
+            expect(result.errors).toEqual(['forbidden-key:realName@$.items[0].distractorFeedback.visits']);
+            expect(result.pack).toBeUndefined();
+        });
+
+        test('a completely unusable map degrades to no coaching at all without invalidating the item', () => {
+            const result = validateUnitPack(pack({ items: [
+                { ...item(), distractorFeedback: { visited: { tip: 'answer' }, nope: { tip: 'bogus' } } },
+                ITEM_FIXTURES['read-rain-inference'],
+                ITEM_FIXTURES['walks-present-practice']
+            ] }));
+            expect(result.valid).toBe(true);
+            expect(result.pack?.items[0].distractorFeedback).toBeUndefined();
+            expect(result.warnings).toHaveLength(2);
+        });
+    });
 });
 
 describe('parseUnitPackJson', () => {

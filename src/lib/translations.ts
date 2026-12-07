@@ -62,6 +62,9 @@ export const translations = {
             rewardTransferSuccess: "Transfer succeeded",
             rewardProtected: "Practice recorded",
             rewardProtectedDetail: "This attempt still counts as learning evidence, but repeated or capped evidence does not earn another progress reward.",
+            distractorCoaching: {
+                heading: "Why that trap tempted you"
+            },
             fragmentsHint: "{count} until new relic",
             interactions: {
                 evidenceHighlight: {
@@ -494,6 +497,9 @@ export const translations = {
             rewardTransferSuccess: "新语境迁移成功",
             rewardProtected: "练习证据已记录",
             rewardProtectedDetail: "本次仍计入学习证据；为避免重复刷取，重复题或达到上限的同类证据不再发放进步奖励。",
+            distractorCoaching: {
+                heading: "为什么这个选项容易踩坑"
+            },
             fragmentsHint: "距下一件遗物还差 {count} 个",
             interactions: {
                 evidenceHighlight: {

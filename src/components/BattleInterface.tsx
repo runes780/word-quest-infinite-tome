@@ -275,6 +275,7 @@ export function BattleInterface() {
                     selectedOption={selectedOption}
                     isCorrect={isCorrect}
                     resultMessage={resultMessage}
+                    wrongAnswerText={wrongAnswerText}
                     currentMonsterHp={currentMonsterHp}
                     bossShieldProgress={bossShieldProgress}
                     bossComboThreshold={BOSS_COMBO_THRESHOLD}

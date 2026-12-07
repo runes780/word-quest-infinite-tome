@@ -90,6 +90,7 @@ import type {
 import type { LearningTaskContract } from '@/lib/data/learningTaskContract';
 import { applyTaskContractToEvidenceStrength, canUpdateObjectiveMastery } from '@/lib/data/learningTaskContract';
 import type { QuestionInteractionPayload } from '@/lib/data/questionInteractions';
+import type { DistractorFeedbackMap } from '@/lib/data/distractorFeedback';
 import type { ObjectiveClassificationStatus } from '@/lib/data/learningObjectives';
 import { evidenceStrengthForAttempt } from '@/lib/data/learningEvidenceContract';
 import { createCombatSlice } from '@/store/slices/combatSlice';
@@ -199,6 +200,10 @@ export interface Monster {
     // Optional structured interaction for the authentic language mechanics (T02).
     // Absent on every persisted question so far; nothing depends on it yet.
     interactionPayload?: QuestionInteractionPayload;
+    // Diagnostic coaching per wrong option (Pedagogy V2 / P03). In-memory only: it rides
+    // the Monster through packs, sanitizing, and repair rounds but is never written to
+    // Dexie, FSRS cards, learning events, receipts, or report exports.
+    distractorFeedback?: DistractorFeedbackMap;
     objectiveConfidence?: number;
     objectiveCatalogVersion?: number;
     objectiveClassificationStatus?: ObjectiveClassificationStatus;

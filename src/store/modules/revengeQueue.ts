@@ -1,6 +1,8 @@
 import type { Monster } from '@/store/gameStore';
 
-export type RevengeEntry = Pick<Monster, 'id' | 'type' | 'question' | 'options' | 'correct_index' | 'explanation' | 'hint' | 'skillTag' | 'difficulty' | 'questionMode' | 'correctAnswer' | 'sourceContextSpan'>;
+// `distractorFeedback` rides along so a later revenge round can still name why the
+// chosen trap tempted the learner; it is question content, never learner data.
+export type RevengeEntry = Pick<Monster, 'id' | 'type' | 'question' | 'options' | 'correct_index' | 'explanation' | 'hint' | 'skillTag' | 'difficulty' | 'questionMode' | 'correctAnswer' | 'sourceContextSpan' | 'distractorFeedback'>;
 
 const REVENGE_STORAGE_KEY = 'word-quest-revenge';
 
@@ -37,5 +39,6 @@ export const sanitizeForQueue = (question: Monster): RevengeEntry => ({
     difficulty: question.difficulty,
     questionMode: question.questionMode,
     correctAnswer: question.correctAnswer,
-    sourceContextSpan: 'revenge'
+    sourceContextSpan: 'revenge',
+    distractorFeedback: question.distractorFeedback
 });

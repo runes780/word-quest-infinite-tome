@@ -508,4 +508,67 @@ describe('normalizeMissionMonsters', () => {
             expect(legacy[0].learningObjectiveId).not.toBe('unclassified');
         });
     });
+
+    describe('distractorFeedback', () => {
+        const coachedQuestion = (distractorFeedback: unknown) => ({
+            id: 901,
+            type: 'grammar',
+            question: 'Yesterday, Mia ___ (go) up the clock tower stairs. Choose the correct past-tense verb.',
+            options: ['went', 'go', 'goes', 'goed'],
+            correct_index: 0,
+            difficulty: 'medium',
+            questionMode: 'choice',
+            correctAnswer: 'went',
+            explanation: 'Yesterday signals the past, and go is a shape-shifter: its past form is went.',
+            hint: 'Find the past-time word first. This verb does not take -ed.',
+            skillTag: 'past_tense:irregular_went',
+            learningObjectiveId: 'past_tense_basic',
+            sourceContextSpan: 'Yesterday, Mia went up the clock tower stairs.',
+            distractorFeedback
+        });
+
+        test('preserves a valid map as a rebuilt copy keyed by the sanitized options', () => {
+            const map = {
+                goed: { causeTag: 'distractor_trap', tip: 'Go never takes -ed; its past form is a whole new word.', tipZh: 'go 从不加 -ed；它的过去式是一个全新的词。' },
+                go: { tip: 'Go is the base form; Yesterday asks for the past.' },
+                goes: { tip: 'Goes is a present habit form; Yesterday points to a finished trip.' }
+            };
+            const normalized = normalizeMissionMonsters([coachedQuestion(map)]);
+
+            expect(normalized[0].id).toBe(901);
+            expect(normalized[0].distractorFeedback).toEqual(map);
+            expect(normalized[0].distractorFeedback).not.toBe(map);
+            // Keys follow the options through option cleaning (letter prefixes and padding are stripped).
+            const prefixed = normalizeMissionMonsters([coachedQuestion({
+                'B. Goed': { tip: 'Go never takes -ed.' },
+                'goes': { tip: 'Goes is a present habit form.' }
+            })]);
+            expect(Object.keys(prefixed[0].distractorFeedback as object)).toEqual(['goed', 'goes']);
+        });
+
+        test('drops coaching aimed at the correct answer or at a non-option, and strips unknown entry fields', () => {
+            const normalized = normalizeMissionMonsters([coachedQuestion({
+                went: { tip: 'This is the answer.' },
+                going: { tip: 'Not offered here.' },
+                goed: { tip: 'Go never takes -ed.', authorNote: 'SENTINEL_NOTE', studentEmail: 'SENTINEL_EMAIL@example.com' },
+                GO: { tip: 'Go is the base form.' }
+            })]);
+
+            expect(normalized[0].distractorFeedback).toEqual({
+                goed: { tip: 'Go never takes -ed.' },
+                go: { tip: 'Go is the base form.' }
+            });
+            const serialized = JSON.stringify(normalized[0]);
+            expect(serialized).not.toContain('SENTINEL');
+            expect(serialized).not.toContain('answer.');
+        });
+
+        test('leaves distractorFeedback undefined for questions without coaching or with nothing usable', () => {
+            expect(normalizeMissionMonsters([coachedQuestion(undefined)])[0].distractorFeedback).toBeUndefined();
+            expect(normalizeMissionMonsters([coachedQuestion({ went: { tip: 'answer' }, nope: { tip: 'bogus' } })])[0].distractorFeedback).toBeUndefined();
+            // A fallback question never inherits coaching from the rejected source.
+            const fallback = normalizeMissionMonsters([{ ...coachedQuestion({ goed: { tip: 'Go never takes -ed.' } }), question: 'api key settings', options: ['a', 'b', 'c', 'd'] }]);
+            expect(fallback[0].distractorFeedback).toBeUndefined();
+        });
+    });
 });

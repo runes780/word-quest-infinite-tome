@@ -290,6 +290,41 @@ describe('task contract threading in the question flow', () => {
         expect(cloze.question).not.toContain('visited');
     });
 
+    test('an immediate repair keeps the diagnostic distractor coaching so the same trap met again is still explained', () => {
+        const distractorFeedback = {
+            visits: { causeTag: 'tense_confusion', tip: 'Visits is a present habit form; Yesterday points to the past.' },
+            visit: { tip: 'Visit is the base form; Yesterday asks for the past.' },
+            visiting: { tip: 'Visiting shows an action happening now.' }
+        };
+        const question = applyQuestionDefaults({
+            id: 70_201,
+            type: 'grammar',
+            question: 'Yesterday, Mia ___ (visit) the clockwork library. Choose the correct past-tense verb.',
+            options: ['visited', 'visits', 'visit', 'visiting'],
+            correct_index: 0,
+            explanation: 'Yesterday signals the past, so visited is correct.',
+            skillTag: 'past_tense:regular_ed',
+            difficulty: 'medium',
+            questionMode: 'choice',
+            correctAnswer: 'visited',
+            learningObjectiveId: 'past_tense_basic',
+            sourceContextSpan: 'Yesterday, Mia visited the clockwork library.',
+            distractorFeedback
+        });
+
+        const repair = buildImmediateRepairQuestion(question, 'visits', 2);
+
+        expect(repair.isImmediateRepair).toBe(true);
+        // The learner's wrong pick stays among the repair options, so its coaching stays reachable.
+        expect(repair.options).toContain('visits');
+        expect(repair.distractorFeedback).toBe(distractorFeedback);
+        expect(Object.keys(repair.distractorFeedback as object)).toEqual(['visits', 'visit', 'visiting']);
+        expect(repair.distractorFeedback).not.toHaveProperty('visited');
+
+        // Questions without coaching stay without it.
+        expect(buildImmediateRepairQuestion(applyQuestionDefaults({ ...question, id: 70_202, distractorFeedback: undefined }), 'visits', 1).distractorFeedback).toBeUndefined();
+    });
+
     test('reordering never leaves two same-target contract items adjacent', () => {
         const contractItem = (id: number, family: string, skillTag: string, supportLevel: 0 | 1 | 2 | 3) => ({
             id,

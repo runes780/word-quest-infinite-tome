@@ -14,6 +14,7 @@ import {
 } from './learningObjectives';
 import { ACTIONS_BY_FACET, type CognitiveAction, type ContextRelation, type EncounterRole, type LearningTaskContract, type TargetFacet } from './learningTaskContract';
 import { validateInteractionPayload, type QuestionInteractionPayload } from './questionInteractions';
+import { sanitizeDistractorFeedback, type DistractorFeedbackMap } from './distractorFeedback';
 import { GRAMMAR_FORM_OBJECTIVE_IDS, questionStemLeaksAnswer } from './controlledContentPack';
 import { isGremlinId, type GremlinId } from './gremlins';
 
@@ -29,6 +30,9 @@ import { isGremlinId, type GremlinId } from './gremlins';
  *    that item so a teacher can see exactly what to fix.
  *  - A malformed `interactionPayload` degrades gracefully: the item is kept
  *    as a standard question and the payload is dropped, with a warning.
+ *  - `distractorFeedback` (diagnostic coaching per wrong option) is rebuilt by
+ *    `sanitizeDistractorFeedback`: entries that target the correct answer or a
+ *    non-option are dropped with a warning and never reach a learner.
  * Nothing here touches Dexie, React, or the network.
  */
 
@@ -108,6 +112,8 @@ export interface UnitPackItem {
     contextId: string;
     equivalenceGroup?: string;
     interactionPayload?: QuestionInteractionPayload;
+    /** Diagnostic coaching keyed by each wrong option's exact text (never the correct answer). */
+    distractorFeedback?: DistractorFeedbackMap;
     gremlinId?: GremlinId;
 }
 
@@ -235,6 +241,11 @@ function normalizeItem(raw: unknown, index: number, packReviewerStatus: ContentR
         return { reason: 'answer-key-mismatch', itemId };
     }
 
+    // Diagnostic distractor coaching: integrity-guarded per option, so a teacher's slip
+    // (feedback on the right answer, or on a word that is not an option) drops that
+    // entry with a warning instead of misleading a learner or invalidating the pack.
+    const distractorFeedback = sanitizeDistractorFeedback(raw.distractorFeedback, options, options[correctIndex]);
+
     const assessmentRole: AssessmentRole | undefined = raw.assessmentRole === undefined
         ? 'practice'
         : AUTHORABLE_ROLES.has(raw.assessmentRole as AssessmentRole) ? (raw.assessmentRole as AssessmentRole) : undefined;
@@ -254,6 +265,7 @@ function normalizeItem(raw: unknown, index: number, packReviewerStatus: ContentR
         interactionPayload = validateInteractionPayload(raw.interactionPayload);
         if (!interactionPayload) warnings.push(`item ${itemId}: malformed interactionPayload dropped`);
     }
+    distractorFeedback.warnings.forEach((warning) => warnings.push(`item ${itemId}: ${warning}`));
 
     const gremlinId = raw.gremlinId !== undefined && isGremlinId(raw.gremlinId) ? raw.gremlinId : undefined;
     const isMeasurement = MEASUREMENT_ROLES.has(assessmentRole);
@@ -294,6 +306,7 @@ function normalizeItem(raw: unknown, index: number, packReviewerStatus: ContentR
         contextId,
         equivalenceGroup: isBoundedText(raw.equivalenceGroup, 80) ? raw.equivalenceGroup.trim() : undefined,
         interactionPayload,
+        distractorFeedback: distractorFeedback.value,
         gremlinId
     };
     if (isBoundedText(raw.hint, MAX_HINT_CHARS)) item.hint = (raw.hint as string).trim();
@@ -582,6 +595,7 @@ export function unitPackToMonsters(pack: ReviewedUnitPack): UnitPackMonster[] {
             probeStage: item.probeStage,
             sourceContextSpan: item.sourceContextSpan,
             interactionPayload: item.interactionPayload,
+            distractorFeedback: item.distractorFeedback,
             learningTask: taskContractForPackItem(item),
             packItemId: item.id,
             contentPackId: pack.packId,

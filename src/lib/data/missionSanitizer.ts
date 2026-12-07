@@ -6,6 +6,7 @@ import {
 } from '@/lib/data/learningEvidenceContract';
 import { canonicalizeObjectiveForQuestion, isLearningTaskContract } from '@/lib/data/learningTaskContract';
 import { sanitizeInteractionPayload } from '@/lib/data/questionInteractions';
+import { sanitizeDistractorFeedback } from '@/lib/data/distractorFeedback';
 import {
     analyzeMaterialProfile,
     difficultyAtOrBelow,
@@ -451,7 +452,11 @@ export function normalizeMissionMonsters(input: unknown[], options: MissionSanit
             // Optional structured interaction (shape-checked, rebuilt with only its
             // contract fields). Malformed payloads are dropped so the battle UI
             // falls back to the standard choice flow instead of rendering garbage.
-            interactionPayload: sanitizeInteractionPayload(source.interactionPayload)
+            interactionPayload: sanitizeInteractionPayload(source.interactionPayload),
+            // Diagnostic distractor coaching is re-validated against the *sanitized* options
+            // and answer key, so cleaning that renames or drops an option also drops the
+            // coaching that pointed at it (and nothing is ever attached to the answer).
+            distractorFeedback: sanitizeDistractorFeedback(source.distractorFeedback, sanitizedOptions, correctAnswer).value
         };
     });
 
