@@ -3,9 +3,9 @@
   "branch": "feat/pedagogy-joy-v2",
   "stackedOn": "feat/edtech-joy-studio-cleanup",
   "workerModel": "zai-coding-cn/glm-5.4",
-  "updatedAt": "2026-12-08T00:22:00+08:00",
+  "updatedAt": "2026-12-08T00:32:00+08:00",
   "tasks": [
-    { "id": "P01", "title": "Fix Silver seal fairness and upgrade Story Codex into Anti-Gremlin Playbook", "dependsOn": [], "status": "pending", "attempts": 0, "commit": null, "notes": "" },
+    { "id": "P01", "title": "Fix Silver seal fairness and upgrade Story Codex into Anti-Gremlin Playbook", "dependsOn": [], "status": "done", "attempts": 1, "commit": "b15fe5dee126ab6c5b0fe972e9237208d131781c", "notes": "Added distinctIndependentItemCount anti-farming helper; Silver unlocks on >=2 distinct independent items OR independent+repair; StoryCodexModal Gremlin cards expand into accessible bilingual Anti-Gremlin Playbook with optional onPracticeGremlin callback. 38/38 focused tests + lint green." },
     { "id": "P02", "title": "Add irregular past verbs and anti-overgeneralization Clock-Thief guidance", "dependsOn": [], "status": "pending", "attempts": 0, "commit": null, "notes": "" },
     { "id": "P03", "title": "Add diagnostic distractor feedback contract and repair-drawer coaching", "dependsOn": ["P02"], "status": "pending", "attempts": 0, "commit": null, "notes": "" },
     { "id": "P04", "title": "Add twin-item delayed-in-session repair engine and store integration", "dependsOn": ["P02"], "status": "pending", "attempts": 0, "commit": null, "notes": "" },
