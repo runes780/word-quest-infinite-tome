@@ -6,6 +6,7 @@ import {
     goldenUnitPackMonsters
 } from './goldenUnitPack';
 import { MAX_UNIT_PACK_JSON_CHARS, parseUnitPackJson, validateUnitPack } from './unitPack';
+import type { SpotFixPayload } from './questionInteractions';
 import { LEARNING_OBJECTIVES } from './learningObjectives';
 import { GRAMMAR_FORM_OBJECTIVE_IDS, questionStemLeaksAnswer } from './controlledContentPack';
 import { evaluateGeneratedQuestion } from './generatedContentEval';
@@ -16,13 +17,27 @@ import { applyLearningMetadataForSource } from '@/store/modules/questionFlow';
 import { normalizeMissionMonsters } from './missionSanitizer';
 
 const countByMechanic = (kind: string) => GOLDEN_UNIT_PACK.items.filter((item) => item.interactionPayload?.kind === kind).length;
+const GOLDEN_ITEM_COUNT = 23;
+const GOLDEN_PRACTICE_COUNT = 17;
+const goldenItem = (id: string) => {
+    const item = GOLDEN_UNIT_PACK.items.find((entry) => entry.id === id);
+    if (!item) throw new Error(`Golden item ${id} is missing`);
+    return item;
+};
+
+// The irregular past-tense items (P02 anti-overgeneralization guard) and the
+// overgeneralized forms they deliberately bait the learner with.
+const IRREGULAR_PAST_IDS = ['past-went-spot-fix', 'past-saw-spot-fix', 'past-went-transfer'] as const;
+const OVERGENERALIZED_FORMS = ['goed', 'seed'];
+// A regular past form carries -ed as a standalone word (single-word answers and sentence-builder answers alike).
+const REGULAR_ED_WORD = /\b[A-Za-z]+ed\b/;
 
 describe('golden upper-primary unit pack', () => {
-    test('validates on load with exactly 20 synthetic items across all seven objectives', () => {
+    test('validates on load with exactly 23 synthetic items across all seven objectives', () => {
         expect(GOLDEN_UNIT_PACK.packId).toBe(GOLDEN_UNIT_PACK_ID);
         expect(GOLDEN_UNIT_PACK.title).toContain('Lost Clockwork Library');
         expect(GOLDEN_UNIT_PACK.items).toHaveLength(GOLDEN_UNIT_PACK_ITEM_COUNT);
-        expect(GOLDEN_UNIT_PACK.items).toHaveLength(20);
+        expect(GOLDEN_UNIT_PACK_ITEM_COUNT).toBe(GOLDEN_ITEM_COUNT);
         expect(GOLDEN_UNIT_PACK.reviewerStatus).toBe('system-reviewed');
 
         const objectives = new Set(GOLDEN_UNIT_PACK.items.map((item) => item.learningObjectiveId));
@@ -37,7 +52,122 @@ describe('golden upper-primary unit pack', () => {
         expect(countByMechanic('spot-fix')).toBeGreaterThanOrEqual(4);
         expect(countByMechanic('sentence-build')).toBeGreaterThanOrEqual(3);
         expect(countByMechanic('listen-first')).toBeGreaterThanOrEqual(3);
-        expect(countByMechanic('evidence-highlight') + countByMechanic('spot-fix') + countByMechanic('sentence-build') + countByMechanic('listen-first')).toBe(15);
+        // Every mechanic item is a practice item; the two irregular spot-fix items raised this from 15.
+        const mechanicCount = countByMechanic('evidence-highlight') + countByMechanic('spot-fix') + countByMechanic('sentence-build') + countByMechanic('listen-first');
+        expect(mechanicCount).toBe(GOLDEN_PRACTICE_COUNT);
+        expect(countByMechanic('spot-fix')).toBe(7);
+    });
+
+    test('teaches irregular past verbs (go -> went, see -> saw) beside regular -ed and baits the overgeneralization trap', () => {
+        const wentSpotFix = goldenItem('past-went-spot-fix');
+        const sawSpotFix = goldenItem('past-saw-spot-fix');
+        const wentTransfer = goldenItem('past-went-transfer');
+
+        IRREGULAR_PAST_IDS.forEach((id) => {
+            const item = goldenItem(id);
+            expect(item.learningObjectiveId).toBe('past_tense_basic');
+            expect(item.gremlinId).toBe('clock-thief');
+            expect(item.type).toBe('grammar');
+            expect(item.skillTag.startsWith('past_tense:irregular_')).toBe(true);
+            // The stem supplies the base form and withholds the irregular answer.
+            expect(item.question).toMatch(/___ \((go|see)\)/);
+            expect(questionStemLeaksAnswer(item.question, item.correctAnswer)).toBe(false);
+            expect(item.options[item.correctIndex]).toBe(item.correctAnswer);
+            expect(REGULAR_ED_WORD.test(item.correctAnswer)).toBe(false);
+        });
+
+        // Practice items: the overgeneralized form sits right in the option set so "just add -ed" is tested, not assumed.
+        expect(wentSpotFix).toEqual(expect.objectContaining({
+            assessmentRole: 'practice',
+            skillTag: 'past_tense:irregular_went',
+            questionMode: 'typing',
+            options: ['went', 'go', 'goes', 'goed'],
+            correctAnswer: 'went',
+            itemFamilyId: 'family_past_irregular_went',
+            contextId: 'golden_past_went_context_1',
+            equivalenceGroup: 'equiv_past_irregular_go_went'
+        }));
+        expect(sawSpotFix).toEqual(expect.objectContaining({
+            assessmentRole: 'practice',
+            skillTag: 'past_tense:irregular_saw',
+            questionMode: 'typing',
+            options: ['saw', 'see', 'sees', 'seed'],
+            correctAnswer: 'saw',
+            itemFamilyId: 'family_past_irregular_saw',
+            contextId: 'golden_past_saw_context_1',
+            equivalenceGroup: 'equiv_past_irregular_see_saw'
+        }));
+        [wentSpotFix, sawSpotFix].forEach((item) => {
+            expect(item.options.some((option) => OVERGENERALIZED_FORMS.includes(option))).toBe(true);
+            expect(OVERGENERALIZED_FORMS).not.toContain(item.correctAnswer);
+            // Hints name the trap without revealing the answer.
+            expect(item.hint).toContain('-ed');
+            expect(item.hint?.toLowerCase().includes(item.correctAnswer.toLowerCase())).toBe(false);
+            // Explanations teach the irregular shift and name the overgeneralized form as wrong.
+            expect(item.explanation).toMatch(/irregular/i);
+            expect(item.explanation).toMatch(/never (goed|seed)/);
+            // Grounding sentence carries the real answer for review and repair clozes.
+            expect(questionStemLeaksAnswer(item.sourceContextSpan, item.correctAnswer)).toBe(true);
+        });
+
+        // Spot & Fix payloads show the disguised (buggy) token and flag the past-time clue token.
+        [wentSpotFix, sawSpotFix].forEach((item) => {
+            const payload = item.interactionPayload as SpotFixPayload;
+            expect(payload.kind).toBe('spot-fix');
+            expect(payload.gremlinId).toBe('clock-thief');
+            expect(payload.correctFix).toBe(item.correctAnswer);
+            expect(payload.fixOptions).toContain(payload.correctFix);
+            expect(new Set(payload.fixOptions.map((option) => option.toLowerCase())).size).toBe(payload.fixOptions.length);
+            expect(payload.tokens[payload.bugIndex]).not.toBe(payload.correctFix);
+            expect(OVERGENERALIZED_FORMS).toContain(payload.tokens[payload.bugIndex]);
+            expect(payload.clueIndex).toBeDefined();
+            expect(payload.clueIndex).not.toBe(payload.bugIndex);
+            expect(payload.tokens.join(' ')).not.toMatch(new RegExp(`\\b${item.correctAnswer}\\b`, 'i'));
+        });
+        expect((wentSpotFix.interactionPayload as SpotFixPayload).tokens[0]).toBe('Yesterday');
+        expect((wentSpotFix.interactionPayload as SpotFixPayload).clueIndex).toBe(0);
+        expect((sawSpotFix.interactionPayload as SpotFixPayload).tokens[(sawSpotFix.interactionPayload as SpotFixPayload).clueIndex as number]).toBe('night');
+
+        // Transfer sibling: reviewed, zero support, fresh context, same family + equivalence group.
+        expect(wentTransfer).toEqual(expect.objectContaining({
+            assessmentRole: 'transfer',
+            transferDistance: 'near',
+            reviewerStatus: 'system-reviewed',
+            supportLevel: 0,
+            questionMode: 'choice',
+            skillTag: 'past_tense:irregular_went',
+            options: ['went', 'go', 'goes', 'going'],
+            correctAnswer: 'went',
+            itemFamilyId: 'family_past_irregular_went',
+            contextId: 'golden_past_went_context_2',
+            equivalenceGroup: 'equiv_past_irregular_go_went'
+        }));
+        expect(wentTransfer.itemFamilyId).toBe(wentSpotFix.itemFamilyId);
+        expect(wentTransfer.equivalenceGroup).toBe(wentSpotFix.equivalenceGroup);
+        expect(wentTransfer.contextId).not.toBe(wentSpotFix.contextId);
+        expect(wentTransfer.question).not.toMatch(/clock tower/i);
+        expect(wentTransfer.sourceContextSpan).toBe('Last weekend, Ava went to the museum with her class.');
+
+        // Both moves ship together, so -ed is a rule with exceptions rather than the only rule.
+        const pastItems = GOLDEN_UNIT_PACK.items.filter((item) => item.learningObjectiveId === 'past_tense_basic');
+        const skillTags = new Set(pastItems.map((item) => item.skillTag));
+        expect(skillTags).toEqual(new Set(['past_tense:regular_ed', 'past_tense:regular_played', 'past_tense:irregular_went', 'past_tense:irregular_saw']));
+        pastItems.filter((item) => item.skillTag.startsWith('past_tense:regular')).forEach((item) => {
+            expect(REGULAR_ED_WORD.test(item.correctAnswer)).toBe(true);
+            expect(item.options).not.toContain('goed');
+        });
+        expect(pastItems.filter((item) => item.skillTag.startsWith('past_tense:irregular'))).toHaveLength(IRREGULAR_PAST_IDS.length);
+
+        // The irregular items ride every generic gate the rest of the pack rides.
+        const monstersById = new Map(goldenUnitPackMonsters().map((monster) => [(monster as { packItemId: string }).packItemId, monster]));
+        IRREGULAR_PAST_IDS.forEach((id) => {
+            const monster = monstersById.get(id)!;
+            expect(evaluateGeneratedQuestion(monster, {})).toEqual(expect.objectContaining({ automatedPass: true }));
+            expect(validateLearningTaskContract(monster)).toEqual({ accepted: true, reasons: [] });
+            expect(monster.learningTask).toEqual(expect.objectContaining({ targetFacet: 'grammar-form' }));
+        });
+        expect(monstersById.get('past-went-spot-fix')?.learningTask).toEqual(expect.objectContaining({ cognitiveAction: 'transform-form' }));
+        expect(monstersById.get('past-went-transfer')?.learningTask).toEqual(expect.objectContaining({ cognitiveAction: 'recognize-form', contextRelation: 'novel-source', encounterRole: 'boss' }));
     });
 
     test('includes reviewed day-1, day-7, and transfer variants with contexts distinct from practice', () => {
@@ -118,7 +248,7 @@ describe('golden upper-primary unit pack', () => {
     test('every practice stem stays self-contained on the text-only SRS re-serve path (no mechanic instructions)', () => {
         const mechanicInstructions = /^(One word is wrong|Put the word tiles|Listen first|Read the story\. Tap|Tap the sentence)/i;
         const practice = goldenUnitPackMonsters().filter((monster) => monster.assessmentRole === 'practice');
-        expect(practice.length).toBe(15);
+        expect(practice.length).toBe(GOLDEN_PRACTICE_COUNT);
 
         practice.forEach((monster) => {
             expect(monster.question).not.toMatch(mechanicInstructions);

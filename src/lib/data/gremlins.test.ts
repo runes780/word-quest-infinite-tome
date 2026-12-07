@@ -84,6 +84,51 @@ describe('misconception gremlin registry', () => {
         expect(gremlinStrategyTip(clockThief, 'zh')).toContain('-ed');
     });
 
+    test('clock-thief guidance teaches regular -ed AND irregular shape-shifters in both languages (anti-overgeneralization guard)', () => {
+        const clockThief = getGremlin('clock-thief')!;
+
+        // English tagline and strategy tip both name the regular rule and the irregular shift with the same two examples.
+        [clockThief.tagline, clockThief.strategyTip].forEach((copy) => {
+            expect(copy).toContain('-ed');
+            expect(copy).toMatch(/regular/i);
+            expect(copy).toMatch(/irregular/i);
+            expect(copy).toMatch(/shape-shift/i);
+            expect(copy).toMatch(/go\s*->\s*went/);
+            expect(copy).toMatch(/see\s*->\s*saw/);
+        });
+        // The tip stays actionable: find the past-time clue, then pick the right move per verb, and never blind-add -ed.
+        expect(clockThief.strategyTip).toMatch(/^Hunt for the past-time word \(yesterday, last week, ago\)/);
+        expect(clockThief.strategyTip).toMatch(/visit\s*->\s*visited/);
+        expect(clockThief.strategyTip).toMatch(/never just add -ed/i);
+
+        // Chinese tagline and strategy tip carry the same two moves with matching examples.
+        [clockThief.taglineZh, clockThief.strategyTipZh].forEach((copy) => {
+            expect(copy).toContain('-ed');
+            expect(copy).toContain('不规则动词');
+            expect(copy).toMatch(/go\s*→\s*went/);
+            expect(copy).toMatch(/see\s*→\s*saw/);
+            expect(/[\u3400-\u9FFF]/.test(copy)).toBe(true);
+        });
+        expect(clockThief.strategyTipZh).toMatch(/^先找过去时间词（yesterday、last week、ago）/);
+        expect(clockThief.strategyTipZh).toContain('规则动词');
+        expect(clockThief.strategyTipZh).toMatch(/visit\s*→\s*visited/);
+        expect(clockThief.strategyTipZh).toMatch(/千万别直接加 -ed/);
+
+        // Bilingual accessors surface the upgraded copy; registry identity is unchanged.
+        expect(gremlinTagline(clockThief, 'en')).toBe(clockThief.tagline);
+        expect(gremlinStrategyTip(clockThief, 'en')).toContain('go -> went');
+        expect(gremlinStrategyTip(clockThief, 'zh')).toContain('go → went');
+        expect(clockThief).toEqual(expect.objectContaining({
+            id: 'clock-thief',
+            name: 'Clock-Thief Gremlin',
+            nameZh: '时光偷词怪',
+            glyph: '-ed',
+            accent: { hex: '#D55E00', token: 'text-orange-700' },
+            objectiveIds: ['past_tense_basic'],
+            causeTags: ['tense_confusion']
+        }));
+    });
+
     test('counts catches per Gremlin id in registry order and ignores junk', () => {
         const counts = countGremlinCatches(['clock-thief', 'clock-thief', 'fog-clue', 'nope', null, undefined, 'signpost']);
         expect(Object.keys(counts)).toEqual(EXPECTED_IDS);

@@ -46,10 +46,14 @@ export const GREMLINS: readonly GremlinProfile[] = [
         id: 'clock-thief',
         name: 'Clock-Thief Gremlin',
         nameZh: '时光偷词怪',
-        tagline: 'A tiny clock-imp that steals the -ed from past-tense verbs.',
-        taglineZh: '一只抱着时钟的小捣蛋，最爱偷走过去式动词的 -ed。',
-        strategyTip: 'Hunt for the past-time word (yesterday, last week, ago), then give the verb its -ed back.',
-        strategyTipZh: '先找过去时间词（yesterday、last week、ago），再把 -ed 还给动词。',
+        // Anti-overgeneralization guard (P02): the imp works two tricks. It steals the -ed from
+        // REGULAR past verbs (visit -> visited), and it disguises IRREGULAR shape-shifters
+        // (go -> went, see -> saw) so a learner slaps -ed on them (*goed, *seed). Both copy
+        // languages must name the regular rule AND the irregular shift.
+        tagline: 'A tiny clock-imp that steals the -ed from regular past verbs and disguises shape-shifting irregular verbs (go -> went, see -> saw).',
+        taglineZh: '一只抱着时钟的小捣蛋，既爱偷走规则动词过去式的 -ed，又会把不规则动词变成另一个模样（go → went、see → saw）来迷惑你。',
+        strategyTip: 'Hunt for the past-time word (yesterday, last week, ago), then give a regular verb its -ed back (visit -> visited). Irregular verbs shape-shift instead (go -> went, see -> saw), so never just add -ed to them.',
+        strategyTipZh: '先找过去时间词（yesterday、last week、ago），规则动词把 -ed 还给它（visit → visited）；不规则动词会变形（go → went、see → saw），千万别直接加 -ed。',
         objectiveIds: ['past_tense_basic'],
         causeTags: ['tense_confusion'],
         glyph: '-ed',

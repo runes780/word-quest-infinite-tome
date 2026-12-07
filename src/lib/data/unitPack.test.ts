@@ -425,9 +425,18 @@ describe('unitPackToMonsters', () => {
                 acc[kind ?? 'standard'] = (acc[kind ?? 'standard'] ?? 0) + 1;
                 return acc;
             }, {});
-            expect(counts).toEqual({ 'evidence-highlight': 4, 'spot-fix': 3, 'sentence-build': 2, 'listen-first': 1 });
+            // 12 practice families for 10 slots: the two irregular-past Spot & Fix families (go -> went,
+            // see -> saw) now take seats, so the showcase session carries 4 spot-fix + 3 evidence items
+            // (the reading-inference evidence family is the one that drops out of a 10-item session).
+            expect(counts).toEqual({ 'evidence-highlight': 3, 'spot-fix': 4, 'sentence-build': 2, 'listen-first': 1 });
+            expect(session.map((item) => item.id)).toEqual(expect.arrayContaining(['past-went-spot-fix', 'past-saw-spot-fix']));
+            expect(session.map((item) => item.id)).not.toContain('past-went-transfer');
             expect(selectSessionItems(GOLDEN_UNIT_PACK.items.filter((item) => item.assessmentRole === 'practice'), 10).map((item) => item.id))
                 .toEqual(session.map((item) => item.id));
+            // With room for every family (12) the reading-inference evidence item returns as well.
+            const full = selectSessionItems(GOLDEN_UNIT_PACK.items.filter((item) => item.assessmentRole === 'practice'), 12);
+            expect(full).toHaveLength(12);
+            expect(full.map((item) => item.id)).toEqual(expect.arrayContaining(['infer-passage-evidence', 'past-went-spot-fix', 'past-saw-spot-fix']));
         });
 
         test('respects the limit and tolerates empty input', () => {

@@ -188,6 +188,26 @@ describe('learning run adapter with an active unit pack', () => {
         expect(selectUnitPackItemsForStep(GOLDEN_UNIT_PACK, reviewStep)).toEqual([]);
     });
 
+    it('serves the reviewed irregular-past transfer item for a past-tense transfer node while its practice siblings stay practice', () => {
+        const transfers = selectUnitPackItemsForStep(GOLDEN_UNIT_PACK, step({ assessmentRole: 'transfer', attemptKind: 'transfer', questionCount: 10, objectiveId: 'past_tense_basic' }));
+        expect(transfers.map((item) => item.packItemId)).toEqual(['past-went-transfer']);
+        expect(transfers[0]).toEqual(expect.objectContaining({
+            assessmentRole: 'transfer',
+            transferDistance: 'near',
+            reviewerStatus: 'system-reviewed',
+            supportLevel: 0,
+            itemFamilyId: 'family_past_irregular_went',
+            contextId: 'golden_past_went_context_2',
+            equivalenceGroup: 'equiv_past_irregular_go_went'
+        }));
+
+        // The go -> went / see -> saw practice items are offered once per family for a past-tense practice node.
+        const practice = selectUnitPackItemsForStep(GOLDEN_UNIT_PACK, step({ assessmentRole: 'practice', attemptKind: 'practice', questionCount: 10, objectiveId: 'past_tense_basic' }));
+        expect(practice.map((item) => item.packItemId)).toEqual(expect.arrayContaining(['past-went-spot-fix', 'past-saw-spot-fix']));
+        expect(practice.every((item) => item.assessmentRole === 'practice')).toBe(true);
+        expect(practice.find((item) => item.packItemId === 'past-went-spot-fix')?.contextId).toBe('golden_past_went_context_1');
+    });
+
     it('honours the question count limit and ignores objectives the pack does not cover', () => {
         const limited = selectUnitPackItemsForStep(GOLDEN_UNIT_PACK, step({ assessmentRole: 'practice', attemptKind: 'practice', questionCount: 1 }), 1);
         expect(limited).toHaveLength(1);

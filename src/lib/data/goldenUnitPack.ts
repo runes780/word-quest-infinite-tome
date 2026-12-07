@@ -3,13 +3,19 @@ import { buildReviewedUnitPack, serializeUnitPack, unitPackToMonsters, type Buil
 /**
  * Golden Upper-Primary Unit Pack — "Lost Clockwork Library: Past Tense & Story Clues".
  *
- * 20 completely synthetic, original items for Grades 4–6 that showcase all four
+ * 23 completely synthetic, original items for Grades 4–6 that showcase all four
  * authentic mechanics (evidence-highlight, spot-fix, sentence-build,
  * listen-first), the Misconception Gremlins, and reviewed day-1 / day-7 /
  * transfer variants with strictly distinct contexts. Every grammar stem withholds
  * its answer (base form or cue only); every hint avoids the answer; every
  * explanation names the clue. The pack is validated on load by `validateUnitPack`,
  * so an editing mistake fails tests instead of reaching a learner.
+ *
+ * Past tense is taught as BOTH moves (P02 anti-overgeneralization guard): regular
+ * verbs take -ed (visit -> visited) and high-frequency irregular verbs shape-shift
+ * (go -> went, see -> saw). The irregular items deliberately offer the
+ * overgeneralized form (*goed, *seed) as a distractor so a learner who only knows
+ * "add -ed" meets the trap head-on instead of being silently rewarded.
  */
 
 export const GOLDEN_UNIT_PACK_ID = 'golden-lost-clockwork-library';
@@ -43,9 +49,11 @@ interface GoldenItem {
 // Mechanic items keep a self-contained, leak-free standard stem: the interaction component
 // is only an alternate renderer, and the stem is what the text-only SRS re-serve shows.
 const BUILD_INSTRUCTION = 'Choose the sentence that is built correctly.';
+// Irregular-verb scaffold: names the trap (no -ed) without ever printing the answer.
+const IRREGULAR_PAST_HINT = 'Find the past-time word first. This verb does not take -ed.';
 
 const ITEMS: GoldenItem[] = [
-    // --- Spot & Fix (5) -------------------------------------------------------
+    // --- Spot & Fix (7) -------------------------------------------------------
     {
         id: 'past-visited-spot-fix',
         type: 'grammar',
@@ -83,6 +91,47 @@ const ITEMS: GoldenItem[] = [
         equivalenceGroup: 'equiv_past_regular_played_ed',
         gremlinId: 'clock-thief',
         interactionPayload: { kind: 'spot-fix', tokens: ['Last', 'Sunday', 'Leo', 'play', 'chess', 'with', 'Ava', '.'], bugIndex: 3, correctFix: 'played', fixOptions: ['played', 'play', 'plays', 'playing'], clueIndex: 1, gremlinId: 'clock-thief' }
+    },
+    {
+        // Irregular past #1: the Clock-Thief disguises `go` as `goed` instead of stealing an -ed.
+        // `goed` is the overgeneralization trap and appears both as a stem option and as the bug.
+        id: 'past-went-spot-fix',
+        type: 'grammar',
+        question: 'Yesterday, Mia ___ (go) up the clock tower stairs. Choose the correct past-tense verb.',
+        options: ['went', 'go', 'goes', 'goed'],
+        correctAnswer: 'went',
+        explanation: 'Yesterday signals the past. Go is a shape-shifting irregular verb, so its past form is went, never goed.',
+        hint: IRREGULAR_PAST_HINT,
+        skillTag: 'past_tense:irregular_went',
+        questionMode: 'typing',
+        learningObjectiveId: 'past_tense_basic',
+        assessmentRole: 'practice',
+        sourceContextSpan: 'Yesterday, Mia went up the clock tower stairs.',
+        itemFamilyId: 'family_past_irregular_went',
+        contextId: 'golden_past_went_context_1',
+        equivalenceGroup: 'equiv_past_irregular_go_went',
+        gremlinId: 'clock-thief',
+        interactionPayload: { kind: 'spot-fix', tokens: ['Yesterday', 'Mia', 'goed', 'up', 'the', 'clock', 'tower', 'stairs', '.'], bugIndex: 2, correctFix: 'went', fixOptions: ['went', 'goed', 'go', 'goes'], clueIndex: 0, gremlinId: 'clock-thief' }
+    },
+    {
+        // Irregular past #2: `seed` is the -ed-slapped-on trap for `see`; the stem still withholds `saw`.
+        id: 'past-saw-spot-fix',
+        type: 'grammar',
+        question: 'Last night, Leo ___ (see) a glowing owl near the shelves. Choose the correct past-tense verb.',
+        options: ['saw', 'see', 'sees', 'seed'],
+        correctAnswer: 'saw',
+        explanation: 'Last night signals the past. See is a shape-shifting irregular verb, so its past form is saw, never seed.',
+        hint: IRREGULAR_PAST_HINT,
+        skillTag: 'past_tense:irregular_saw',
+        questionMode: 'typing',
+        learningObjectiveId: 'past_tense_basic',
+        assessmentRole: 'practice',
+        sourceContextSpan: 'Last night, Leo saw a glowing owl near the shelves.',
+        itemFamilyId: 'family_past_irregular_saw',
+        contextId: 'golden_past_saw_context_1',
+        equivalenceGroup: 'equiv_past_irregular_see_saw',
+        gremlinId: 'clock-thief',
+        interactionPayload: { kind: 'spot-fix', tokens: ['Last', 'night', 'Leo', 'seed', 'a', 'glowing', 'owl', 'near', 'the', 'shelves', '.'], bugIndex: 3, correctFix: 'saw', fixOptions: ['saw', 'seed', 'see', 'sees'], clueIndex: 1, gremlinId: 'clock-thief' }
     },
     {
         id: 'present-walks-spot-fix',
@@ -338,7 +387,7 @@ const ITEMS: GoldenItem[] = [
         interactionPayload: { kind: 'sentence-build', tiles: ['nine', 'opens', 'The', 'at', 'library', 'o’clock', '.'], correctOrder: ['The', 'library', 'opens', 'at', 'nine', 'o’clock', '.'] }
     },
 
-    // --- Reviewed probes and transfer (5) -----------------------------------
+    // --- Reviewed probes and transfer (6) -----------------------------------
     {
         id: 'past-visited-day-1',
         type: 'grammar',
@@ -438,6 +487,29 @@ const ITEMS: GoldenItem[] = [
         itemFamilyId: 'family_inference_weather_umbrella',
         contextId: 'golden_infer_rain_context_1',
         equivalenceGroup: 'equiv_umbrella_grey_sky_rain'
+    },
+    {
+        // Irregular past transfer: same target as `past-went-spot-fix` (shared family +
+        // equivalence group) in a strictly fresh context (museum, not the clock tower).
+        id: 'past-went-transfer',
+        type: 'grammar',
+        question: 'Last weekend, Ava ___ (go) to the museum with her class. Choose the correct past-tense verb.',
+        options: ['went', 'go', 'goes', 'going'],
+        correctAnswer: 'went',
+        explanation: 'Last weekend signals the past, and go is a shape-shifter: its past form is went.',
+        hint: IRREGULAR_PAST_HINT,
+        skillTag: 'past_tense:irregular_went',
+        questionMode: 'choice',
+        learningObjectiveId: 'past_tense_basic',
+        assessmentRole: 'transfer',
+        transferDistance: 'near',
+        reviewerStatus: 'system-reviewed',
+        supportLevel: 0,
+        sourceContextSpan: 'Last weekend, Ava went to the museum with her class.',
+        itemFamilyId: 'family_past_irregular_went',
+        contextId: 'golden_past_went_context_2',
+        equivalenceGroup: 'equiv_past_irregular_go_went',
+        gremlinId: 'clock-thief'
     }
 ];
 

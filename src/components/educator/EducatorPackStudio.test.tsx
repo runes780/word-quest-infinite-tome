@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { EducatorPackStudio, cachedQuestionToPackItem, slugifyPackId } from './EducatorPackStudio';
 import { translations } from '@/lib/translations';
-import { GOLDEN_UNIT_PACK } from '@/lib/data/goldenUnitPack';
+import { GOLDEN_UNIT_PACK_ITEM_COUNT } from '@/lib/data/goldenUnitPack';
 import { parseUnitPackJson } from '@/lib/data/unitPack';
 import type { CachedQuestion, ContentReviewRecord } from '@/db/db';
 
@@ -77,14 +77,18 @@ describe('EducatorPackStudio', () => {
         render(<EducatorPackStudio t={translations.en} />);
 
         const items = await screen.findByTestId('studio-items');
-        expect(within(items).getAllByRole('checkbox')).toHaveLength(GOLDEN_UNIT_PACK.items.length);
-        expect(screen.getByText('Items · 20 of 20 items selected')).toBeInTheDocument();
-        expect(screen.getAllByText('Spot & Fix').length).toBe(5);
+        expect(within(items).getAllByRole('checkbox')).toHaveLength(GOLDEN_UNIT_PACK_ITEM_COUNT);
+        expect(GOLDEN_UNIT_PACK_ITEM_COUNT).toBe(23);
+        expect(screen.getByText(`Items · ${GOLDEN_UNIT_PACK_ITEM_COUNT} of ${GOLDEN_UNIT_PACK_ITEM_COUNT} items selected`)).toBeInTheDocument();
+        // 5 original + 2 irregular-past (go -> went, see -> saw) Spot & Fix items.
+        expect(screen.getAllByText('Spot & Fix').length).toBe(7);
         expect(screen.getAllByText('Evidence Highlight').length).toBe(4);
         expect(screen.getAllByText('Sentence Builder').length).toBe(3);
         expect(screen.getAllByText('Listen First').length).toBe(3);
-        expect(screen.getAllByTestId(/^studio-gremlin-/).length).toBe(20);
+        expect(screen.getAllByTestId(/^studio-gremlin-/).length).toBe(GOLDEN_UNIT_PACK_ITEM_COUNT);
         expect(screen.getByTestId('studio-gremlin-past-visited-spot-fix')).toHaveTextContent('Gremlin: Clock-Thief Gremlin');
+        expect(screen.getByTestId('studio-gremlin-past-went-spot-fix')).toHaveTextContent('Gremlin: Clock-Thief Gremlin');
+        expect(screen.getByTestId('studio-gremlin-past-saw-spot-fix')).toHaveTextContent('Gremlin: Clock-Thief Gremlin');
         expect(screen.getByTestId('studio-privacy')).toHaveAttribute('data-export-private', 'true');
         expect(screen.getByTestId('studio-privacy')).toHaveTextContent(/Never add student names, school IDs, or contact details/);
         expect(screen.getByTestId('studio-download')).toHaveAttribute('data-export-private', 'true');
@@ -95,18 +99,19 @@ describe('EducatorPackStudio', () => {
         await screen.findByTestId('studio-items');
 
         const toggled = screen.getByTestId('studio-item-past-visited-spot-fix');
+        const toggledOffCount = GOLDEN_UNIT_PACK_ITEM_COUNT - 1;
         fireEvent.click(within(toggled).getByRole('checkbox'));
         expect(toggled).toHaveAttribute('data-enabled', 'false');
-        expect(screen.getByText('Items · 19 of 20 items selected')).toBeInTheDocument();
+        expect(screen.getByText(`Items · ${toggledOffCount} of ${GOLDEN_UNIT_PACK_ITEM_COUNT} items selected`)).toBeInTheDocument();
 
         fireEvent.click(screen.getByTestId('studio-download'));
 
         const ready = await screen.findByTestId('studio-build-ready');
-        expect(ready).toHaveTextContent('Pack ready: 19 items');
+        expect(ready).toHaveTextContent(`Pack ready: ${toggledOffCount} items`);
         const json = buildJsonFromTextarea();
         const parsed = parseUnitPackJson(json);
         expect(parsed.valid).toBe(true);
-        expect(parsed.pack?.items).toHaveLength(19);
+        expect(parsed.pack?.items).toHaveLength(toggledOffCount);
         expect(parsed.pack?.items.some((item) => item.id === 'past-visited-spot-fix')).toBe(false);
         expect(parsed.pack?.packId).toBe('lost-clockwork-library-past-tense-story-clues');
         expect(json).not.toMatch(/studentName|apiKey|schoolId/);
@@ -205,6 +210,6 @@ describe('EducatorPackStudio', () => {
         expect(screen.getByRole('heading', { name: '造包工坊' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: '黄金故事包' })).toHaveAttribute('aria-pressed', 'true');
         expect(screen.getByTestId('studio-gremlin-past-visited-spot-fix')).toHaveTextContent('捣蛋鬼: 时光偷词怪');
-        expect(screen.getAllByText('排雷修复').length).toBe(5);
+        expect(screen.getAllByText('排雷修复').length).toBe(7);
     });
 });
