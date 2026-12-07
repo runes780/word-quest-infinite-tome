@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import type { translations } from '@/lib/translations';
 import type { SpotFixPayload } from '@/lib/data/questionInteractions';
 import { getGremlin, gremlinName, type UiLanguage } from '@/lib/data/gremlins';
+import { isEliminatedOption } from '@/components/battle/strategyElimination';
 
 interface SpotFixQuestionProps {
     payload: SpotFixPayload;
@@ -23,6 +24,11 @@ interface SpotFixQuestionProps {
      * the attempt flows through the existing typing-answer pipeline unchanged.
      */
     onAnswer: (correct: boolean, chosenFix: string) => void;
+    /**
+     * Fix options crossed out by the Strategy Pouch's `eliminate-trap` (P06). Matching options are
+     * struck through, disabled, and labelled in words; the correct fix is never among them.
+     */
+    eliminatedOptions?: readonly string[];
 }
 
 function normalize(value: string): string {
@@ -58,9 +64,11 @@ export function SpotFixQuestion({
     supportLevel,
     showResult,
     isCorrect,
-    onAnswer
+    onAnswer,
+    eliminatedOptions = []
 }: SpotFixQuestionProps) {
     const copy = t.battle.interactions.spotFix;
+    const strategyCopy = t.battle.strategyPouch;
     const reduceMotion = useReducedMotion();
     const feedbackId = useId();
     const payloadKey = `${payload.tokens.join('\u0001')}\u0002${payload.bugIndex}\u0002${payload.correctFix}`;
@@ -167,18 +175,32 @@ export function SpotFixQuestion({
                         </p>
                         <p className="mt-1 text-sm text-muted-foreground">{copy.fixInstruction}</p>
                         <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={copy.fixTitle}>
-                            {payload.fixOptions.map((option) => (
-                                <button
-                                    key={option}
-                                    type="button"
-                                    data-testid={`spot-option-${option}`}
-                                    onClick={() => handleFix(option)}
-                                    disabled={answered}
-                                    className="min-h-[44px] min-w-[44px] rounded-xl border-2 border-border bg-card px-4 py-2 text-base font-semibold transition-colors hover:border-emerald-500 hover:bg-emerald-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-70"
-                                >
-                                    {option}
-                                </button>
-                            ))}
+                            {payload.fixOptions.map((option) => {
+                                const eliminated = isEliminatedOption(option, eliminatedOptions);
+                                return (
+                                    <button
+                                        key={option}
+                                        type="button"
+                                        data-testid={`spot-option-${option}`}
+                                        data-eliminated={eliminated ? 'true' : undefined}
+                                        onClick={() => handleFix(option)}
+                                        disabled={answered || eliminated}
+                                        className={cn(
+                                            'min-h-[44px] min-w-[44px] rounded-xl border-2 px-4 py-2 text-base font-semibold transition-colors hover:border-emerald-500 hover:bg-emerald-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-70',
+                                            eliminated
+                                                ? 'border-border bg-secondary/70 text-foreground hover:border-border hover:bg-secondary/70'
+                                                : 'border-border bg-card'
+                                        )}
+                                    >
+                                        <span className={eliminated ? 'line-through decoration-2 decoration-foreground' : undefined}>{option}</span>
+                                        {eliminated && (
+                                            <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 align-middle text-[11px] font-black uppercase tracking-wide text-secondary-foreground">
+                                                {strategyCopy.eliminatedLabel}
+                                            </span>
+                                        )}
+                                    </button>
+                                );
+                            })}
                         </div>
                     </div>
                 )}

@@ -153,3 +153,137 @@ describe('useBattleAnswerFlow', () => {
         expect(() => jest.runAllTimers()).not.toThrow();
     });
 });
+
+describe('useBattleAnswerFlow Strategy Pouch (P06)', () => {
+    // 'Yesterday, Mia ___ (visit) the library.' · time-lens, eliminate-trap, echo-read are offered.
+    const strategyQuestion: Monster = {
+        ...question,
+        id: 7,
+        type: 'grammar',
+        question: 'Yesterday, Mia ___ (visit) the library.',
+        options: ['visited', 'visits', 'visit', 'visiting'],
+        correct_index: 0,
+        correctAnswer: 'visited',
+        learningObjectiveId: 'past_tense_basic'
+    };
+
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    test('opening a tool records the hint once, keeps the first tool as strategyUsed, and forwards hintUsed + strategyUsed with a choice answer', () => {
+        const flow = setup({ currentQuestion: strategyQuestion });
+
+        act(() => flow.result.current.handleUseStrategy('time-lens'));
+        expect(flow.recordHintUsed).toHaveBeenCalledTimes(1);
+        expect(flow.result.current.strategyUsed).toBe('time-lens');
+        expect(flow.result.current.strategyResult?.strategyId).toBe('time-lens');
+
+        // A second tool is still one hint per question; the first tool stays recorded for telemetry.
+        act(() => flow.result.current.handleUseStrategy('echo-read'));
+        expect(flow.recordHintUsed).toHaveBeenCalledTimes(1);
+        expect(flow.result.current.strategyUsed).toBe('time-lens');
+        expect(flow.result.current.strategyResult?.strategyId).toBe('echo-read');
+
+        // Opening the standard hint afterwards does not double-count the same guided attempt.
+        act(() => flow.result.current.toggleHint());
+        expect(flow.recordHintUsed).toHaveBeenCalledTimes(1);
+        expect(flow.result.current.showHint).toBe(true);
+
+        act(() => flow.result.current.handleOptionClick(0));
+        expect(flow.answerQuestion).toHaveBeenCalledWith(0, { hintUsed: true, strategyUsed: 'time-lens' });
+    });
+
+    test('typing and voice answers carry the strategy too', () => {
+        const flow = setup({ currentQuestion: strategyQuestion });
+        act(() => flow.result.current.handleUseStrategy('time-lens'));
+
+        act(() => flow.result.current.handleTextQuestionAnswer(true, 'visited'));
+        expect(flow.answerQuestion).toHaveBeenLastCalledWith(0, { userResponse: 'visited', hintUsed: true, strategyUsed: 'time-lens' });
+
+        act(() => flow.result.current.handleVoiceAnswer(true, 'visited'));
+        expect(flow.answerQuestion).toHaveBeenLastCalledWith(0, { userResponse: 'visited', hintUsed: true, strategyUsed: 'time-lens' });
+    });
+
+    test('eliminate-trap accumulates crossed-out options (never the answer) and stops once two remain', () => {
+        const flow = setup({ currentQuestion: strategyQuestion });
+
+        act(() => flow.result.current.handleUseStrategy('eliminate-trap'));
+        expect(flow.result.current.eliminatedOptions).toHaveLength(1);
+        const first = flow.result.current.eliminatedOptions[0];
+        expect(first).not.toBe('visited');
+
+        act(() => flow.result.current.handleUseStrategy('eliminate-trap'));
+        expect(flow.result.current.eliminatedOptions).toHaveLength(2);
+        expect(flow.result.current.eliminatedOptions).toContain(first);
+        expect(flow.result.current.eliminatedOptions).not.toContain('visited');
+
+        // A third would leave a single option, i.e. the answer: the engine refuses and nothing changes.
+        act(() => flow.result.current.handleUseStrategy('eliminate-trap'));
+        expect(flow.result.current.eliminatedOptions).toHaveLength(2);
+        expect(flow.recordHintUsed).toHaveBeenCalledTimes(1);
+    });
+
+    test('a tool that cannot honestly run here records nothing', () => {
+        const flow = setup({ currentQuestion: strategyQuestion });
+        // subject-link is not offered for past-tense items, so the engine returns null.
+        act(() => flow.result.current.handleUseStrategy('subject-link'));
+        expect(flow.recordHintUsed).not.toHaveBeenCalled();
+        expect(flow.result.current.strategyUsed).toBeNull();
+        expect(flow.result.current.strategyResult).toBeNull();
+
+        act(() => flow.result.current.handleOptionClick(0));
+        expect(flow.answerQuestion).toHaveBeenCalledWith(0, undefined);
+    });
+
+    test('ignores tool use once the result is shown', () => {
+        const flow = setup({ currentQuestion: strategyQuestion });
+        act(() => flow.result.current.handleOptionClick(0));
+        act(() => flow.result.current.handleUseStrategy('time-lens'));
+        expect(flow.recordHintUsed).not.toHaveBeenCalled();
+        expect(flow.result.current.strategyUsed).toBeNull();
+    });
+
+    test('resetAnswerState clears every tool for the next item', () => {
+        const flow = setup({ currentQuestion: strategyQuestion });
+        act(() => flow.result.current.handleUseStrategy('eliminate-trap'));
+        expect(flow.result.current.strategyUsed).toBe('eliminate-trap');
+        expect(flow.result.current.eliminatedOptions.length).toBeGreaterThan(0);
+
+        act(() => flow.result.current.resetAnswerState());
+        expect(flow.result.current.strategyUsed).toBeNull();
+        expect(flow.result.current.strategyResult).toBeNull();
+        expect(flow.result.current.eliminatedOptions).toEqual([]);
+    });
+
+    test('resets tool state when the host moves to another item without calling resetAnswerState', () => {
+        const answerQuestion = jest.fn(() => correctResult);
+        const options = {
+            language: 'en' as const,
+            health: 3,
+            masteryBySkill: {},
+            reviewRiskBySkill: {},
+            recentMistakeBySkill: {},
+            answerQuestion,
+            recordHintUsed: jest.fn(),
+            onAnswerRecorded: jest.fn(),
+            markWrongFeedback: jest.fn(),
+            triggerCorrectFeedback: jest.fn()
+        };
+        const { result, rerender } = renderHook(
+            ({ currentQuestion }: { currentQuestion: Monster }) => useBattleAnswerFlow({ ...options, currentQuestion }),
+            { initialProps: { currentQuestion: strategyQuestion } }
+        );
+
+        act(() => result.current.handleUseStrategy('eliminate-trap'));
+        expect(result.current.strategyUsed).toBe('eliminate-trap');
+        expect(result.current.eliminatedOptions.length).toBeGreaterThan(0);
+
+        rerender({ currentQuestion: { ...question, id: 99 } });
+        expect(result.current.strategyUsed).toBeNull();
+        expect(result.current.strategyResult).toBeNull();
+        expect(result.current.eliminatedOptions).toEqual([]);
+
+        act(() => result.current.handleOptionClick(0));
+        expect(answerQuestion).toHaveBeenCalledWith(0, undefined);
+    });
+});

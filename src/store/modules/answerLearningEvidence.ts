@@ -16,6 +16,7 @@ import {
     resolveAssessmentRole
 } from '@/lib/data/learningEvidenceContract';
 import { applyTaskContractToEvidenceStrength, canUpdateObjectiveMastery } from '@/lib/data/learningTaskContract';
+import type { LinguisticStrategyId } from '@/lib/data/linguisticStrategies';
 
 type LearningEventInput = Parameters<typeof logLearningEvent>[0];
 type ObjectiveMasteryInput = Parameters<typeof updateObjectiveMastery>[0];
@@ -30,9 +31,23 @@ interface AnswerIdentityInput {
     questionHash: string;
     progressReward?: LearningProgressReward | null;
     hintUsed?: boolean;
+    /**
+     * Strategy Pouch tool opened before this answer (P06). Defense in depth: a strategy is a
+     * guided clue, so it forces `hintUsed` wherever evidence strength is derived.
+     */
+    strategyUsed?: LinguisticStrategyId;
     scaffoldDecision?: AdaptiveScaffoldDecision;
     /** Answers already recorded in this session, used to detect answer exposure. */
     priorAnswers?: UserAnswer[];
+}
+
+/**
+ * A Strategy Pouch tool counts as a hint for every evidence derivation: the store already
+ * forces `hintUsed` when a strategy was used, and this keeps the evidence builder honest even
+ * when a caller forgets to.
+ */
+export function effectiveHintUsed(hintUsed?: boolean, strategyUsed?: LinguisticStrategyId): boolean {
+    return Boolean(hintUsed || strategyUsed);
 }
 
 interface AnswerLearningEvidenceInput extends AnswerIdentityInput {
@@ -88,9 +103,11 @@ export function buildUserAnswer({
     questionHash,
     progressReward,
     hintUsed,
+    strategyUsed,
     scaffoldDecision,
     priorAnswers
 }: AnswerIdentityInput): UserAnswer {
+    const supported = effectiveHintUsed(hintUsed, strategyUsed);
     const evidenceMetadata = buildLearningEvidenceMetadata({
         ...question,
         assessmentRole: resolveAssessmentRole({
@@ -104,7 +121,7 @@ export function buildUserAnswer({
             learningObjectiveId: question.learningObjectiveId,
             ...evidenceMetadata,
             supportLevel: question.supportLevel,
-            hintUsed
+            hintUsed: supported
         }),
         question,
         { priorAnswerForSameTarget: priorAnswerForSameTarget(question, priorAnswers) }
@@ -124,7 +141,7 @@ export function buildUserAnswer({
         causeTag: question.causeTag,
         selfConfidence,
         questionHash,
-        ...(hintUsed ? { hintUsed: true } : {}),
+        ...(supported ? { hintUsed: true } : {}),
         ...(scaffoldDecision
             ? {
                 scaffoldTransition: scaffoldDecision.transition,
@@ -157,9 +174,11 @@ export function buildAnswerLearningEvidence({
     selfConfidence,
     progressReward,
     hintUsed,
+    strategyUsed,
     scaffoldDecision,
     priorAnswers
 }: AnswerLearningEvidenceInput): AnswerLearningEvidence {
+    const supported = effectiveHintUsed(hintUsed, strategyUsed);
     const evidenceMetadata = buildLearningEvidenceMetadata({
         ...question,
         assessmentRole: resolveAssessmentRole({
@@ -173,7 +192,7 @@ export function buildAnswerLearningEvidence({
             learningObjectiveId: question.learningObjectiveId,
             ...evidenceMetadata,
             supportLevel: question.supportLevel,
-            hintUsed
+            hintUsed: supported
         }),
         question,
         { priorAnswerForSameTarget: priorAnswerForSameTarget(question, priorAnswers) }
@@ -234,9 +253,14 @@ export function buildAnswerLearningEvidence({
             questionHash,
             ...sharedLearningMetadata,
             result,
-            hintUsed: Boolean(hintUsed),
+            hintUsed: supported,
             latencyMs: responseLatencyMs,
-            source
+            source,
+            // Local-only P06 telemetry (never on the review card, mistake record, or objective
+            // mastery updater, and never in receipts/exports): which tool was opened, and
+            // whether this was a delayed Twin Verification Check.
+            ...(strategyUsed ? { strategyUsed } : {}),
+            ...(question.isTwinRepairCheck ? { isTwinRepairCheck: true } : {})
         },
         ...(canUpdateObjectiveMastery(question)
             ? {
@@ -249,7 +273,7 @@ export function buildAnswerLearningEvidence({
                     mode: question.questionMode,
                     attemptKind: question.attemptKind,
                     supportLevel: question.supportLevel,
-                    hintUsed: Boolean(hintUsed),
+                    hintUsed: supported,
                     latencyMs: responseLatencyMs,
                     evidenceStrength,
                     assessmentRole: evidenceMetadata.assessmentRole,

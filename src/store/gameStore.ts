@@ -91,6 +91,7 @@ import type { LearningTaskContract } from '@/lib/data/learningTaskContract';
 import { applyTaskContractToEvidenceStrength, canUpdateObjectiveMastery } from '@/lib/data/learningTaskContract';
 import type { QuestionInteractionPayload } from '@/lib/data/questionInteractions';
 import type { DistractorFeedbackMap } from '@/lib/data/distractorFeedback';
+import type { LinguisticStrategyId } from '@/lib/data/linguisticStrategies';
 import type { ObjectiveClassificationStatus } from '@/lib/data/learningObjectives';
 import { evidenceStrengthForAttempt } from '@/lib/data/learningEvidenceContract';
 import {
@@ -402,6 +403,20 @@ export interface UserAnswer {
     learningRunStrategyId?: LearningRunStrategyId;
 }
 
+/** Per-answer metadata the battle flow attaches to `answerQuestion`. */
+export interface AnswerQuestionMeta {
+    userResponse?: string;
+    responseLatencyMs?: number;
+    selfConfidence?: LearningEventSelfConfidence;
+    hintUsed?: boolean;
+    /**
+     * Pedagogy V2 / P06: a Strategy Pouch tool was opened before this answer. A strategy is a
+     * guided clue, so the store forces `hintUsed` for every evidence, scaffold, and reward
+     * derivation: evidence can never be `independent` once a tool was used.
+     */
+    strategyUsed?: LinguisticStrategyId;
+}
+
 export interface MasteryCelebration {
     id: string;
     skillTag: string;
@@ -459,7 +474,7 @@ export interface GameState {
 
     // Actions
     startGame: (questions: Monster[], context: string, source?: LearningEventSource, practicePlanRun?: PracticePlanRun | null, options?: StartGameOptions) => void;
-    answerQuestion: (optionIndex: number, meta?: { userResponse?: string; responseLatencyMs?: number; selfConfidence?: LearningEventSelfConfidence; hintUsed?: boolean }) => {
+    answerQuestion: (optionIndex: number, meta?: AnswerQuestionMeta) => {
         correct: boolean;
         explanation: string;
         damageDealt: number;
@@ -588,6 +603,10 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
         const selectedOption = resolveSelectedOption(optionIndex, currentQuestion.options, meta?.userResponse);
         const questionHash = hashQuestion(currentQuestion.question);
         const updatedSkillStats = buildUpdatedSkillStats(skillStats, skillKey, isCorrect);
+        // Evidence honesty (P06): a Strategy Pouch tool is a guided clue. Force `hintUsed`
+        // everywhere it is consulted so no derivation can ever report independent evidence.
+        const effectiveHintUsed = Boolean(meta?.hintUsed || meta?.strategyUsed);
+        const strategyUsed = meta?.strategyUsed;
 
         // Get active blessing effect
         const blessing = normalizeBlessingModifiers(activeLearningRun ? null : getCurrentBlessingEffect());
@@ -599,7 +618,7 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
                 transferDistance: currentQuestion.transferDistance,
                 reviewerStatus: currentQuestion.reviewerStatus,
                 supportLevel: currentQuestion.supportLevel,
-                hintUsed: meta?.hintUsed
+                hintUsed: effectiveHintUsed
             }),
             currentQuestion,
             { priorAnswerForSameTarget: priorAnswerForSameTarget(currentQuestion, userAnswers) }
@@ -638,7 +657,7 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
                 result: answerResult,
                 supportLevel: currentQuestion.supportLevel,
                 attemptKind: currentQuestion.attemptKind,
-                hintUsed: Boolean(meta?.hintUsed),
+                hintUsed: effectiveHintUsed,
                 isImmediateRepair: currentQuestion.isImmediateRepair
             },
             priorEvidence: userAnswers
@@ -652,7 +671,8 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
             selfConfidence: meta?.selfConfidence,
             questionHash,
             progressReward,
-            hintUsed: meta?.hintUsed,
+            hintUsed: effectiveHintUsed,
+            strategyUsed,
             scaffoldDecision,
             priorAnswers: userAnswers
         });
@@ -852,7 +872,8 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
             isCritical,
             selfConfidence: meta?.selfConfidence,
             progressReward,
-            hintUsed: meta?.hintUsed,
+            hintUsed: effectiveHintUsed,
+            strategyUsed,
             scaffoldDecision,
             priorAnswers: userAnswers
         });

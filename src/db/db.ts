@@ -27,6 +27,7 @@ import {
 import type { ObjectiveClassificationStatus } from '@/lib/data/learningObjectives';
 import type { LearningRunEncounterType, LearningRunStrategyId } from '@/lib/data/learningRunEngine';
 import type { LearningTaskContract } from '@/lib/data/learningTaskContract';
+import type { LinguisticStrategyId } from '@/lib/data/linguisticStrategies';
 
 export interface SkillStatSlice {
     correct: number;
@@ -246,6 +247,18 @@ export interface LearningEvent {
     learningRunNodeId?: string;
     learningRunEncounterType?: LearningRunEncounterType;
     learningRunStrategyId?: LearningRunStrategyId;
+    /**
+     * Pedagogy V2 / P06: which in-question Strategy Pouch tool the learner opened before
+     * this answer. Optional, local-only, non-indexed; a strategy always implies `hintUsed`
+     * and therefore `supported` evidence. Never part of classroom receipts or report exports.
+     */
+    strategyUsed?: LinguisticStrategyId;
+    /**
+     * Pedagogy V2 / P04–P06: true when this answer was given on a delayed Twin Verification
+     * Check (the in-session sibling scheduled after a successful repair). Optional, local-only,
+     * non-indexed; lets the guardian dashboard compute Twin-Repair Transfer from real events.
+     */
+    isTwinRepairCheck?: boolean;
     source: LearningEventSource;
     timestamp: number;
 }

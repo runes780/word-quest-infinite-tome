@@ -66,6 +66,20 @@ export const translations = {
             distractorCoaching: {
                 heading: "Why that trap tempted you"
             },
+            strategyPouch: {
+                title: "Strategy Pouch",
+                titleAlt: "语言策略袋",
+                note: "Opening a tool counts as a guided clue. You still learn from it, but this answer will not be marked as a solo win.",
+                clueLabel: "Clues to mark",
+                eliminatedLabel: "Eliminated",
+                eliminatedReasonLabel: "Why it cannot fit",
+                eliminateExhausted: "Only two options are left, so there is nothing safe to cross out.",
+                habitLabel: "Paper-test habit",
+                echoLabel: "Hear each option in the sentence",
+                echoReadLabel: "Read each option in the sentence",
+                listenLabel: "Listen",
+                independentPraise: "Solo strategy win! You solved this without opening the Strategy Pouch."
+            },
             fragmentsHint: "{count} until new relic",
             interactions: {
                 evidenceHighlight: {
@@ -501,6 +515,20 @@ export const translations = {
             twinRepairBadge: "规则复核 · 新句子",
             distractorCoaching: {
                 heading: "为什么这个选项容易踩坑"
+            },
+            strategyPouch: {
+                title: "语言策略袋",
+                titleAlt: "Strategy Pouch",
+                note: "打开工具会计为“有提示的练习”。你照样能学到东西，但这题不会算作独立通关。",
+                clueLabel: "要圈出的线索",
+                eliminatedLabel: "已排除",
+                eliminatedReasonLabel: "为什么放不进去",
+                eliminateExhausted: "只剩两个选项了，不能再安全地划掉任何一个。",
+                habitLabel: "纸笔考试习惯",
+                echoLabel: "听听每个选项放进句子后的读法",
+                echoReadLabel: "把每个选项放进句子读一读",
+                listenLabel: "播放",
+                independentPraise: "独立策略通关！你没打开策略袋就自己拿下了这一题！"
             },
             fragmentsHint: "距下一件遗物还差 {count} 个",
             interactions: {

@@ -115,10 +115,14 @@ export function BattleInterface() {
         setSelfConfidence,
         progressReward,
         scaffoldDecision,
+        strategyUsed,
+        eliminatedOptions,
+        strategyResult,
         handleOptionClick,
         handleTextQuestionAnswer,
         handleVoiceAnswer,
         toggleHint,
+        handleUseStrategy,
         resetAnswerState
     } = useBattleAnswerFlow({
         currentQuestion,
@@ -159,6 +163,7 @@ export function BattleInterface() {
     }, []);
 
     const handleNext = () => {
+        // Clears hint, confidence, result, and every Strategy Pouch tool state for the next item.
         resetAnswerState();
         resetAttack();
 
@@ -186,6 +191,14 @@ export function BattleInterface() {
     const handleSpeakExplanation = () => {
         if (!ttsEnabled || !currentQuestion || !showResult) return;
         speakText(resultMessage || currentQuestion.explanation, speechLang);
+    };
+
+    // Echo-read candidates are the pack's English sentences, so they are always spoken with the
+    // English voice regardless of UI language. Honours the Narration (TTS) setting: when it is
+    // off the Strategy Pouch shows each candidate as plain text instead of dead audio buttons.
+    const handleSpeakSentence = (text: string) => {
+        if (!ttsEnabled) return;
+        speakText(text, 'en-US');
     };
 
     if (!currentQuestion) return null;
@@ -283,6 +296,11 @@ export function BattleInterface() {
                     selfConfidence={selfConfidence}
                     progressReward={activeLearningRun ? null : progressReward}
                     scaffoldDecision={scaffoldDecision}
+                    strategyUsed={strategyUsed}
+                    strategyResult={strategyResult}
+                    eliminatedOptions={eliminatedOptions}
+                    onUseStrategy={handleUseStrategy}
+                    onSpeakSentence={ttsEnabled ? handleSpeakSentence : undefined}
                     onToggleHint={toggleHint}
                     onConfidenceChange={setSelfConfidence}
                     onChoiceSelect={handleOptionClick}

@@ -14,6 +14,7 @@ Word Quest: Infinite Tome is local-first and early-stage. The project is designe
 Current local data can include:
 
 - learning events from battle, SRS, daily challenge, hints, and sessions, including an optional three-level self-confidence signal on selected diagnostic/transfer questions and optional scaffold-decision fields (actual answer-level hint use, controlled reason/transition codes, and the next support level/task kind)
+- two optional, local-only, non-indexed fields on answer events: `strategyUsed` (which in-question Strategy Pouch tool — `time-lens`, `subject-link`, `eliminate-trap`, or `echo-read` — was opened before the answer; a tool always records `hintUsed: true` and `supported` evidence, so no tool can inflate independent, delayed-independent, or transfer-independent evidence) and `isTwinRepairCheck` (the answer was given on the delayed in-session Twin Verification Check). Both are plain enum/boolean tags with no free text; they ride along in the local IndexedDB backup, never appear on FSRS cards, objective mastery records, mistakes, classroom receipts, or report exports, and are what the guardian dashboard's aggregate Strategy Independence and Twin-Repair Transfer insights are computed from
 - FSRS cards and due-review state
 - skill mastery records and review-risk signals
 - mission history, mistakes, study actions, and consistency checks

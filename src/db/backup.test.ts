@@ -144,6 +144,44 @@ describe('IndexedDB backup and restore', () => {
         ]);
     });
 
+    test('round-trips the optional Strategy Pouch and Twin Verification Check fields without a schema index migration (P06)', async () => {
+        await database.learningEvents.add({
+            eventType: 'answer',
+            source: 'battle',
+            result: 'correct',
+            evidenceStrength: 'supported',
+            hintUsed: true,
+            strategyUsed: 'time-lens',
+            isTwinRepairCheck: true,
+            timestamp: Date.parse('2026-10-01T08:00:00Z')
+        });
+        // Legacy rows without the fields remain valid and gain nothing on restore.
+        await database.learningEvents.add({
+            eventType: 'answer',
+            source: 'battle',
+            result: 'correct',
+            evidenceStrength: 'independent',
+            hintUsed: false,
+            timestamp: Date.parse('2026-10-01T08:01:00Z')
+        });
+
+        const backup = await createIndexedDBBackup(database, Date.parse('2026-10-01T09:00:00Z'));
+        await database.learningEvents.clear();
+        await restoreIndexedDBBackup(backup, database);
+
+        const rows = await database.learningEvents.toArray();
+        await expect(database.learningEvents.count()).resolves.toBe(2);
+        expect(rows[0]).toEqual(expect.objectContaining({ strategyUsed: 'time-lens', isTwinRepairCheck: true, hintUsed: true, evidenceStrength: 'supported' }));
+        expect(rows[1]).toEqual(expect.objectContaining({ hintUsed: false, evidenceStrength: 'independent' }));
+        expect(rows[1]).not.toHaveProperty('strategyUsed');
+        expect(rows[1]).not.toHaveProperty('isTwinRepairCheck');
+        // Backup JSON carries local telemetry only; it is still free of anything identity- or key-like.
+        const json = serializeBackup(backup);
+        expect(json).toContain('"strategyUsed": "time-lens"');
+        expect(json).toContain('"isTwinRepairCheck": true');
+        expect(json).not.toMatch(/apiKey|openrouter|studentName/i);
+    });
+
     test('round-trips the optional learning-task contract on events and FSRS cards', async () => {
         const learningTask = {
             schemaVersion: 1 as const,

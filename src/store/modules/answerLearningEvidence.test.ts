@@ -1,5 +1,5 @@
 import type { Monster } from '@/store/gameStore';
-import { buildAnswerLearningEvidence, buildUserAnswer } from './answerLearningEvidence';
+import { buildAnswerLearningEvidence, buildUserAnswer, effectiveHintUsed } from './answerLearningEvidence';
 
 const question: Monster = {
     id: 42,
@@ -360,5 +360,105 @@ describe('practice-only task contracts in answer evidence', () => {
         });
 
         expect(evidence.learningEvent.evidenceStrength).toBe('transfer-independent');
+    });
+});
+
+describe('Strategy Pouch and Twin Verification Check telemetry (P06)', () => {
+    // A reviewed near-transfer item that would otherwise earn the strongest evidence.
+    const transferQuestion: Monster = {
+        ...question,
+        supportLevel: 0
+    };
+
+    test('a strategy is a guided clue: it forces hintUsed and supported evidence on the event, the user answer, and objective mastery', () => {
+        const evidence = buildAnswerLearningEvidence({
+            question: transferQuestion,
+            selectedOption: 'orchard',
+            result: 'correct',
+            questionHash: 'hash_public_fixture',
+            responseLatencyMs: 1500,
+            source: 'battle',
+            isCritical: false,
+            strategyUsed: 'time-lens'
+        });
+
+        expect(evidence.learningEvent).toEqual(expect.objectContaining({
+            strategyUsed: 'time-lens',
+            hintUsed: true,
+            evidenceStrength: 'supported'
+        }));
+        expect(evidence.objectiveMastery).toEqual(expect.objectContaining({ hintUsed: true }));
+        expect(buildUserAnswer({
+            question: transferQuestion,
+            selectedOption: 'orchard',
+            result: 'correct',
+            questionHash: 'hash_public_fixture',
+            strategyUsed: 'time-lens'
+        })).toEqual(expect.objectContaining({ evidenceStrength: 'supported', hintUsed: true }));
+    });
+
+    test('strategyUsed stays off the review card and the mistake record; it lives only on the local learning event', () => {
+        const evidence = buildAnswerLearningEvidence({
+            question,
+            selectedOption: 'ocean',
+            result: 'wrong',
+            questionHash: 'hash_public_fixture',
+            responseLatencyMs: 1500,
+            source: 'battle',
+            isCritical: false,
+            strategyUsed: 'eliminate-trap'
+        });
+
+        expect(evidence.learningEvent).toHaveProperty('strategyUsed', 'eliminate-trap');
+        expect(evidence.review.questionData).not.toHaveProperty('strategyUsed');
+        expect(evidence.objectiveMastery).not.toHaveProperty('strategyUsed');
+        expect(evidence.mistake).not.toHaveProperty('strategyUsed');
+    });
+
+    test('without a strategy, nothing strategy-related is attached', () => {
+        const evidence = buildAnswerLearningEvidence({
+            question,
+            selectedOption: 'orchard',
+            result: 'correct',
+            questionHash: 'hash_public_fixture',
+            responseLatencyMs: 1500,
+            source: 'battle',
+            isCritical: false
+        });
+
+        expect(evidence.learningEvent).not.toHaveProperty('strategyUsed');
+        expect(evidence.learningEvent).not.toHaveProperty('isTwinRepairCheck');
+        expect(evidence.learningEvent.evidenceStrength).toBe('transfer-independent');
+    });
+
+    test('isTwinRepairCheck is persisted only for a Twin Verification Check, and only on the learning event', () => {
+        const twinQuestion: Monster = { ...question, isTwinRepairCheck: true, assessmentRole: 'practice', attemptKind: 'practice', supportLevel: 1 };
+        const evidence = buildAnswerLearningEvidence({
+            question: twinQuestion,
+            selectedOption: 'orchard',
+            result: 'correct',
+            questionHash: 'hash_public_fixture',
+            responseLatencyMs: 1500,
+            source: 'battle',
+            isCritical: false,
+            strategyUsed: 'subject-link'
+        });
+
+        expect(evidence.learningEvent).toEqual(expect.objectContaining({
+            isTwinRepairCheck: true,
+            strategyUsed: 'subject-link',
+            hintUsed: true,
+            evidenceStrength: 'supported'
+        }));
+        expect(evidence.review.questionData).not.toHaveProperty('isTwinRepairCheck');
+        expect(evidence.objectiveMastery).not.toHaveProperty('isTwinRepairCheck');
+    });
+
+    test('effectiveHintUsed treats either signal as a hint and neither as none', () => {
+        expect(effectiveHintUsed(undefined, undefined)).toBe(false);
+        expect(effectiveHintUsed(false, undefined)).toBe(false);
+        expect(effectiveHintUsed(true, undefined)).toBe(true);
+        expect(effectiveHintUsed(false, 'echo-read')).toBe(true);
+        expect(effectiveHintUsed(undefined, 'echo-read')).toBe(true);
     });
 });

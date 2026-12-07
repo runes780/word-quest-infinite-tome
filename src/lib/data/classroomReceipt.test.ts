@@ -85,6 +85,41 @@ describe('buildClassroomReceipt', () => {
         expect(Object.keys(receipt).sort()).toEqual(['causeTagCounts', 'dateBucket', 'format', 'hintUsedCount', 'objectives', 'packId', 'totalAttempts', 'version']);
     });
 
+    test('never exposes raw Strategy Pouch tool ids or Twin Verification Check flags: local-only P06 telemetry stays off the allowlist', () => {
+        const receipt = buildClassroomReceipt({
+            now: NOW,
+            events: [
+                answer({
+                    learningObjectiveId: 'past_tense_basic',
+                    timestamp: NOW,
+                    evidenceStrength: 'supported',
+                    hintUsed: true,
+                    strategyUsed: 'time-lens',
+                    isTwinRepairCheck: true
+                }),
+                answer({
+                    learningObjectiveId: 'present_simple',
+                    timestamp: NOW,
+                    evidenceStrength: 'supported',
+                    hintUsed: true,
+                    strategyUsed: 'eliminate-trap'
+                }),
+                answer({ learningObjectiveId: 'reading_detail', timestamp: NOW, isTwinRepairCheck: true })
+            ]
+        });
+        const serialized = JSON.stringify(receipt) + serializeClassroomReceipt(receipt);
+
+        // The receipt still tells the truth at aggregate level ...
+        expect(receipt.totalAttempts).toBe(3);
+        expect(receipt.hintUsedCount).toBe(2);
+        expect(receipt.objectives['past_tense_basic']).toEqual({ supported: 1, independent: 0, delayed: 0, transfer: 0, correct: 1, total: 1 });
+        // ... but no tool id, no twin flag, and no field name ever leaves the device.
+        for (const token of ['time-lens', 'subject-link', 'eliminate-trap', 'echo-read', 'strategyUsed', 'isTwinRepairCheck', 'Twin', 'Strategy']) {
+            expect(serialized).not.toContain(token);
+        }
+        expect(Object.keys(receipt).sort()).toEqual(['causeTagCounts', 'dateBucket', 'format', 'hintUsedCount', 'objectives', 'packId', 'totalAttempts', 'version']);
+    });
+
     test('keeps a well-formed pack id and sanitises cause tags to the canonical allowlist', () => {
         const receipt = buildClassroomReceipt({
             now: NOW,

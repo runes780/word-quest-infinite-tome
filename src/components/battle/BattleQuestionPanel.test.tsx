@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { BattleQuestionPanel } from './BattleQuestionPanel';
 import { translations } from '@/lib/translations';
 import type { Monster } from '@/store/gameStore';
+import { applyLinguisticStrategy, type LinguisticStrategyResult } from '@/lib/data/linguisticStrategies';
 
 const bossQuestion: Monster = {
     id: 12,
@@ -1001,6 +1002,220 @@ describe('BattleQuestionPanel learning metadata', () => {
             renderPanel({ showResult: false, selectedOption: null });
             expect(screen.queryByTestId('distractor-coaching')).not.toBeInTheDocument();
             expect(screen.queryByText('Why that trap tempted you')).not.toBeInTheDocument();
+        });
+    });
+
+    describe('Strategy Pouch integration (P06)', () => {
+        // 'Yesterday I _____ to school.' · go / went / going / goes · past_tense_basic
+        // The engine offers time-lens, eliminate-trap, and echo-read here.
+        const strategyQuestion: Monster = {
+            ...bossQuestion,
+            isBoss: false,
+            bossStage: undefined,
+            bossTotalStages: undefined,
+            difficulty: 'medium',
+            supportLevel: 1,
+            attemptKind: 'practice'
+        };
+        const spotFixQuestion: Monster = {
+            ...strategyQuestion,
+            id: 31,
+            question: 'Yesterday, Mia visit the library.',
+            options: ['visited', 'visits', 'visit', 'visiting'],
+            correct_index: 0,
+            correctAnswer: 'visited',
+            questionMode: 'typing',
+            interactionPayload: {
+                kind: 'spot-fix',
+                tokens: ['Yesterday', 'Mia', 'visit', 'the', 'library', '.'],
+                bugIndex: 2,
+                correctFix: 'visited',
+                fixOptions: ['visited', 'visits', 'visit'],
+                clueIndex: 0,
+                gremlinId: 'clock-thief'
+            }
+        };
+
+        const renderPanel = (
+            overrides: Partial<Parameters<typeof BattleQuestionPanel>[0]> = {},
+            { strategyHandlers = true }: { strategyHandlers?: boolean } = {}
+        ) => {
+            const onChoiceSelect = jest.fn();
+            const onToggleHint = jest.fn();
+            const onUseStrategy = jest.fn();
+            const onSpeakSentence = jest.fn();
+            const utils = render(
+                <BattleQuestionPanel
+                    currentQuestion={strategyQuestion}
+                    t={translations.en}
+                    language="en"
+                    ttsEnabled={false}
+                    showHint={false}
+                    showResult={false}
+                    selectedOption={null}
+                    isCorrect={false}
+                    resultMessage=""
+                    currentMonsterHp={1}
+                    bossShieldProgress={0}
+                    bossComboThreshold={2}
+                    clarityEffect={null}
+                    selfConfidence={undefined}
+                    progressReward={null}
+                    onToggleHint={onToggleHint}
+                    onConfidenceChange={jest.fn()}
+                    onChoiceSelect={onChoiceSelect}
+                    onTypingAnswer={jest.fn()}
+                    onFillBlankAnswer={jest.fn()}
+                    onVoiceAnswer={jest.fn()}
+                    onSpeakQuestion={jest.fn()}
+                    onSpeakExplanation={jest.fn()}
+                    onOpenMentor={jest.fn()}
+                    onNext={jest.fn()}
+                    onUseStrategy={strategyHandlers ? onUseStrategy : undefined}
+                    onSpeakSentence={strategyHandlers ? onSpeakSentence : undefined}
+                    {...overrides}
+                />
+            );
+            return { ...utils, onChoiceSelect, onToggleHint, onUseStrategy, onSpeakSentence };
+        };
+
+        test('renders the Strategy Pouch above the answer area only before answering and only when a strategy handler is supplied', () => {
+            const plain = renderPanel({}, { strategyHandlers: false });
+            expect(screen.queryByTestId('strategy-pouch')).not.toBeInTheDocument();
+            plain.unmount();
+
+            renderPanel();
+            const pouch = screen.getByTestId('strategy-pouch');
+            expect(pouch).toHaveTextContent('Strategy Pouch');
+            expect(screen.getByTestId('strategy-btn-time-lens')).toBeInTheDocument();
+            // Above the answer area: the stem stays first, the pouch follows it, and the choices follow the pouch.
+            expect(screen.getByTestId('battle-question-stem').compareDocumentPosition(pouch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            const firstChoice = screen.getByRole('button', { name: 'go' });
+            expect(pouch.compareDocumentPosition(firstChoice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+            cleanup();
+            renderPanel({ showResult: true, isCorrect: true, selectedOption: 1, resultMessage: 'Went is the past tense.' });
+            expect(screen.queryByTestId('strategy-pouch')).not.toBeInTheDocument();
+        });
+
+        test('forwards a tool click to onUseStrategy, an echo-read candidate to onSpeakSentence, and keeps the standard hint button independent', () => {
+            const first = renderPanel();
+            fireEvent.click(screen.getByTestId('strategy-btn-time-lens'));
+            expect(first.onUseStrategy).toHaveBeenCalledTimes(1);
+            expect(first.onUseStrategy).toHaveBeenCalledWith('time-lens');
+
+            cleanup();
+            const echoRead = applyLinguisticStrategy('echo-read', strategyQuestion, 'en') as LinguisticStrategyResult;
+            const second = renderPanel({ strategyResult: echoRead, strategyUsed: 'echo-read' });
+            fireEvent.click(screen.getByTestId('echo-read-candidate-1'));
+            expect(second.onSpeakSentence).toHaveBeenCalledWith('Yesterday I went to school.');
+
+            // Strategies never lock out the hint: the header hint button is still there and still works.
+            fireEvent.click(screen.getByRole('button', { name: 'Hint' }));
+            expect(second.onToggleHint).toHaveBeenCalledTimes(1);
+        });
+
+        test('strikes through, disables, and labels eliminated choices (case-insensitive), never colour alone', () => {
+            const { onChoiceSelect } = renderPanel({ eliminatedOptions: ['GOES'] });
+
+            const eliminated = screen.getByRole('button', { name: /goes/i });
+            expect(eliminated).toHaveAttribute('data-eliminated', 'true');
+            expect(eliminated).toBeDisabled();
+            // The strike-through sits on the option text itself; the label next to it stays readable.
+            const struckText = eliminated.querySelector('.line-through');
+            expect(struckText).not.toBeNull();
+            expect(struckText).toHaveTextContent('goes');
+            expect(eliminated).toHaveTextContent('Eliminated');
+            fireEvent.click(eliminated);
+            expect(onChoiceSelect).not.toHaveBeenCalled();
+
+            for (const option of ['go', 'went', 'going']) {
+                const button = screen.getByRole('button', { name: option });
+                expect(button).not.toHaveAttribute('data-eliminated');
+                expect(button).not.toBeDisabled();
+                expect(button).not.toHaveTextContent('Eliminated');
+                expect(button.querySelector('.line-through')).toBeNull();
+            }
+            fireEvent.click(screen.getByRole('button', { name: 'went' }));
+            expect(onChoiceSelect).toHaveBeenCalledWith(1);
+        });
+
+        test('labels eliminated fix options inside Spot & Fix and leaves the correct fix selectable', () => {
+            const onTypingAnswer = jest.fn();
+            renderPanel({ currentQuestion: spotFixQuestion, eliminatedOptions: ['visits'], onTypingAnswer });
+
+            fireEvent.click(screen.getByTestId('spot-token-2'));
+            const eliminated = screen.getByTestId('spot-option-visits');
+            expect(eliminated).toHaveAttribute('data-eliminated', 'true');
+            expect(eliminated).toBeDisabled();
+            expect(eliminated).toHaveTextContent('Eliminated');
+            fireEvent.click(eliminated);
+            expect(onTypingAnswer).not.toHaveBeenCalled();
+
+            fireEvent.click(screen.getByTestId('spot-option-visited'));
+            expect(onTypingAnswer).toHaveBeenCalledWith(true, 'visited');
+        });
+
+        test('independent strategy praise: a warm solo-win note only when tools were offered, the answer was right, and no tool or hint was opened', () => {
+            const solo = renderPanel({ showResult: true, isCorrect: true, selectedOption: 1, resultMessage: 'Went is the past tense.' });
+            const drawer = screen.getByRole('status');
+            const praise = screen.getByTestId('independent-strategy-praise');
+            expect(drawer).toContainElement(praise);
+            expect(praise).toHaveTextContent('Solo strategy win! You solved this without opening the Strategy Pouch.');
+            solo.unmount();
+
+            // A tool was opened: the evidence is supported, so no solo praise.
+            cleanup();
+            renderPanel({ showResult: true, isCorrect: true, selectedOption: 1, strategyUsed: 'time-lens', resultMessage: 'Went is the past tense.' });
+            expect(screen.queryByTestId('independent-strategy-praise')).not.toBeInTheDocument();
+            // The drawer itself is unchanged: every existing feedback cue is still there.
+            expect(screen.getByRole('status')).toHaveTextContent('Correct answer:');
+            expect(screen.getByRole('status')).toHaveTextContent('Reusable strategy');
+
+            // The hint was opened: still a guided answer.
+            cleanup();
+            renderPanel({ showResult: true, isCorrect: true, selectedOption: 1, showHint: true, resultMessage: 'Went is the past tense.' });
+            expect(screen.queryByTestId('independent-strategy-praise')).not.toBeInTheDocument();
+
+            // A miss never earns the praise, even without tools.
+            cleanup();
+            renderPanel({ showResult: true, isCorrect: false, selectedOption: 0, resultMessage: 'Yesterday signals the past.' });
+            expect(screen.queryByTestId('independent-strategy-praise')).not.toBeInTheDocument();
+
+            // An item that offered no tools (sentence-build) has no pouch to skip, so no praise either.
+            cleanup();
+            renderPanel({
+                showResult: true,
+                isCorrect: true,
+                selectedOption: 0,
+                resultMessage: 'Correct.',
+                currentQuestion: {
+                    ...strategyQuestion,
+                    question: 'Build the sentence. Start with the time word.',
+                    options: ['Yesterday Mia visited the library.', 'Mia Yesterday visited the library.', 'Yesterday visited Mia the library.', 'The library visited Yesterday Mia.'],
+                    correctAnswer: 'Yesterday Mia visited the library.',
+                    questionMode: 'typing',
+                    interactionPayload: {
+                        kind: 'sentence-build',
+                        tiles: ['library', 'Mia', 'visited', 'the', 'Yesterday', '.'],
+                        correctOrder: ['Yesterday', 'Mia', 'visited', 'the', 'library', '.'],
+                        lockedPrefixCount: 1
+                    }
+                }
+            });
+            expect(screen.queryByTestId('independent-strategy-praise')).not.toBeInTheDocument();
+        });
+
+        test('renders the independent strategy praise in Chinese for zh learners', () => {
+            renderPanel({
+                t: translations.zh as unknown as (typeof translations)['en'],
+                language: 'zh',
+                showResult: true,
+                isCorrect: true,
+                selectedOption: 1,
+                resultMessage: 'Yesterday 提示过去时。'
+            });
+            expect(screen.getByTestId('independent-strategy-praise')).toHaveTextContent('独立策略通关！你没打开策略袋就自己拿下了这一题！');
         });
     });
 });

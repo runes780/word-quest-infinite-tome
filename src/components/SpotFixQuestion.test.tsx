@@ -153,6 +153,49 @@ describe('SpotFixQuestion', () => {
         expect(screen.getByTestId('spot-option-visited')).toBeDisabled();
     });
 
+    test('strikes through, disables, and labels fix options crossed out by the Strategy Pouch (case-insensitive), leaving the correct fix selectable', () => {
+        // Different casing and padding than the authored `visits`: still the same option.
+        const { onAnswer } = renderComponent({ eliminatedOptions: ['  VISITS '] });
+        fireEvent.click(screen.getByTestId('spot-token-2'));
+
+        const eliminated = screen.getByTestId('spot-option-visits');
+        expect(eliminated).toHaveAttribute('data-eliminated', 'true');
+        expect(eliminated).toBeDisabled();
+        // The strike-through marks the option text only; the text label beside it stays readable.
+        const struckText = eliminated.querySelector('.line-through');
+        expect(struckText).not.toBeNull();
+        expect(struckText).toHaveTextContent('visits');
+        expect(eliminated).toHaveTextContent('Eliminated');
+        fireEvent.click(eliminated);
+        expect(onAnswer).not.toHaveBeenCalled();
+
+        for (const option of ['visited', 'visit']) {
+            const button = screen.getByTestId(`spot-option-${option}`);
+            expect(button).not.toHaveAttribute('data-eliminated');
+            expect(button).not.toBeDisabled();
+            expect(button).not.toHaveTextContent('Eliminated');
+        }
+        fireEvent.click(screen.getByTestId('spot-option-visited'));
+        expect(onAnswer).toHaveBeenCalledWith(true, 'visited');
+    });
+
+    test('labels crossed-out fix options in Chinese for zh learners', () => {
+        render(
+            <SpotFixQuestion
+                payload={payload}
+                t={translations.zh as unknown as (typeof translations)['en']}
+                language="zh"
+                supportLevel={1}
+                showResult={false}
+                isCorrect={false}
+                eliminatedOptions={['visits']}
+                onAnswer={jest.fn()}
+            />
+        );
+        fireEvent.click(screen.getByTestId('spot-token-2'));
+        expect(screen.getByTestId('spot-option-visits')).toHaveTextContent('已排除');
+    });
+
     test('ignores token taps once the result is shown', () => {
         renderComponent({ showResult: true });
         expect(screen.queryByTestId('spot-token-1')).not.toBeInTheDocument();

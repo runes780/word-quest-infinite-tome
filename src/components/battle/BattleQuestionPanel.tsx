@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Brain, CheckCircle2, Shield, Sparkles, Sword, HelpCircle, Lightbulb, Layers, Target, Wrench } from 'lucide-react';
+import { Brain, CheckCircle2, Shield, Sparkles, Sword, HelpCircle, Lightbulb, Layers, Target, Wrench, Award } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TypingQuestion } from '@/components/TypingQuestion';
 import { FillBlankQuestion } from '@/components/FillBlankQuestion';
@@ -13,6 +13,11 @@ import { SentenceBuilderQuestion } from '@/components/SentenceBuilderQuestion';
 import { ListenFirstQuestion } from '@/components/ListenFirstQuestion';
 import { TomeCompanion, type TomeMood } from '@/components/TomeCompanion';
 import { gremlinForObjective, gremlinName, gremlinStrategyTip, type GremlinProfile } from '@/lib/data/gremlins';
+import {
+    availableStrategiesForQuestion,
+    type LinguisticStrategyId,
+    type LinguisticStrategyResult
+} from '@/lib/data/linguisticStrategies';
 import type {
     EvidenceHighlightPayload,
     ListenFirstPayload,
@@ -30,6 +35,8 @@ import {
     scaffoldDecisionMessage,
     type AdaptiveScaffoldDecision
 } from '@/lib/data/adaptiveScaffolding';
+import { StrategyPouch } from './StrategyPouch';
+import { isEliminatedOption } from './strategyElimination';
 
 interface BattleQuestionPanelProps {
     currentQuestion: Monster;
@@ -50,6 +57,19 @@ interface BattleQuestionPanelProps {
     selfConfidence?: LearningEventSelfConfidence;
     progressReward: LearningProgressReward | null;
     scaffoldDecision?: AdaptiveScaffoldDecision | null;
+    /**
+     * Strategy Pouch (P06). All optional: the panel behaves exactly as before when `onUseStrategy`
+     * is absent. `strategyUsed` is the first tool opened on this question, or `null` when the
+     * pouch stayed closed.
+     */
+    strategyUsed?: LinguisticStrategyId | null;
+    strategyResult?: LinguisticStrategyResult | null;
+    /** Options crossed out by `eliminate-trap`; matching choices and fix options are struck through and disabled. */
+    eliminatedOptions?: readonly string[];
+    /** When provided (and no answer exists yet), the Strategy Pouch renders above the answer area. */
+    onUseStrategy?: (strategyId: LinguisticStrategyId) => void;
+    /** Speaks one echo-read candidate; omit to show the candidates as plain text. */
+    onSpeakSentence?: (text: string) => void;
     onToggleHint: () => void;
     onConfidenceChange: (confidence: LearningEventSelfConfidence) => void;
     onChoiceSelect: (index: number) => void;
@@ -80,6 +100,11 @@ export function BattleQuestionPanel({
     selfConfidence,
     progressReward,
     scaffoldDecision = null,
+    strategyUsed = null,
+    strategyResult = null,
+    eliminatedOptions = [],
+    onUseStrategy,
+    onSpeakSentence,
     onToggleHint,
     onConfidenceChange,
     onChoiceSelect,
@@ -142,6 +167,14 @@ export function BattleQuestionPanel({
     const distractorCoaching = learnerWrongAnswer
         ? lookupDistractorFeedback(currentQuestion.distractorFeedback, learnerWrongAnswer, uiLanguage)
         : null;
+    // Independent strategy praise (P06): a warm, honest note ONLY when tools were on the table,
+    // the answer was right, and neither a tool nor the hint was opened. Any guided clue
+    // (tool or hint) keeps the evidence `supported` and stays silent here.
+    const independentStrategyWin = showResult
+        && isCorrect
+        && !strategyUsed
+        && !showHint
+        && availableStrategiesForQuestion(currentQuestion).length > 0;
 
     // Lumi + Gremlin integration (T07): a curious nudge before answering, and
     // specific strategy praise / warm repair encouragement in the feedback drawer.
@@ -186,6 +219,9 @@ export function BattleQuestionPanel({
         <div className="grid grid-cols-1 gap-3">
             {currentQuestion.options.map((option, index) => {
                 const clarityDisabled = !!(clarityEffect && clarityEffect.questionId === currentQuestion.id && clarityEffect.hiddenOptions.includes(index));
+                // Crossed out by the Strategy Pouch's `eliminate-trap`: disabled, struck through, and
+                // labelled in words (never colour alone).
+                const eliminated = isEliminatedOption(option, eliminatedOptions);
                 return (
                     <motion.button
                         key={index}
@@ -193,7 +229,8 @@ export function BattleQuestionPanel({
                         animate={{ x: 0, opacity: 1 }}
                         transition={{ delay: index * 0.1 }}
                         onClick={() => onChoiceSelect(index)}
-                        disabled={showResult || clarityDisabled}
+                        disabled={showResult || clarityDisabled || eliminated}
+                        data-eliminated={eliminated ? 'true' : undefined}
                         className={cn(
                             "w-full p-4 rounded-xl border-2 text-left font-medium transition-all relative overflow-hidden group hover:shadow-md hover:scale-[1.02]",
                             clarityDisabled && "opacity-40 pointer-events-none grayscale",
@@ -201,14 +238,23 @@ export function BattleQuestionPanel({
                                 ? isCorrect
                                     ? "border-green-500 bg-green-500/10 text-green-500 shadow-[0_0_15px_rgba(34,197,94,0.3)]"
                                     : "border-destructive bg-destructive/10 text-destructive shadow-[0_0_15px_rgba(239,68,68,0.3)]"
-                                : "border-border bg-card hover:border-primary hover:bg-primary/5"
+                                : eliminated
+                                    ? "border-border bg-secondary/70 hover:border-border hover:bg-secondary/70 hover:shadow-none hover:scale-100 cursor-not-allowed"
+                                    : "border-border bg-card hover:border-primary hover:bg-primary/5"
                         )}
                     >
-                        <div className="flex items-center justify-between relative z-10">
-                            <span className="text-lg">{option}</span>
-                            {selectedOption === index && (
-                                isCorrect ? <Sword className="w-5 h-5 animate-bounce" /> : <Shield className="w-5 h-5 animate-pulse" />
-                            )}
+                        <div className="flex items-center justify-between gap-2 relative z-10">
+                            <span className={cn('text-lg', eliminated && 'text-foreground line-through decoration-2 decoration-foreground')}>{option}</span>
+                            <span className="flex shrink-0 items-center gap-2">
+                                {eliminated && (
+                                    <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-secondary-foreground">
+                                        {t.battle.strategyPouch.eliminatedLabel}
+                                    </span>
+                                )}
+                                {selectedOption === index && (
+                                    isCorrect ? <Sword className="w-5 h-5 animate-bounce" /> : <Shield className="w-5 h-5 animate-pulse" />
+                                )}
+                            </span>
                         </div>
                     </motion.button>
                 );
@@ -375,6 +421,20 @@ export function BattleQuestionPanel({
                     )}
                 </AnimatePresence>
 
+                {/* Strategy Pouch (P06): calm tools above the answer area, only before answering. */}
+                {!showResult && onUseStrategy && (
+                    <StrategyPouch
+                        question={currentQuestion}
+                        language={uiLanguage}
+                        t={t}
+                        showResult={showResult}
+                        strategyResult={strategyResult}
+                        eliminatedOptions={eliminatedOptions}
+                        onUseStrategy={onUseStrategy}
+                        onSpeakSentence={onSpeakSentence}
+                    />
+                )}
+
                 {evidencePayload && choiceGrid ? (
                     <EvidenceHighlightQuestion
                         payload={evidencePayload}
@@ -394,6 +454,7 @@ export function BattleQuestionPanel({
                         supportLevel={currentQuestion.supportLevel}
                         showResult={showResult}
                         isCorrect={isCorrect}
+                        eliminatedOptions={eliminatedOptions}
                         onAnswer={onTypingAnswer}
                     />
                 ) : sentenceBuildPayload ? (
@@ -472,6 +533,15 @@ export function BattleQuestionPanel({
                                     </span>
                                     {companionLine}
                                 </p>
+                                {independentStrategyWin && (
+                                    <p
+                                        className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-800 dark:text-emerald-200"
+                                        data-testid="independent-strategy-praise"
+                                    >
+                                        <Award className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                        {t.battle.strategyPouch.independentPraise}
+                                    </p>
+                                )}
                                 <div className="mb-3 grid gap-2 text-sm sm:grid-cols-2">
                                     {!isCorrect && learnerWrongAnswer && (
                                         <p className="rounded-xl bg-background/60 px-3 py-2" data-testid="learner-wrong-answer">
