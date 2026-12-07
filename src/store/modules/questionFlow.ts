@@ -172,6 +172,12 @@ export const buildImmediateRepairQuestion = (
         attemptKind: 'practice',
         causeTag: question.causeTag,
         isImmediateRepair: true,
+        // Preserve the construct identity (P04): when this repair succeeds, the
+        // Twin Verification Check picker needs the exact equivalence group and the
+        // original context to avoid, so the twin is a strictly new instance.
+        equivalenceGroup: question.equivalenceGroup,
+        itemFamilyId: question.itemFamilyId,
+        contextId: question.contextId,
         sourceContextSpan: repairSourceContextSpan(question),
         learningRunId: question.learningRunId,
         learningRunNodeId: question.learningRunNodeId,
@@ -340,6 +346,35 @@ function spreadAdjacentSameTarget(tail: Monster[], preceding?: Monster): Monster
     return next;
 }
 
+/**
+ * Twin Verification Checks (P04) are scheduled at a fixed delay from the repair
+ * they verify, so priority sorting must leave them anchored at their index.
+ * Their positions are captured before anything moves; the other upcoming items
+ * are sorted and spread into the remaining slots.
+ */
+function anchorTwinRepairChecks(
+    tail: Monster[],
+    head: Monster[],
+    compare: (a: Monster, b: Monster) => number
+): Monster[] {
+    const anchored = new Map<number, Monster>();
+    tail.forEach((question, index) => {
+        if (question.isTwinRepairCheck) anchored.set(index, question);
+    });
+
+    const movable = tail.filter((question) => !question.isTwinRepairCheck);
+    movable.sort(compare);
+    const sorted = spreadAdjacentSameTarget(movable, head[head.length - 1]);
+
+    const next: Monster[] = [];
+    let cursor = 0;
+    for (let index = 0; index < tail.length; index += 1) {
+        const twin = anchored.get(index);
+        next.push(twin ?? sorted[cursor++]);
+    }
+    return next;
+}
+
 export const reorderQuestionsBySkill = (
     questions: Monster[],
     currentIndex: number,
@@ -351,8 +386,13 @@ export const reorderQuestionsBySkill = (
     if (currentIndex >= questions.length - 1) return questions;
     const head = questions.slice(0, currentIndex + 1);
     const tail = [...questions.slice(currentIndex + 1)];
-    tail.sort((a, b) => computeSkillPriority(b, stats, masteryBySkill, reviewRiskBySkill, recentMistakeBySkill) -
-        computeSkillPriority(a, stats, masteryBySkill, reviewRiskBySkill, recentMistakeBySkill));
+    const byPriorityDesc = (a: Monster, b: Monster) =>
+        computeSkillPriority(b, stats, masteryBySkill, reviewRiskBySkill, recentMistakeBySkill) -
+        computeSkillPriority(a, stats, masteryBySkill, reviewRiskBySkill, recentMistakeBySkill);
+    if (tail.some((question) => question.isTwinRepairCheck)) {
+        return [...head, ...anchorTwinRepairChecks(tail, head, byPriorityDesc)];
+    }
+    tail.sort(byPriorityDesc);
     return [...head, ...spreadAdjacentSameTarget(tail, head[head.length - 1])];
 };
 
@@ -397,6 +437,7 @@ export function applyAdaptiveScaffoldDecision(
             index >= futureStart &&
             !question.isBoss &&
             !question.isImmediateRepair &&
+            !question.isTwinRepairCheck &&
             hasSameLearningTarget(question, currentQuestion) &&
             (question.attemptKind === 'transfer' || question.supportLevel === 0)
         );
@@ -405,14 +446,20 @@ export function applyAdaptiveScaffoldDecision(
 
         const next = [...questions];
         const [transferQuestion] = next.splice(transferIndex, 1);
-        next.splice(futureStart, 0, transferQuestion);
+        // A Twin Verification Check keeps its scheduled delay; the promoted item goes after it.
+        let insertAt = futureStart;
+        while (next[insertAt]?.isTwinRepairCheck) insertAt += 1;
+        next.splice(insertAt, 0, transferQuestion);
         return next;
     }
 
+    // A Twin Verification Check keeps its reviewed support level 1: it is a fixed
+    // verification probe, not a candidate for fading or stepping up support.
     const targetIndex = questions.findIndex((question, index) =>
         index >= futureStart &&
         !question.isBoss &&
         !question.isImmediateRepair &&
+        !question.isTwinRepairCheck &&
         question.attemptKind !== 'transfer' &&
         question.supportLevel !== 0 &&
         hasSameLearningTarget(question, currentQuestion)

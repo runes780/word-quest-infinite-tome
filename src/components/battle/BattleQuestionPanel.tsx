@@ -108,6 +108,11 @@ export function BattleQuestionPanel({
     const repairLabel = currentQuestion.isImmediateRepair
         ? (uiLanguage === 'zh' ? '补救反击' : 'Counter-Attack')
         : null;
+    // Twin Verification Check (P04): a quiet, encouraging marker for the delayed sibling
+    // that re-checks the rule in a new sentence. It is ordinary practice, never a probe label.
+    const twinRepairLabel = currentQuestion.isTwinRepairCheck
+        ? t.battle.twinRepairBadge
+        : null;
     const collectSelfConfidence = shouldCollectSelfConfidence(
         currentQuestion.attemptKind,
         currentQuestion.questionMode || 'choice'
@@ -302,6 +307,14 @@ export function BattleQuestionPanel({
                     {repairLabel && (
                         <span className="rounded-full border border-orange-500/30 bg-orange-500/10 px-3 py-1 text-xs font-black uppercase tracking-wide text-orange-600 dark:text-orange-300">
                             {repairLabel}
+                        </span>
+                    )}
+                    {twinRepairLabel && (
+                        <span
+                            className="rounded-full border border-teal-500/30 bg-teal-500/10 px-3 py-1 text-xs font-bold tracking-wide text-teal-700 dark:text-teal-300"
+                            data-testid="twin-repair-badge"
+                        >
+                            {twinRepairLabel}
                         </span>
                     )}
                 </div>

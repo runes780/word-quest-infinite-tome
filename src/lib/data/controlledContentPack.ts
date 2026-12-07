@@ -335,6 +335,15 @@ export const CONTROLLED_CONTENT_ITEMS: ControlledContentItem[] = FAMILIES.flatMa
     }))
 );
 
+/**
+ * Every reviewed `practice` item of the controlled pack as `Monster`s. Twin
+ * Verification Checks (P04) draw from this pool when no teacher unit pack is
+ * active; the picker applies its own practice-only and unused-item filters.
+ */
+export function getControlledPracticePool(): ControlledContentItem[] {
+    return CONTROLLED_CONTENT_ITEMS.filter((item) => item.variantRole === 'practice');
+}
+
 export function getControlledPracticeItems(objectiveId: LearningObjectiveId, limit = 3): ControlledContentItem[] {
     return CONTROLLED_CONTENT_ITEMS
         .filter((item) => item.learningObjectiveId === objectiveId && item.variantRole === 'practice')

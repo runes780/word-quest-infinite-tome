@@ -105,6 +105,67 @@ describe('BattleQuestionPanel learning metadata', () => {
 
         expect(screen.getByText('迁移检查')).toBeInTheDocument();
         expect(screen.getByText('补救反击')).toBeInTheDocument();
+        expect(screen.queryByTestId('twin-repair-badge')).not.toBeInTheDocument();
+    });
+
+    test('marks a Twin Verification Check with a subtle bilingual badge and never confuses it with a repair or transfer', () => {
+        const twinQuestion: Monster = {
+            ...bossQuestion,
+            isBoss: false,
+            bossStage: undefined,
+            bossTotalStages: undefined,
+            difficulty: 'medium',
+            supportLevel: 1,
+            attemptKind: 'practice',
+            assessmentRole: 'practice',
+            isImmediateRepair: false,
+            isTwinRepairCheck: true,
+            repairedFromContextId: 'ctx_original'
+        };
+        const renderTwin = (language: 'en' | 'zh') =>
+            render(
+                <BattleQuestionPanel
+                    currentQuestion={twinQuestion}
+                    t={language === 'zh' ? translations.zh as unknown as (typeof translations)['en'] : translations.en}
+                    language={language}
+                    ttsEnabled={false}
+                    showHint={false}
+                    showResult={false}
+                    selectedOption={null}
+                    isCorrect={false}
+                    resultMessage=""
+                    currentMonsterHp={1}
+                    bossShieldProgress={0}
+                    bossComboThreshold={2}
+                    clarityEffect={null}
+                    selfConfidence={undefined}
+                    progressReward={null}
+                    onToggleHint={jest.fn()}
+                    onConfidenceChange={jest.fn()}
+                    onChoiceSelect={jest.fn()}
+                    onTypingAnswer={jest.fn()}
+                    onFillBlankAnswer={jest.fn()}
+                    onVoiceAnswer={jest.fn()}
+                    onSpeakQuestion={jest.fn()}
+                    onSpeakExplanation={jest.fn()}
+                    onOpenMentor={jest.fn()}
+                    onNext={jest.fn()}
+                />
+            );
+
+        const { unmount } = renderTwin('en');
+        const badge = screen.getByTestId('twin-repair-badge');
+        expect(badge).toHaveTextContent('Rule Check · New Sentence');
+        // It is an ordinary practice moment: no repair or transfer framing.
+        expect(screen.queryByText('Counter-Attack')).not.toBeInTheDocument();
+        expect(screen.queryByText('Transfer Check')).not.toBeInTheDocument();
+        expect(screen.getByText('Basic Past Tense')).toBeInTheDocument();
+        unmount();
+
+        renderTwin('zh');
+        expect(screen.getByTestId('twin-repair-badge')).toHaveTextContent('规则复核 · 新句子');
+        expect(screen.queryByText('补救反击')).not.toBeInTheDocument();
+        expect(screen.queryByText('迁移检查')).not.toBeInTheDocument();
     });
 
     test('announces answer feedback as one polite status update', () => {

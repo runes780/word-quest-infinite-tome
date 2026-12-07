@@ -397,3 +397,123 @@ describe('task contract threading in the question flow', () => {
         expect(question.learningObjectiveId).toBe('pronoun_reference');
     });
 });
+
+describe('twin verification checks in the question flow (P04)', () => {
+    const visited = applyQuestionDefaults({
+        id: 90,
+        type: 'grammar',
+        question: 'Yesterday, Mia ___ (visit) the clockwork library. Choose the correct past-tense verb.',
+        options: ['visited', 'visits', 'visit', 'visiting'],
+        correct_index: 0,
+        explanation: 'Yesterday signals the past, so visited is correct.',
+        skillTag: 'past_tense:regular_ed',
+        difficulty: 'medium',
+        questionMode: 'choice',
+        correctAnswer: 'visited',
+        learningObjectiveId: 'past_tense_basic',
+        sourceContextSpan: 'Yesterday, Mia visited the clockwork library.',
+        itemFamilyId: 'family_past_regular_visited',
+        contextId: 'golden_past_visited_context_1',
+        equivalenceGroup: 'equiv_past_regular_ed'
+    });
+
+    test('an immediate repair preserves the construct identity so the twin picker knows what to verify and avoid', () => {
+        const repair = buildImmediateRepairQuestion(visited, 'visits', 1);
+
+        expect(repair.isImmediateRepair).toBe(true);
+        expect(repair.itemFamilyId).toBe(visited.itemFamilyId);
+        expect(repair.contextId).toBe(visited.contextId);
+        expect(repair.equivalenceGroup).toBe(visited.equivalenceGroup);
+        expect(repair.isTwinRepairCheck).toBeUndefined();
+    });
+
+    const twin = applyQuestionDefaults({
+        ...visited,
+        id: 2_000_001,
+        question: 'Yesterday, Ava ___ (visit) the map room. Which verb completes the sentence?',
+        contextId: 'golden_past_visited_context_2',
+        supportLevel: 1,
+        attemptKind: 'practice',
+        isImmediateRepair: false,
+        isTwinRepairCheck: true
+    });
+    const filler = (id: number, skillTag: string) => applyQuestionDefaults({
+        ...visited,
+        id,
+        question: `Filler ${id}`,
+        skillTag,
+        learningObjectiveId: skillTag.startsWith('vocab') ? 'vocab_context_meaning' : visited.learningObjectiveId,
+        contextId: `ctx_filler_${id}`,
+        itemFamilyId: `family_filler_${id}`,
+        equivalenceGroup: `equiv_filler_${id}`
+    });
+
+    test('reordering keeps a scheduled twin anchored at its index while the rest of the tail sorts around it', () => {
+        // Mastery pressure: a "new" vocab skill outscores the consolidated past-tense items, so a
+        // plain sort would pull the filler ahead of the twin.
+        const low = filler(91, 'past_tense:regular_ed');
+        const high = filler(92, 'vocab:other');
+        const questions = [visited, low, twin, high];
+        const stats = { 'past_tense:regular_ed': { correct: 5, total: 5 } };
+
+        const reordered = reorderQuestionsBySkill(questions, 0, stats, {}, {}, {});
+
+        expect(reordered[0].id).toBe(visited.id);
+        expect(reordered[2].id).toBe(twin.id);
+        expect(reordered[1].id).toBe(high.id);
+        expect(reordered[3].id).toBe(low.id);
+    });
+
+    test('a fade decision skips the twin and lands on the next ordinary same-target item', () => {
+        const later = applyQuestionDefaults({ ...visited, id: 93, question: 'Two days ago, Leo ___ (visit) the garden.', contextId: 'ctx_93' });
+        const decision = {
+            transition: 'fade' as const,
+            reason: 'stable-success' as const,
+            nextSupportLevel: 2 as const,
+            nextAttemptKind: 'practice' as const,
+            evidence: {
+                recentAttempts: 2, recentCorrect: 2, recentHintUses: 0, consecutiveWrong: 0,
+                consecutiveNoHintSuccessesAtLevel: 2, transferAttempts: 0, transferCorrect: 0
+            }
+        };
+
+        const adapted = applyAdaptiveScaffoldDecision([visited, twin, later], 0, visited, decision);
+
+        expect(adapted[1]).toEqual(twin);
+        expect(adapted[1].supportLevel).toBe(1);
+        expect(adapted[2]).toEqual(expect.objectContaining({ supportLevel: 2 }));
+    });
+
+    test('a transfer promotion never relabels or moves a twin check', () => {
+        const transferItem = applyQuestionDefaults({
+            ...visited,
+            id: 94,
+            question: 'Last weekend, Ava ___ (go) to the museum. Choose the correct past-tense verb.',
+            options: ['went', 'go', 'goes', 'going'],
+            correctAnswer: 'went',
+            skillTag: 'past_tense:irregular_went',
+            supportLevel: 0,
+            attemptKind: 'transfer',
+            contextId: 'ctx_94'
+        });
+        const decision = {
+            transition: 'transfer' as const,
+            reason: 'transfer-ready' as const,
+            nextSupportLevel: 0 as const,
+            nextAttemptKind: 'transfer' as const,
+            evidence: {
+                recentAttempts: 2, recentCorrect: 2, recentHintUses: 0, consecutiveWrong: 0,
+                consecutiveNoHintSuccessesAtLevel: 2, transferAttempts: 0, transferCorrect: 0
+            }
+        };
+
+        const adapted = applyAdaptiveScaffoldDecision([visited, twin, transferItem], 0, visited, decision);
+
+        expect(adapted[0].id).toBe(visited.id);
+        expect(adapted[1].id).toBe(twin.id);
+        expect(adapted[1].attemptKind).toBe('practice');
+        expect(adapted[1].supportLevel).toBe(1);
+        expect(adapted[1].isTwinRepairCheck).toBe(true);
+        expect(adapted[2].id).toBe(transferItem.id);
+    });
+});

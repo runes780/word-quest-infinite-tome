@@ -93,6 +93,16 @@ import type { QuestionInteractionPayload } from '@/lib/data/questionInteractions
 import type { DistractorFeedbackMap } from '@/lib/data/distractorFeedback';
 import type { ObjectiveClassificationStatus } from '@/lib/data/learningObjectives';
 import { evidenceStrengthForAttempt } from '@/lib/data/learningEvidenceContract';
+import {
+    buildTwinRepairQuestion,
+    insertTwinRepairIntoQueue,
+    isTwinRepairSchedulingAllowed,
+    nextTwinRepairIdSeed,
+    selectTwinRepairCandidate
+} from '@/lib/data/twinRepair';
+import { getActiveUnitPack } from '@/lib/data/learningRunAdapter';
+import { unitPackToMonsters } from '@/lib/data/unitPack';
+import { getControlledPracticePool } from '@/lib/data/controlledContentPack';
 import { createCombatSlice } from '@/store/slices/combatSlice';
 import { createLearningSlice } from '@/store/slices/learningSlice';
 import { createEconomySlice } from '@/store/slices/economySlice';
@@ -221,6 +231,10 @@ export interface Monster {
     attemptKind?: AttemptKind;
     causeTag?: string;
     isImmediateRepair?: boolean;
+    /** Twin Verification Check (P04): a delayed-in-session sibling scheduled after a successful repair. */
+    isTwinRepairCheck?: boolean;
+    /** Local runtime metadata for a twin check: the context of the repair it verifies. Never persisted. */
+    repairedFromContextId?: string;
     bossStage?: number;
     bossTotalStages?: number;
     sourceContextSpan?: string;
@@ -290,6 +304,68 @@ export const computeSkillPriority = computeSkillPriorityFromModule;
 
 export const BOSS_COMBO_THRESHOLD = 2;
 const LEARNING_RUN_DUPLICATE_EVIDENCE_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Twin Verification Checks (P04) draw only from the teacher's active reviewed pack
+ * (pack sovereignty); with no pack loaded they fall back to the reviewed controlled
+ * content. Measurement items are filtered out by the picker itself.
+ */
+function buildTwinRepairCandidatePool(): Monster[] {
+    const activePack = getActiveUnitPack();
+    return activePack ? unitPackToMonsters(activePack) : getControlledPracticePool();
+}
+
+/** Re-asserts the twin contract after session metadata is applied, so it stays a level-1 practice item. */
+function withTwinRepairContract(question: Monster): Monster {
+    return {
+        ...question,
+        isTwinRepairCheck: true,
+        isImmediateRepair: false,
+        assessmentRole: 'practice',
+        attemptKind: 'practice',
+        supportLevel: 1
+    };
+}
+
+interface TwinRepairSchedulingArgs {
+    currentQuestion: Monster;
+    /** The session queue after combat and scaffold decisions for this answer. */
+    questions: Monster[];
+    currentIndex: number;
+    sessionSource: LearningEventSource;
+    masteryBySkill: Record<string, SkillMasteryRecord>;
+    hasActiveLearningRun: boolean;
+}
+
+/**
+ * After a successful immediate repair, schedules one unused practice sibling of the
+ * same construct a couple of steps later. Pure with respect to the store: returns the
+ * (possibly unchanged) queue. Returns the input queue unchanged when a bound applies.
+ */
+function scheduleTwinVerificationCheck(args: TwinRepairSchedulingArgs): { questions: Monster[]; twinRepairQueued: boolean } {
+    const { currentQuestion, questions, currentIndex, sessionSource, masteryBySkill, hasActiveLearningRun } = args;
+    if (!isTwinRepairSchedulingAllowed({ currentQuestion, questions, hasActiveLearningRun })) {
+        return { questions, twinRepairQueued: false };
+    }
+
+    const candidate = selectTwinRepairCandidate({
+        repairedQuestion: currentQuestion,
+        sessionQuestions: questions,
+        candidatePool: buildTwinRepairCandidatePool()
+    });
+    if (!candidate) return { questions, twinRepairQueued: false };
+
+    const seed = nextTwinRepairIdSeed(questions, candidate);
+    const twin = withTwinRepairContract(applyLearningMetadataForSource(
+        buildTwinRepairQuestion(candidate, currentQuestion, seed),
+        sessionSource,
+        masteryBySkill[getSkillKey(candidate)]
+    ));
+    return {
+        questions: insertTwinRepairIntoQueue(questions, currentIndex, twin),
+        twinRepairQueued: true
+    };
+}
 
 const masteryBonusByState: Record<MasteryState, { xp: number; gold: number }> = {
     new: { xp: 0, gold: 0 },
@@ -390,6 +466,8 @@ export interface GameState {
         isCritical: boolean;
         isSuperEffective: boolean;
         repairQueued?: boolean;
+        /** True when a Twin Verification Check was scheduled further along the queue (P04). */
+        twinRepairQueued?: boolean;
         feedbackFocus?: string;
         progressReward: LearningProgressReward | null;
         scaffoldDecision: AdaptiveScaffoldDecision;
@@ -584,6 +662,7 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
         let isCritical = false;
         let isSuperEffective = false; // Simplified for now
         let repairQueued = false;
+        let twinRepairQueued = false;
         let nextBossShieldProgress = bossShieldProgress;
         let nextMonsterHp = currentMonsterHp;
 
@@ -603,6 +682,17 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
                 currentQuestion,
                 scaffoldDecision
             );
+            // Delayed-in-session verification (P04): after a successful repair, an unused
+            // practice sibling of the same construct is inserted two steps further on.
+            const twinSchedule = scheduleTwinVerificationCheck({
+                currentQuestion,
+                questions: adaptedQuestions,
+                currentIndex,
+                sessionSource,
+                masteryBySkill,
+                hasActiveLearningRun: Boolean(activeLearningRun)
+            });
+            twinRepairQueued = twinSchedule.twinRepairQueued;
             const combatOutcome = resolveCorrectCombat({
                 playerStats,
                 currentMonsterHp,
@@ -650,7 +740,7 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
                     gold: playerStats.gold + goldGain
                 },
                 skillStats: updatedSkillStats,
-                questions: adaptedQuestions,
+                questions: twinSchedule.questions,
                 bossShieldProgress: nextBossShieldProgress,
                 recentMistakeBySkill: {
                     ...recentMistakeBySkill,
@@ -849,6 +939,7 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
             isCritical,
             isSuperEffective,
             repairQueued,
+            ...(twinRepairQueued ? { twinRepairQueued: true } : {}),
             feedbackFocus: repairQueued ? 'immediate_repair' : undefined,
             progressReward,
             scaffoldDecision
