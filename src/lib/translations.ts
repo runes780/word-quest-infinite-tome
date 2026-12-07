@@ -204,6 +204,23 @@ export const translations = {
             correct: "Correct",
             offlineAnalysis: "Connection weak – showing local skill summary instead."
         },
+        storyChapter: {
+            eyebrow: "Restored Storybook",
+            progress: "{restored}/{total} pages restored",
+            pagesLabel: "Story pages",
+            pageTab: "Page {number}",
+            pageRestored: "Restored",
+            pageFogged: "Still foggy",
+            listen: "Listen to My Restored Story",
+            stop: "Stop Listening",
+            showTranslation: "Peek at the Chinese",
+            hideTranslation: "Hide the Chinese",
+            foggedTitle: "Page {number} is still under fog",
+            foggedBody: "Keep exploring to clear the fog on Page {number}",
+            allRestoredNote: "Every page of this chapter is restored. Enjoy the whole story!",
+            partialNote: "Each correct answer helps light another page.",
+            noneRestoredNote: "The story is waiting. One correct answer lights the first page."
+        },
         mentor: {
             title: "Tactical Advisor Online",
             analyzing: "Analyzing combat data...",
@@ -664,6 +681,23 @@ export const translations = {
             revengeComplete: "复仇完成！干得好！",
             revengeReady: "新的作战情报已就绪。",
             noKey: "缺少 API 密钥，请先前往设置连接。"
+        },
+        storyChapter: {
+            eyebrow: "修复的故事书",
+            progress: "已修复 {restored}/{total} 页",
+            pagesLabel: "故事页码",
+            pageTab: "第 {number} 页",
+            pageRestored: "已修复",
+            pageFogged: "还有迷雾",
+            listen: "听读我修复的故事",
+            stop: "停止朗读",
+            showTranslation: "看一眼中文",
+            hideTranslation: "收起中文",
+            foggedTitle: "第 {number} 页还被迷雾笼罩",
+            foggedBody: "继续探索就能驱散第 {number} 页的迷雾",
+            allRestoredNote: "这一章的每一页都修复好了，好好享受整个故事吧！",
+            partialNote: "每次答对都会点亮新的一页。",
+            noneRestoredNote: "故事正在等你。答对一题，就能点亮第一页。"
         },
         notebook: {
             open: "打开错题本",

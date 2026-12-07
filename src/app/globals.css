@@ -322,6 +322,68 @@
 }
 
 /* ---------------------------------------------------------------------------
+   Storybook scene palette (StoryChapterCard, Pedagogy V2 / P07)
+   The illustration wrapper carries data-restored; the palette custom properties
+   below flip the whole inline-SVG scene between warm-illuminated and fogged.
+   Classes are used instead of fill="var(...)" because presentation attributes
+   do not resolve custom properties consistently across browsers.
+   --------------------------------------------------------------------------- */
+.story-scene[data-restored='true'] {
+  --sc-sky: #3b2a52;
+  --sc-sky-2: #5a3f78;
+  --sc-glow: #ffd98a;
+  --sc-gold: #f5b942;
+  --sc-brass: #c8873a;
+  --sc-silver: #eef0fa;
+  --sc-ink: #1e1530;
+  --sc-stone: #6d5a8a;
+  --sc-window: #ffe9a8;
+  --sc-fog: #ffffff;
+}
+
+.story-scene[data-restored='false'] {
+  --sc-sky: #cfd3de;
+  --sc-sky-2: #e3e5ec;
+  --sc-glow: #f4f5f8;
+  --sc-gold: #b7bcc9;
+  --sc-brass: #a9aebd;
+  --sc-silver: #dde0e8;
+  --sc-ink: #7c8093;
+  --sc-stone: #9ea2b3;
+  --sc-window: #c8ccd7;
+  --sc-fog: #ffffff;
+}
+
+/* Dark theme: fog goes slate instead of glaring white, so a restored page still reads as the lit one. */
+.dark .story-scene[data-restored='false'] {
+  --sc-sky: #2b2f3d;
+  --sc-sky-2: #3a3f50;
+  --sc-glow: #4b5168;
+  --sc-gold: #5c6380;
+  --sc-brass: #4e546c;
+  --sc-silver: #7b82a0;
+  --sc-ink: #15171f;
+  --sc-stone: #3f4456;
+  --sc-window: #565c73;
+  --sc-fog: #9aa3bd;
+}
+
+.story-scene-sky { fill: var(--sc-sky); }
+.story-scene-sky-2 { fill: var(--sc-sky-2); }
+.story-scene-glow { fill: var(--sc-glow); }
+.story-scene-gold { fill: var(--sc-gold); }
+.story-scene-brass { fill: var(--sc-brass); }
+.story-scene-silver { fill: var(--sc-silver); }
+.story-scene-ink { fill: var(--sc-ink); }
+.story-scene-stone { fill: var(--sc-stone); }
+.story-scene-window { fill: var(--sc-window); }
+.story-scene-stroke-ink { stroke: var(--sc-ink); }
+.story-scene-stroke-stone { stroke: var(--sc-stone); }
+.story-scene-stroke-silver { stroke: var(--sc-silver); }
+.story-scene-stop-glow { stop-color: var(--sc-glow); }
+.story-scene-fog { fill: var(--sc-fog); }
+
+/* ---------------------------------------------------------------------------
    Marquee — Infinite scroll for tech stack display
    --------------------------------------------------------------------------- */
 @keyframes marquee-left {

@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { PracticePlan } from '@/lib/data/dailyPracticePlan';
+import { GOLDEN_UNIT_PACK } from '@/lib/data/goldenUnitPack';
+import type { ReviewedUnitPack } from '@/lib/data/unitPack';
 import {
     chooseLearningRunStrategy as applyStrategy,
     completeLearningRunEncounter,
@@ -18,6 +20,8 @@ const mockAbandonRun = jest.fn();
 const mockLoadLaunch = jest.fn();
 let mockRun: LearningRunState;
 let mockLanguage: 'en' | 'zh' = 'en';
+let mockTtsEnabled = false;
+let mockActivePack: ReviewedUnitPack | null = null;
 
 jest.mock('@/store/gameStore', () => {
     const hook = () => ({
@@ -33,11 +37,12 @@ jest.mock('@/store/gameStore', () => {
 });
 
 jest.mock('@/store/settingsStore', () => ({
-    useSettingsStore: () => ({ language: mockLanguage })
+    useSettingsStore: () => ({ language: mockLanguage, ttsEnabled: mockTtsEnabled })
 }));
 
 jest.mock('@/lib/data/learningRunAdapter', () => ({
-    loadLearningRunNodeLaunch: (...args: unknown[]) => mockLoadLaunch(...args)
+    loadLearningRunNodeLaunch: (...args: unknown[]) => mockLoadLaunch(...args),
+    getActiveUnitPack: () => mockActivePack
 }));
 
 const plan: PracticePlan = {
@@ -75,21 +80,23 @@ const successfulResult = {
     highConfidenceErrors: 0
 };
 
-function completeRun(): LearningRunState {
+function completeRun(result = successfulResult): LearningRunState {
     let run = createLearningRun(plan, { seed: 'complete-map', now: 100 });
     run = applyNodeSelection(run, selectableLearningRunNodes(run)[0].id, 110);
-    run = completeLearningRunEncounter(run, successfulResult, 120);
+    run = completeLearningRunEncounter(run, result, 120);
     run = applyStrategy(run, run.strategyOfferIds[0], 130);
     run = applyNodeSelection(run, selectableLearningRunNodes(run)[0].id, 140);
-    run = completeLearningRunEncounter(run, successfulResult, 150);
+    run = completeLearningRunEncounter(run, result, 150);
     run = applyNodeSelection(run, selectableLearningRunNodes(run)[0].id, 160);
-    return completeLearningRunEncounter(run, successfulResult, 170);
+    return completeLearningRunEncounter(run, result, 170);
 }
 
 describe('LearningRunMap', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         mockLanguage = 'en';
+        mockTtsEnabled = false;
+        mockActivePack = null;
         mockRun = createLearningRun(plan, { seed: 'map', now: 100 });
         mockSelectNode.mockImplementation((nodeId: string) => {
             mockRun = applyNodeSelection(mockRun, nodeId, 110);
@@ -265,6 +272,90 @@ describe('LearningRunMap', () => {
             expect(kidLabels.length).toBeGreaterThanOrEqual(2);
             kidLabels.forEach((label) => expect(label).toMatch(/[\u3400-\u9FFF]/));
             expect(screen.getByRole('status')).toHaveTextContent('选一条路线吧');
+        });
+    });
+
+    describe('restored storybook chapter (P07)', () => {
+        it('stays absent when no chapter-backed pack is active, even on a completed expedition', () => {
+            mockRun = completeRun();
+            render(<LearningRunMap />);
+            expect(screen.queryByTestId('story-chapter-card')).not.toBeInTheDocument();
+            cleanup();
+
+            // A pack without a registered chapter (same content, different id) must not borrow the Golden story.
+            mockActivePack = { ...GOLDEN_UNIT_PACK, packId: 'synthetic-pack-without-chapter' } as ReviewedUnitPack;
+            render(<LearningRunMap />);
+            expect(screen.queryByTestId('story-chapter-card')).not.toBeInTheDocument();
+            expect(screen.getByTestId('run-complete-companion')).toBeInTheDocument();
+        });
+
+        it('mounts the Golden chapter below Lumi\'s proud card on the completed summary', () => {
+            mockActivePack = GOLDEN_UNIT_PACK;
+            mockTtsEnabled = true;
+            mockRun = completeRun();
+
+            render(<LearningRunMap />);
+
+            const wrapper = screen.getByTestId('run-complete-story-chapter');
+            const card = screen.getByTestId('story-chapter-card');
+            expect(card).toHaveAttribute('data-export-private', 'true');
+            expect(wrapper).toContainElement(card);
+            const companion = screen.getByTestId('run-complete-companion');
+            expect(companion.compareDocumentPosition(wrapper) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            // Three encounters × one correct answer = 3 → two honest pages, never rounded up for free.
+            expect(screen.getByTestId('story-chapter-progress')).toHaveTextContent('2/5 pages restored');
+            expect(screen.getByTestId('story-chapter-listen')).toBeInTheDocument();
+            expect(screen.getByTestId('story-chapter-listen')).toHaveTextContent('Listen to My Restored Story');
+            // Existing summary selectors and copy are untouched.
+            expect(screen.getByRole('status')).toHaveTextContent('Page restored! You checked 3 clues.');
+            expect(screen.getByRole('button', { name: /save evidence and finish/i })).toBeInTheDocument();
+            expect(screen.getByText(/mastery still requires qualified independent/i)).toBeInTheDocument();
+        });
+
+        it('derives restored pages only from the run\'s honest correct-answer total', () => {
+            mockActivePack = GOLDEN_UNIT_PACK;
+            mockRun = completeRun({ ...successfulResult, correct: 2, total: 2 });
+            const { unmount } = render(<LearningRunMap />);
+            expect(screen.getByTestId('story-chapter-progress')).toHaveTextContent('5/5 pages restored');
+            expect(screen.queryByTestId('story-chapter-listen')).not.toBeInTheDocument();
+            unmount();
+
+            mockRun = completeRun({ ...successfulResult, correct: 0, total: 1, independentAttempts: 0 });
+            render(<LearningRunMap />);
+            expect(screen.getByTestId('story-chapter-progress')).toHaveTextContent('0/5 pages restored');
+            expect(screen.getByTestId('story-page-fogged')).toHaveTextContent('Keep exploring to clear the fog on Page 1');
+            expect(screen.queryByTestId('story-paragraph-en')).not.toBeInTheDocument();
+            expect(screen.queryByTestId('story-chapter-listen')).not.toBeInTheDocument();
+        });
+
+        it('never shows the chapter on an unfinished route', () => {
+            mockActivePack = GOLDEN_UNIT_PACK;
+            const route = createLearningRun(plan, { seed: 'map', now: 100 });
+            mockRun = route;
+            const { unmount } = render(<LearningRunMap />);
+            expect(screen.queryByTestId('story-chapter-card')).not.toBeInTheDocument();
+            unmount();
+
+            const selected = completeLearningRunEncounter(
+                applyNodeSelection(route, selectableLearningRunNodes(route)[0].id, 110),
+                successfulResult,
+                120
+            );
+            mockRun = selected;
+            render(<LearningRunMap />);
+            expect(screen.queryByTestId('story-chapter-card')).not.toBeInTheDocument();
+        });
+
+        it('renders the chapter in Chinese with the Narration setting respected', () => {
+            mockActivePack = GOLDEN_UNIT_PACK;
+            mockLanguage = 'zh';
+            mockRun = completeRun({ ...successfulResult, correct: 2, total: 2 });
+
+            render(<LearningRunMap />);
+
+            expect(screen.getByRole('heading', { level: 3, name: '失落的发条图书馆' })).toBeInTheDocument();
+            expect(screen.getByTestId('story-chapter-progress')).toHaveTextContent('已修复 5/5 页');
+            expect(screen.queryByTestId('story-chapter-listen')).not.toBeInTheDocument();
         });
     });
 });

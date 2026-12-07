@@ -1,6 +1,6 @@
 'use client';
 
-import { useGameStore, type UserAnswer } from '@/store/gameStore';
+import { useGameStore, type Monster, type UserAnswer } from '@/store/gameStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { createAIClient } from '@/lib/ai/providerClient';
 import { buildReportSystemPrompt, generateReportPrompt } from '@/lib/ai/prompts';
@@ -27,6 +27,9 @@ import { buildCalibrationSummary } from '@/lib/data/metacognitiveCalibration';
 import { buildLearningProgressRewardSummary } from '@/lib/data/learningProgressRewards';
 import { buildScaffoldFadingSummary } from '@/lib/data/adaptiveScaffolding';
 import type { LearningRunState } from '@/lib/data/learningRunEngine';
+import { deriveStoryChapterProgress, getStoryChapterForPack } from '@/lib/data/storyChapter';
+import { getActiveUnitPack } from '@/lib/data/learningRunAdapter';
+import { StoryChapterCard, storyChapterTranslations } from '@/components/StoryChapterCard';
 
 import { translations } from '@/lib/translations';
 
@@ -47,7 +50,7 @@ export function MissionReport() {
         returnToLearningRunMap,
         finishLearningRun
     } = useGameStore();
-    const { apiKey, apiProvider, model, language, setSettingsOpen } = useSettingsStore();
+    const { apiKey, apiProvider, model, language, ttsEnabled, setSettingsOpen } = useSettingsStore();
     const t = translations[language];
     const hasApiKey = Boolean(apiKey?.trim());
     const [analysis, setAnalysis] = useState<{ mvp_skill: string; weakness: string; advice: string; mistake_analysis?: string } | null>(null);
@@ -64,6 +67,14 @@ export function MissionReport() {
     const calibrationSummary = useMemo(() => buildCalibrationSummary(userAnswers), [userAnswers]);
     const progressRewardSummary = useMemo(() => buildLearningProgressRewardSummary(userAnswers), [userAnswers]);
     const scaffoldFadingSummary = useMemo(() => buildScaffoldFadingSummary(userAnswers), [userAnswers]);
+    // Restored Storybook (P07): purely cosmetic payoff for a chapter-backed pack. Pages come only from the
+    // honest correct-answer count of this session (zero correct = zero pages), and nothing here writes back.
+    const storyProgress = useMemo(() => {
+        if (userAnswers.length === 0) return null;
+        const chapter = getStoryChapterForPack(activeStoryPackId(questions));
+        if (!chapter) return null;
+        return deriveStoryChapterProgress(chapter, { restoredCount: userAnswers.filter((answer) => answer.isCorrect).length });
+    }, [questions, userAnswers]);
 
     useEffect(() => {
         if (historyLogged || questions.length === 0 || userAnswers.length === 0) return;
@@ -230,6 +241,17 @@ export function MissionReport() {
                             <div className="text-3xl font-mono font-bold text-foreground">{questions.length}</div>
                         </div>
                     </div>
+
+                    {storyProgress && (
+                        <div className="mb-8 text-left">
+                            <StoryChapterCard
+                                progress={storyProgress}
+                                language={language}
+                                t={storyChapterTranslations(language)}
+                                ttsEnabled={ttsEnabled}
+                            />
+                        </div>
+                    )}
 
                     {progressRewardSummary.countedRewards > 0 && (
                         <div className="mb-8 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5 text-left">
@@ -715,6 +737,16 @@ function LearningRunEncounterReport({
             </section>
         </motion.div>
     );
+}
+
+/** The pack a finished session belonged to: a pack item that was actually answered, else the pack the learner activated. */
+function activeStoryPackId(questions: Monster[]): string | undefined {
+    for (const question of questions) {
+        const candidate = question as { packId?: unknown; contentPackId?: unknown };
+        if (typeof candidate.packId === 'string' && candidate.packId) return candidate.packId;
+        if (typeof candidate.contentPackId === 'string' && candidate.contentPackId) return candidate.contentPackId;
+    }
+    return getActiveUnitPack()?.packId ?? undefined;
 }
 
 function ClosureTile({ title, value, detail }: { title: string; value: string; detail: string }) {

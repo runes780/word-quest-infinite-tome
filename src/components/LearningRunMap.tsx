@@ -32,12 +32,14 @@ import {
     type LearningRunState,
     type LearningRunStrategyId
 } from '@/lib/data/learningRunEngine';
-import { loadLearningRunNodeLaunch } from '@/lib/data/learningRunAdapter';
+import { getActiveUnitPack, loadLearningRunNodeLaunch } from '@/lib/data/learningRunAdapter';
+import { deriveStoryChapterProgress, getStoryChapterForPack, type StoryChapterProgress } from '@/lib/data/storyChapter';
 import { useGameStore } from '@/store/gameStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { cn } from '@/lib/utils';
 import { objectiveTitle } from '@/lib/data/learningObjectives';
 import { TomeCompanion } from '@/components/TomeCompanion';
+import { StoryChapterCard, storyChapterTranslations } from '@/components/StoryChapterCard';
 import { translations } from '@/lib/translations';
 
 const TYPE_STYLE: Record<LearningRunEncounterType, string> = {
@@ -193,7 +195,7 @@ export function LearningRunMap() {
         finishLearningRun,
         abandonLearningRun
     } = useGameStore();
-    const { language } = useSettingsStore();
+    const { language, ttsEnabled } = useSettingsStore();
     const isZh = language === 'zh';
     const [loadingNodeId, setLoadingNodeId] = useState<string | null>(null);
     const [launchError, setLaunchError] = useState<string | null>(null);
@@ -203,6 +205,14 @@ export function LearningRunMap() {
         () => activeLearningRun ? selectableLearningRunNodes(activeLearningRun) : [],
         [activeLearningRun]
     );
+    // Restored Storybook (P07): only the finished-expedition summary shows the chapter, and only when the
+    // active pack has one. Pages come from `summary.correct`, the honest correct-answer total of the run.
+    const storyProgress = useMemo<StoryChapterProgress | null>(() => {
+        if (!activeLearningRun || activeLearningRun.phase !== 'complete' || !activeLearningRun.summary) return null;
+        const chapter = getStoryChapterForPack(getActiveUnitPack()?.packId);
+        if (!chapter) return null;
+        return deriveStoryChapterProgress(chapter, { restoredCount: activeLearningRun.summary.correct });
+    }, [activeLearningRun]);
 
     if (!activeLearningRun) return null;
 
@@ -298,6 +308,16 @@ export function LearningRunMap() {
                         hideLabel
                     />
                 </div>
+                {storyProgress && (
+                    <div className="mb-5" data-testid="run-complete-story-chapter">
+                        <StoryChapterCard
+                            progress={storyProgress}
+                            language={isZh ? 'zh' : 'en'}
+                            t={storyChapterTranslations(isZh ? 'zh' : 'en')}
+                            ttsEnabled={ttsEnabled}
+                        />
+                    </div>
+                )}
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                     <EvidenceMetric label={isZh ? '支架练习' : 'Supported'} value={summary.supportedAttempts} />
                     <EvidenceMetric label={isZh ? '独立提取' : 'Independent'} value={summary.independentAttempts} />
