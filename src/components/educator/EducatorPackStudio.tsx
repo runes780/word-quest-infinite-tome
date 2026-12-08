@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useId, useMemo, useState } from 'react';
-import { Bug, Download, Ear, EyeOff, FileCheck2, Puzzle, Search, ShieldCheck, Wrench } from 'lucide-react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Bug, Download, Ear, EyeOff, FileCheck2, Pencil, Printer, Puzzle, Search, ShieldCheck, Wrench } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { translations } from '@/lib/translations';
 import {
@@ -14,6 +14,10 @@ import {
 } from '@/lib/data/unitPack';
 import { GOLDEN_UNIT_PACK, GOLDEN_UNIT_PACK_ID } from '@/lib/data/goldenUnitPack';
 import { STARTER_UNIT_PACKS } from '@/lib/data/starterUnitPacks';
+import { getStoryChapterForPack } from '@/lib/data/storyChapter';
+import { applyStudioItemDraft, buildPrintableWorksheet, type PrintableWorksheet, type StudioItemDraft } from '@/lib/data/printableWorksheet';
+import { StudioItemEditor } from './StudioItemEditor';
+import { PrintableWorksheetModal } from './PrintableWorksheetModal';
 import { getContentReviewQueue, isMeasurementApproved } from '@/lib/data/contentReview';
 import { gremlinForObjective, gremlinName, type GremlinProfile } from '@/lib/data/gremlins';
 import { objectiveTitle } from '@/lib/data/learningObjectives';
@@ -91,6 +95,11 @@ function formatCount(template: string, count: number): string {
     return template.replace('{count}', String(count));
 }
 
+/** Own-property lookup, so an authored id such as `constructor` can never shadow an edit map entry. */
+function editedItem(itemEdits: Record<string, UnitPackItem>, key: string): UnitPackItem | undefined {
+    return Object.prototype.hasOwnProperty.call(itemEdits, key) ? itemEdits[key] : undefined;
+}
+
 function triggerDownload(fileName: string, json: string): boolean {
     if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function' || typeof document === 'undefined') return false;
     const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
@@ -129,6 +138,11 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
     const [reviewItems, setReviewItems] = useState<StudioItem[]>([]);
     const [reviewsStatus, setReviewsStatus] = useState<'loading' | 'ready' | 'error'>('loading');
     const [build, setBuild] = useState<BuildResult | null>(null);
+    // Educator edits (P13), keyed by `StudioItem.key` so chapters and review items never collide; cleared with the chapter.
+    const [itemEdits, setItemEdits] = useState<Record<string, UnitPackItem>>({});
+    const [editingKey, setEditingKey] = useState<string | null>(null);
+    const [worksheetOpen, setWorksheetOpen] = useState(false);
+    const printButtonRef = useRef<HTMLButtonElement | null>(null);
 
     // Local approved questions are read lazily and never leave the device.
     useEffect(() => {
@@ -160,18 +174,59 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
         () => starterPack.items.map((item) => ({ key: `starter-${starterPack.packId}-${item.id}`, item })),
         [starterPack]
     );
-    const activeItems = source === 'golden' ? starterItems : reviewItems;
-    const enabledItems = activeItems.filter((entry) => !disabledKeys.has(entry.key));
+    const baseItems = source === 'golden' ? starterItems : reviewItems;
+    // Every downstream consumer (export, playtest, worksheet) sees the educator's saved edits.
+    const activeItems = useMemo<StudioItem[]>(
+        () => baseItems.map((entry) => {
+            const edited = editedItem(itemEdits, entry.key);
+            return edited && edited !== entry.item ? { ...entry, item: edited } : entry;
+        }),
+        [baseItems, itemEdits]
+    );
+    const enabledItems = useMemo(() => activeItems.filter((entry) => !disabledKeys.has(entry.key)), [activeItems, disabledKeys]);
 
-    /** Switching chapters is a fresh start: the new pack's own metadata, no stale toggles, no stale build. */
+    const worksheet = useMemo<PrintableWorksheet>(
+        () => buildPrintableWorksheet({
+            title: title.trim() || 'Untitled pack',
+            titleZh: titleZh.trim() || undefined,
+            gradeBand: gradeBand.trim() || undefined,
+            items: enabledItems.map((entry) => entry.item),
+            // Only the built-in chapters own a story; a teacher's own questions print without one.
+            chapter: source === 'golden' ? getStoryChapterForPack(starterPack.packId) : undefined,
+            language
+        }),
+        [title, titleZh, gradeBand, enabledItems, source, starterPack, language]
+    );
+
+    /** Switching chapters is a fresh start: the new pack's own metadata, no stale toggles, edits, or build. */
     const selectStarterPack = (pack: ReviewedUnitPack) => {
         setStarterPack(pack);
         setTitle(pack.title);
         setTitleZh(pack.titleZh ?? '');
         setGradeBand(pack.gradeBand ?? 'upper-primary');
         setDisabledKeys(new Set());
+        setItemEdits({});
+        setEditingKey(null);
         setBuild(null);
     };
+
+    /** Closes the open editor and hands focus back to the Edit button that opened it (the focused Save/Cancel button is about to unmount). */
+    const closeEditor = useCallback((itemId: string) => {
+        setEditingKey(null);
+        document.getElementById(`studio-edit-${itemId}`)?.focus();
+    }, []);
+
+    /** Saves an editor draft against the item the editor was opened on, so an authored `causeTag` survives a later edit. */
+    const saveItemEdit = (entry: StudioItem, draft: StudioItemDraft) => {
+        setItemEdits((previous) => ({ ...previous, [entry.key]: applyStudioItemDraft(entry.item, draft) }));
+        setBuild(null);
+        closeEditor(entry.item.id);
+    };
+
+    const closeWorksheet = useCallback(() => {
+        setWorksheetOpen(false);
+        printButtonRef.current?.focus();
+    }, []);
 
     const toggleKey = (key: string) => {
         setDisabledKeys((previous) => {
@@ -223,7 +278,7 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                     <button
                         key={value}
                         type="button"
-                        onClick={() => { setSource(value); setBuild(null); }}
+                        onClick={() => { setSource(value); setBuild(null); setEditingKey(null); }}
                         aria-pressed={source === value}
                         className={cn(
                             'inline-flex min-h-[44px] items-center gap-2 rounded-xl border-2 px-4 py-2 text-sm font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
@@ -324,43 +379,85 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                     const kindCopy = kind ? KIND_LABEL[kind] : undefined;
                     const KindIcon = kindCopy?.icon ?? EyeOff;
                     const gremlin = gremlinFor(entry.item);
+                    const editing = editingKey === entry.key;
+                    const edited = editedItem(itemEdits, entry.key) !== undefined;
                     return (
                         <li key={entry.key}>
-                            <label
-                                className={cn(
-                                    'flex cursor-pointer items-start gap-3 rounded-2xl border-2 p-3 transition-colors focus-within:ring-2 focus-within:ring-primary',
-                                    enabled ? 'border-primary/30 bg-primary/5' : 'border-border bg-secondary/30 opacity-70'
-                                )}
-                                data-testid={`studio-item-${entry.item.id}`}
-                                data-enabled={enabled ? 'true' : 'false'}
-                            >
-                                <input
-                                    type="checkbox"
-                                    checked={enabled}
-                                    onChange={() => toggleKey(entry.key)}
-                                    aria-label={`${copy.itemsTitle}: ${entry.item.question.slice(0, 60)}`}
-                                    className="mt-1 h-5 w-5 shrink-0 accent-primary"
-                                />
-                                <div className="min-w-0 flex-1">
-                                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-black uppercase tracking-wide">
-                                        <span className="rounded-full border border-border bg-background/70 px-2 py-0.5">{objectiveTitle(entry.item.learningObjectiveId, language)}</span>
-                                        <span className={cn('inline-flex items-center gap-1 rounded-full border px-2 py-0.5', kindCopy ? 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300' : 'border-border bg-background/70 text-slate-600')}>
-                                            <KindIcon className="h-3 w-3" aria-hidden="true" />
-                                            {kindCopy ? (isZh ? kindCopy.zh : kindCopy.en) : copy.standardChoice}
-                                        </span>
-                                        <span className="rounded-full border border-border bg-background/70 px-2 py-0.5">
-                                            {entry.item.assessmentRole} · {entry.item.reviewerStatus}
-                                        </span>
-                                        {gremlin && (
-                                            <span className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-foreground" data-testid={`studio-gremlin-${entry.item.id}`}>
-                                                <Bug className="h-3 w-3" style={{ color: gremlin.accent.hex }} aria-hidden="true" />
-                                                {copy.gremlin}: {gremlinName(gremlin, language)}
+                            {/* The Edit control sits beside the checkbox label, never inside it, so clicking Edit cannot toggle the item. */}
+                            <div className="flex items-start gap-2">
+                                <label
+                                    className={cn(
+                                        'flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-2xl border-2 p-3 transition-colors focus-within:ring-2 focus-within:ring-primary',
+                                        enabled ? 'border-primary/30 bg-primary/5' : 'border-border bg-secondary/30 opacity-70'
+                                    )}
+                                    data-testid={`studio-item-${entry.item.id}`}
+                                    data-enabled={enabled ? 'true' : 'false'}
+                                    data-edited={edited ? 'true' : 'false'}
+                                >
+                                    <input
+                                        type="checkbox"
+                                        checked={enabled}
+                                        onChange={() => toggleKey(entry.key)}
+                                        aria-label={`${copy.itemsTitle}: ${entry.item.question.slice(0, 60)}`}
+                                        className="mt-1 h-5 w-5 shrink-0 accent-primary"
+                                    />
+                                    <div className="min-w-0 flex-1">
+                                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-black uppercase tracking-wide">
+                                            <span className="rounded-full border border-border bg-background/70 px-2 py-0.5">{objectiveTitle(entry.item.learningObjectiveId, language)}</span>
+                                            <span className={cn('inline-flex items-center gap-1 rounded-full border px-2 py-0.5', kindCopy ? 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300' : 'border-border bg-background/70 text-slate-600')}>
+                                                <KindIcon className="h-3 w-3" aria-hidden="true" />
+                                                {kindCopy ? (isZh ? kindCopy.zh : kindCopy.en) : copy.standardChoice}
                                             </span>
-                                        )}
+                                            <span className="rounded-full border border-border bg-background/70 px-2 py-0.5">
+                                                {entry.item.assessmentRole} · {entry.item.reviewerStatus}
+                                            </span>
+                                            {gremlin && (
+                                                <span className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2 py-0.5 text-foreground" data-testid={`studio-gremlin-${entry.item.id}`}>
+                                                    <Bug className="h-3 w-3" style={{ color: gremlin.accent.hex }} aria-hidden="true" />
+                                                    {copy.gremlin}: {gremlinName(gremlin, language)}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="mt-1 line-clamp-2 text-sm font-medium leading-relaxed text-foreground">{entry.item.question}</p>
                                     </div>
-                                    <p className="mt-1 line-clamp-2 text-sm font-medium leading-relaxed text-foreground">{entry.item.question}</p>
+                                </label>
+                                <div className="flex shrink-0 flex-col items-stretch gap-1">
+                                    {edited && (
+                                        <span
+                                            className="rounded-full border border-emerald-600/40 bg-emerald-500/10 px-2 py-0.5 text-center text-[11px] font-black uppercase tracking-wide text-emerald-700 dark:text-emerald-300"
+                                            data-testid={`studio-edited-${entry.item.id}`}
+                                        >
+                                            {copy.editedBadge}
+                                        </span>
+                                    )}
+                                    <button
+                                        type="button"
+                                        id={`studio-edit-${entry.item.id}`}
+                                        onClick={() => setEditingKey(editing ? null : entry.key)}
+                                        aria-expanded={editing}
+                                        aria-controls={editing ? `studio-editor-${entry.item.id}` : undefined}
+                                        aria-label={`${copy.editItem}: ${entry.item.question.slice(0, 60)}`}
+                                        data-testid={`studio-edit-${entry.item.id}`}
+                                        className={cn(
+                                            'inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-xl border-2 px-3 py-2 text-xs font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
+                                            editing ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background/70 text-foreground hover:bg-secondary'
+                                        )}
+                                    >
+                                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                                        {copy.editItem}
+                                    </button>
                                 </div>
-                            </label>
+                            </div>
+                            {editing && (
+                                <StudioItemEditor
+                                    key={entry.key}
+                                    item={entry.item}
+                                    onSave={(draft) => saveItemEdit(entry, draft)}
+                                    onCancel={() => closeEditor(entry.item.id)}
+                                    t={t}
+                                    language={language}
+                                />
+                            )}
                         </li>
                     );
                 })}
@@ -382,6 +479,18 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                 >
                     <Download className="h-4 w-4" aria-hidden="true" />
                     {copy.download}
+                </button>
+                <button
+                    ref={printButtonRef}
+                    type="button"
+                    onClick={() => setWorksheetOpen(true)}
+                    disabled={enabledItems.length === 0}
+                    data-export-private="true"
+                    data-testid="studio-print-worksheet"
+                    className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border-2 border-border px-4 py-2 text-sm font-black uppercase tracking-wide text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-50"
+                >
+                    <Printer className="h-4 w-4" aria-hidden="true" />
+                    {copy.printWorksheet}
                 </button>
                 {onLaunchSession && build?.pack && (
                     <button
@@ -427,6 +536,10 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                     {copy.download}
                     <textarea readOnly value={build.manualJson} rows={6} className="mt-1 w-full rounded-xl border border-border bg-background p-2 font-mono text-[11px] text-foreground" data-testid="studio-manual-json" />
                 </label>
+            )}
+
+            {worksheetOpen && (
+                <PrintableWorksheetModal worksheet={worksheet} onClose={closeWorksheet} t={t} language={language} />
             )}
         </section>
     );

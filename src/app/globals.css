@@ -463,3 +463,66 @@
     transparent 100%
   );
 }
+
+/* ---------------------------------------------------------------------------
+   Printable Classroom Worksheet (Educator Pack Studio v2, Pedagogy V2 / P13)
+   The worksheet dialog is portalled to <body> as `.worksheet-print-root`. While it is open
+   (`body.worksheet-print-open`) a print job hides every other body child and drops the dialog's
+   fixed positioning, so the paper sheet flows across pages and the dashboard behind it never
+   prints. The toggles are 44px hit areas with a compact 20px checkbox drawn inside, so the
+   studio's touch-target rule holds without a giant native box.
+--------------------------------------------------------------------------- */
+.worksheet-toggle {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
+  margin: 0;
+  cursor: pointer;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background-color: transparent;
+  background-image:
+    linear-gradient(#ffffff, #ffffff),
+    linear-gradient(#64748b, #64748b);
+  background-size: 16px 16px, 20px 20px;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.worksheet-toggle:checked {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round' d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E"),
+    linear-gradient(hsl(var(--primary)), hsl(var(--primary)));
+  background-size: 14px 14px, 20px 20px;
+}
+
+.worksheet-toggle:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  /* A dark-theme page background must not frame the paper sheet when "background graphics" is on. */
+  body.worksheet-print-open {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  body.worksheet-print-open > :not(.worksheet-print-root) {
+    display: none !important;
+  }
+
+  body.worksheet-print-open .worksheet-print-root {
+    position: static !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+  }
+}

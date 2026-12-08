@@ -373,4 +373,298 @@ describe('EducatorPackStudio', () => {
         expect(screen.getByTestId('studio-gremlin-past-visited-spot-fix')).toHaveTextContent('捣蛋鬼: 时光偷词怪');
         expect(screen.getAllByText('排雷修复').length).toBe(7);
     });
+
+    describe('live item editor & printable worksheet (P13)', () => {
+        const ITEM_ID = 'past-visited-spot-fix';
+        const original = GOLDEN_UNIT_PACK.items.find((item) => item.id === ITEM_ID)!;
+        const editor = () => screen.getByTestId(`studio-editor-${ITEM_ID}`);
+        const validation = () => screen.getByTestId(`studio-edit-validation-${ITEM_ID}`);
+        const saveButton = () => screen.getByTestId(`studio-edit-save-${ITEM_ID}`);
+        const buildPack = async () => {
+            fireEvent.click(screen.getByTestId('studio-download'));
+            await screen.findByTestId('studio-build-ready');
+            return parseUnitPackJson(buildJsonFromTextarea());
+        };
+
+        test('opens the editor beside the checkbox without toggling the item, and blocks a grammar stem that prints its answer live', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+
+            const row = screen.getByTestId(`studio-item-${ITEM_ID}`);
+            const checkbox = within(row).getByRole('checkbox');
+            const editButton = screen.getByTestId(`studio-edit-${ITEM_ID}`);
+            // The Edit control is a 44px sibling of the checkbox label, never part of it.
+            expect(editButton).toHaveClass('min-h-[44px]');
+            expect(editButton.closest('label')).toBeNull();
+            expect(editButton).toHaveAttribute('aria-expanded', 'false');
+            expect(screen.queryByTestId(`studio-editor-${ITEM_ID}`)).not.toBeInTheDocument();
+
+            fireEvent.click(editButton);
+            expect(editButton).toHaveAttribute('aria-expanded', 'true');
+            expect(editButton).toHaveAttribute('aria-controls', `studio-editor-${ITEM_ID}`);
+            expect(editor()).toBeInTheDocument();
+            expect(checkbox).toBeChecked();
+            expect(row).toHaveAttribute('data-enabled', 'true');
+            expect(screen.getByText(`Items · ${GOLDEN_UNIT_PACK_ITEM_COUNT} of ${GOLDEN_UNIT_PACK_ITEM_COUNT} items selected`)).toBeInTheDocument();
+            expect(screen.getByTestId(`studio-edit-stem-${ITEM_ID}`)).toHaveValue(original.question);
+            expect(screen.getByTestId(`studio-edit-status-${ITEM_ID}`)).toHaveValue('system-reviewed');
+            expect(validation()).toHaveAttribute('role', 'status');
+            expect(validation()).toHaveTextContent('Looks good');
+            expect(saveButton()).toBeEnabled();
+
+            // Typing a stem that prints the answer turns the banner into an alert and disables Save.
+            fireEvent.change(screen.getByTestId(`studio-edit-stem-${ITEM_ID}`), {
+                target: { value: 'Yesterday, Mia visited (visit) the clockwork library. Choose the correct past-tense verb.' }
+            });
+            expect(validation()).toHaveAttribute('role', 'alert');
+            expect(validation()).toHaveTextContent('prints the answer ("visited")');
+            expect(saveButton()).toBeDisabled();
+
+            // An empty explanation blocks just the same.
+            fireEvent.change(screen.getByTestId(`studio-edit-stem-${ITEM_ID}`), { target: { value: original.question } });
+            fireEvent.change(screen.getByTestId(`studio-edit-explanation-${ITEM_ID}`), { target: { value: '  ' } });
+            expect(validation()).toHaveAttribute('role', 'alert');
+            expect(validation()).toHaveTextContent('Enter an explanation');
+            expect(saveButton()).toBeDisabled();
+
+            // A hint that gives the answer away is a warning, not a block.
+            fireEvent.change(screen.getByTestId(`studio-edit-explanation-${ITEM_ID}`), { target: { value: original.explanation } });
+            fireEvent.change(screen.getByTestId(`studio-edit-hint-${ITEM_ID}`), { target: { value: 'The answer is visited.' } });
+            expect(validation()).toHaveAttribute('role', 'status');
+            expect(validation()).toHaveTextContent('hint gives away the answer ("visited")');
+            expect(saveButton()).toBeEnabled();
+
+            // Nothing was saved yet: the row still shows the authored stem and no badge.
+            expect(screen.queryByTestId(`studio-edited-${ITEM_ID}`)).not.toBeInTheDocument();
+            expect(row).toHaveTextContent('Yesterday, Mia ___ (visit) the clockwork library.');
+        });
+
+        test('offers one bilingual coaching pair per wrong option and none for the answer', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+            fireEvent.click(screen.getByTestId(`studio-edit-${ITEM_ID}`));
+
+            expect(within(editor()).getAllByText(/^If a student picks/).map((element) => element.textContent)).toEqual([
+                'If a student picks “visits”:',
+                'If a student picks “visit”:',
+                'If a student picks “visiting”:'
+            ]);
+            [1, 2, 3].forEach((optionIndex) => {
+                expect(screen.getByTestId(`studio-edit-tip-${ITEM_ID}-${optionIndex}`)).toHaveValue(original.distractorFeedback?.[original.options[optionIndex]].tip);
+                expect(screen.getByTestId(`studio-edit-tip-zh-${ITEM_ID}-${optionIndex}`)).toHaveValue(original.distractorFeedback?.[original.options[optionIndex]].tipZh);
+            });
+            expect(screen.queryByTestId(`studio-edit-tip-${ITEM_ID}-0`)).not.toBeInTheDocument();
+            expect(within(editor()).queryByText(/“visited”/)).not.toBeInTheDocument();
+            within(editor()).getAllByRole('button').forEach((button) => expect(button).toHaveClass('min-h-[44px]'));
+            within(editor()).getAllByRole('textbox').forEach((field) => expect(field).toHaveClass('min-h-[44px]'));
+            expect(within(editor()).getByRole('combobox')).toHaveClass('min-h-[44px]');
+        });
+
+        test('saves an edited distractor tip and a promoted reviewer status into the export, the playtest pack, and the worksheet', async () => {
+            const onLaunchSession = jest.fn();
+            render(<EducatorPackStudio t={translations.en} onLaunchSession={onLaunchSession} />);
+            await screen.findByTestId('studio-items');
+
+            fireEvent.click(screen.getByTestId(`studio-edit-${ITEM_ID}`));
+            fireEvent.change(screen.getByTestId(`studio-edit-stem-${ITEM_ID}`), { target: { value: 'Yesterday, Mia ___ (visit) the old library. Choose the correct past-tense verb.' } });
+            fireEvent.change(screen.getByTestId(`studio-edit-tip-${ITEM_ID}-1`), { target: { value: 'Visits is the present habit form. Yesterday points to the past.' } });
+            fireEvent.change(screen.getByTestId(`studio-edit-tip-zh-${ITEM_ID}-1`), { target: { value: 'visits 是习惯现在时。' } });
+            fireEvent.change(screen.getByTestId(`studio-edit-tip-${ITEM_ID}-3`), { target: { value: '   ' } });
+            fireEvent.change(screen.getByTestId(`studio-edit-status-${ITEM_ID}`), { target: { value: 'educator-approved' } });
+            fireEvent.click(saveButton());
+
+            // The editor closes, focus returns to the Edit button, the row reflects the edit, and exactly one Edited badge appears.
+            expect(screen.queryByTestId(`studio-editor-${ITEM_ID}`)).not.toBeInTheDocument();
+            expect(screen.getByTestId(`studio-edit-${ITEM_ID}`)).toHaveFocus();
+            expect(screen.getByTestId(`studio-edited-${ITEM_ID}`)).toHaveTextContent('Edited');
+            expect(screen.getAllByTestId(/^studio-edited-/)).toHaveLength(1);
+            expect(screen.getByTestId(`studio-item-${ITEM_ID}`)).toHaveTextContent('practice · educator-approved');
+            expect(screen.getByTestId(`studio-item-${ITEM_ID}`)).toHaveTextContent('Yesterday, Mia ___ (visit) the old library.');
+
+            // Export: the coaching map is rebuilt cleanly (blank tip stripped, cause tag kept) and the pack stays valid.
+            const parsed = await buildPack();
+            expect(parsed.valid).toBe(true);
+            expect(parsed.quarantined).toEqual([]);
+            const exported = parsed.pack?.items.find((item) => item.id === ITEM_ID);
+            expect(exported).toEqual(expect.objectContaining({
+                question: 'Yesterday, Mia ___ (visit) the old library. Choose the correct past-tense verb.',
+                reviewerStatus: 'educator-approved',
+                distractorFeedback: {
+                    visits: { causeTag: 'tense_confusion', tip: 'Visits is the present habit form. Yesterday points to the past.', tipZh: 'visits 是习惯现在时。' },
+                    visit: original.distractorFeedback?.visit
+                }
+            }));
+            expect(parsed.pack?.items.filter((item) => item.id !== ITEM_ID).every((item) => item.reviewerStatus === 'system-reviewed')).toBe(true);
+
+            // Playtest launches the very same edited item (a real download path, as in the app).
+            Object.defineProperty(global.URL, 'createObjectURL', { configurable: true, value: jest.fn(() => 'blob:pack') });
+            Object.defineProperty(global.URL, 'revokeObjectURL', { configurable: true, value: jest.fn() });
+            jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+            fireEvent.click(screen.getByTestId('studio-download'));
+            await waitFor(() => expect(screen.getByRole('button', { name: /Play the Golden Storybook Pack/i })).toBeInTheDocument());
+            fireEvent.click(screen.getByRole('button', { name: /Play the Golden Storybook Pack/i }));
+            expect(onLaunchSession).toHaveBeenCalledWith(expect.objectContaining({
+                items: expect.arrayContaining([expect.objectContaining({ id: ITEM_ID, reviewerStatus: 'educator-approved', question: 'Yesterday, Mia ___ (visit) the old library. Choose the correct past-tense verb.' })])
+            }));
+
+            // Re-opening the editor starts from the saved edit, so a later tweak keeps the coached tip.
+            fireEvent.click(screen.getByTestId(`studio-edit-${ITEM_ID}`));
+            expect(screen.getByTestId(`studio-edit-tip-${ITEM_ID}-1`)).toHaveValue('Visits is the present habit form. Yesterday points to the past.');
+            expect(screen.getByTestId(`studio-edit-status-${ITEM_ID}`)).toHaveValue('educator-approved');
+            fireEvent.click(screen.getByTestId(`studio-edit-cancel-${ITEM_ID}`));
+
+            // Worksheet: the printed stem is the edited one, and a toggled-off item leaves the sheet.
+            fireEvent.click(within(screen.getByTestId('studio-item-past-played-spot-fix')).getByRole('checkbox'));
+            fireEvent.click(screen.getByTestId('studio-print-worksheet'));
+            const sheetItem = screen.getByTestId(`worksheet-item-${ITEM_ID}`);
+            expect(sheetItem).toHaveTextContent('Yesterday, Mia ___ (visit) the old library.');
+            // The Spot & Fix sentence comes from the untouched mechanic payload, so only the stem changed on paper.
+            expect(sheetItem).toHaveTextContent('Yesterday Mia visit the clockwork library.');
+            expect(screen.queryByTestId('worksheet-item-past-played-spot-fix')).not.toBeInTheDocument();
+            expect(screen.getByTestId('worksheet-sheet')).not.toHaveTextContent('Yesterday signals the past, so played is the past form of play.');
+            jest.restoreAllMocks();
+        });
+
+        test('Reset restores the saved text, Cancel discards, and the Edit button toggles the editor', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+
+            fireEvent.click(screen.getByTestId(`studio-edit-${ITEM_ID}`));
+            const stem = screen.getByTestId(`studio-edit-stem-${ITEM_ID}`);
+            fireEvent.change(stem, { target: { value: 'A changed stem.' } });
+            fireEvent.click(screen.getByTestId(`studio-edit-reset-${ITEM_ID}`));
+            expect(stem).toHaveValue(original.question);
+
+            fireEvent.change(stem, { target: { value: 'An unsaved stem.' } });
+            fireEvent.click(screen.getByTestId(`studio-edit-cancel-${ITEM_ID}`));
+            expect(screen.queryByTestId(`studio-editor-${ITEM_ID}`)).not.toBeInTheDocument();
+            expect(screen.getByTestId(`studio-edit-${ITEM_ID}`)).toHaveFocus();
+            expect(screen.getByTestId(`studio-edit-${ITEM_ID}`)).toHaveAttribute('aria-expanded', 'false');
+            expect(screen.getByTestId(`studio-edit-${ITEM_ID}`)).not.toHaveAttribute('aria-controls');
+            expect(screen.getByTestId(`studio-item-${ITEM_ID}`)).toHaveTextContent('Yesterday, Mia ___ (visit) the clockwork library.');
+            expect(screen.queryByTestId(`studio-edited-${ITEM_ID}`)).not.toBeInTheDocument();
+
+            // Only one editor is open at a time, and the same button closes it.
+            fireEvent.click(screen.getByTestId(`studio-edit-${ITEM_ID}`));
+            fireEvent.click(screen.getByTestId('studio-edit-past-played-spot-fix'));
+            expect(screen.queryByTestId(`studio-editor-${ITEM_ID}`)).not.toBeInTheDocument();
+            expect(screen.getByTestId('studio-editor-past-played-spot-fix')).toBeInTheDocument();
+            fireEvent.click(screen.getByTestId('studio-edit-past-played-spot-fix'));
+            expect(screen.queryByTestId('studio-editor-past-played-spot-fix')).not.toBeInTheDocument();
+            expect(screen.getAllByRole('checkbox')).toHaveLength(GOLDEN_UNIT_PACK_ITEM_COUNT);
+        });
+
+        test('switching chapters clears saved edits and closes the editor', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+            fireEvent.click(screen.getByTestId(`studio-edit-${ITEM_ID}`));
+            fireEvent.change(screen.getByTestId(`studio-edit-status-${ITEM_ID}`), { target: { value: 'educator-approved' } });
+            fireEvent.click(saveButton());
+            expect(screen.getByTestId(`studio-edited-${ITEM_ID}`)).toBeInTheDocument();
+
+            fireEvent.click(screen.getByTestId(`studio-edit-${ITEM_ID}`));
+            fireEvent.click(screen.getByTestId('studio-starter-starter-moonlit-observatory'));
+            expect(screen.queryByTestId('studio-editor-past-visited-spot-fix')).not.toBeInTheDocument();
+            fireEvent.click(screen.getByTestId('studio-starter-golden-lost-clockwork-library'));
+            expect(screen.queryByTestId(`studio-edited-${ITEM_ID}`)).not.toBeInTheDocument();
+            expect(screen.getByTestId(`studio-item-${ITEM_ID}`)).toHaveTextContent('practice · system-reviewed');
+            expect(screen.getByTestId(`studio-item-${ITEM_ID}`)).toHaveAttribute('data-edited', 'false');
+        });
+
+        test('opens the printable worksheet with the answer key hidden, reveals it on request, prints on demand, and closes on Escape', async () => {
+            const printSpy = jest.spyOn(window, 'print').mockImplementation(() => undefined);
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+
+            const printButton = screen.getByTestId('studio-print-worksheet');
+            expect(printButton).toHaveAttribute('data-export-private', 'true');
+            expect(printButton).toHaveClass('min-h-[48px]');
+            fireEvent.click(printButton);
+
+            const modal = screen.getByTestId('worksheet-modal');
+            expect(modal).toHaveAttribute('role', 'dialog');
+            expect(modal).toHaveAttribute('aria-modal', 'true');
+            expect(modal).toHaveAttribute('data-export-private', 'true');
+            expect(screen.getByRole('dialog', { name: 'Printable Classroom Worksheet' })).toBe(modal);
+            expect(screen.getByTestId('worksheet-close')).toHaveFocus();
+            expect(screen.getByTestId('worksheet-close').className).toContain('min-h-[44px]');
+            expect(document.body.classList.contains('worksheet-print-open')).toBe(true);
+
+            // The student sheet: blank Name/Date lines, every enabled item, and no answer-key content.
+            const sheet = screen.getByTestId('worksheet-sheet');
+            expect(screen.getByTestId('worksheet-title')).toHaveTextContent(GOLDEN_UNIT_PACK.title);
+            expect(screen.getByTestId('worksheet-name-date')).toHaveTextContent(/Name: _{8,}/);
+            expect(screen.getByTestId('worksheet-name-date')).toHaveTextContent(/Date: _{8,}/);
+            expect(within(screen.getByTestId('worksheet-name-date')).getByText(/Name: _{8,}/)).not.toBe(within(screen.getByTestId('worksheet-name-date')).getByText(/Date: _{8,}/));
+            GOLDEN_UNIT_PACK.items.forEach((item) => expect(screen.getByTestId(`worksheet-item-${item.id}`)).toHaveTextContent(`${GOLDEN_UNIT_PACK.items.indexOf(item) + 1}.`));
+            expect(screen.getByTestId(`worksheet-item-${ITEM_ID}`)).toHaveTextContent('Yesterday Mia visit the clockwork library.');
+            expect(screen.getByTestId('worksheet-item-past-visited-build')).toHaveTextContent('Yesterday');
+            expect(screen.queryByTestId('worksheet-answer-key')).not.toBeInTheDocument();
+            expect(screen.queryByTestId('worksheet-story-pages')).not.toBeInTheDocument();
+            expect(sheet).not.toHaveTextContent('do not hand this page out');
+            expect(sheet).not.toHaveTextContent(original.explanation);
+            expect(sheet).not.toHaveTextContent(original.distractorFeedback?.visits.tip as string);
+
+            // The key toggle is a 44px control and is off until the teacher asks.
+            const keyToggle = screen.getByTestId('worksheet-toggle-key');
+            expect(keyToggle).not.toBeChecked();
+            expect(keyToggle.className).toContain('worksheet-toggle');
+            fireEvent.click(keyToggle);
+            expect(keyToggle).toBeChecked();
+            const key = screen.getByTestId('worksheet-answer-key');
+            expect(key).toHaveClass('print:break-before-page');
+            expect(key).toHaveTextContent('Teacher Answer Key');
+            expect(within(key).getAllByTestId(/^worksheet-answer-/)).toHaveLength(GOLDEN_UNIT_PACK_ITEM_COUNT);
+            expect(screen.getByTestId(`worksheet-answer-${ITEM_ID}`)).toHaveTextContent('Answer: visited');
+            expect(screen.getByTestId(`worksheet-answer-${ITEM_ID}`)).toHaveTextContent('Clock-Thief Gremlin');
+            expect(screen.getByTestId(`worksheet-answer-${ITEM_ID}`)).toHaveTextContent(original.distractorFeedback?.visits.tip as string);
+            expect(keyToggle).toHaveAccessibleDescription('prints on its own page; do not hand it out');
+
+            // Story pages are optional and off by default.
+            fireEvent.click(screen.getByTestId('worksheet-toggle-story'));
+            expect(screen.getAllByTestId(/^worksheet-story-page-/)).toHaveLength(5);
+            expect(screen.getByTestId('worksheet-story-page-1')).toHaveTextContent('At nine o’clock the sun climbs over the little town');
+
+            // Print and Escape.
+            const printInModal = screen.getByTestId('worksheet-print-btn');
+            expect(printInModal.className).toContain('min-h-[44px]');
+            fireEvent.click(printInModal);
+            expect(printSpy).toHaveBeenCalledTimes(1);
+            fireEvent.keyDown(window, { key: 'Escape' });
+            expect(screen.queryByTestId('worksheet-modal')).not.toBeInTheDocument();
+            expect(document.body.classList.contains('worksheet-print-open')).toBe(false);
+            expect(screen.getByTestId('studio-print-worksheet')).toHaveFocus();
+
+            // Re-opening starts safe again: the key is hidden even though it was shown last time.
+            fireEvent.click(screen.getByTestId('studio-print-worksheet'));
+            expect(screen.getByTestId('worksheet-toggle-key')).not.toBeChecked();
+            expect(screen.queryByTestId('worksheet-answer-key')).not.toBeInTheDocument();
+            fireEvent.click(screen.getByTestId('worksheet-close'));
+            expect(screen.queryByTestId('worksheet-modal')).not.toBeInTheDocument();
+            printSpy.mockRestore();
+        });
+
+        test('renders the editor and the worksheet in Chinese for a zh studio', async () => {
+            render(<EducatorPackStudio t={translations.zh as unknown as (typeof translations)['en']} language="zh" />);
+            await screen.findByTestId('studio-items');
+            fireEvent.click(screen.getByTestId(`studio-edit-${ITEM_ID}`));
+            expect(screen.getByText('编辑题目')).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: '保存编辑' })).toBeInTheDocument();
+            fireEvent.change(screen.getByTestId(`studio-edit-stem-${ITEM_ID}`), { target: { value: 'Yesterday, Mia visited (visit) the clockwork library.' } });
+            expect(validation()).toHaveAttribute('role', 'alert');
+            expect(validation()).toHaveTextContent('题干直接印出了答案（"visited"）');
+            fireEvent.change(screen.getByTestId(`studio-edit-stem-${ITEM_ID}`), { target: { value: original.question } });
+            fireEvent.click(screen.getByRole('button', { name: '保存编辑' }));
+            expect(screen.getByTestId(`studio-edited-${ITEM_ID}`)).toHaveTextContent('已编辑');
+
+            fireEvent.click(screen.getByTestId('studio-print-worksheet'));
+            expect(screen.getByRole('dialog', { name: '可打印课堂练习单' })).toBeInTheDocument();
+            expect(screen.getByTestId('worksheet-name-date')).toHaveTextContent(/姓名[:：] _{8,}/);
+            expect(screen.getByTestId('worksheet-name-date')).toHaveTextContent(/日期[:：] _{8,}/);
+            fireEvent.click(screen.getByTestId('worksheet-toggle-key'));
+            expect(screen.getByTestId('worksheet-answer-key')).toHaveTextContent('教师答案页');
+            expect(screen.getByTestId(`worksheet-answer-${ITEM_ID}`)).toHaveTextContent('时光偷词怪');
+            expect(screen.getByTestId(`worksheet-answer-${ITEM_ID}`)).toHaveTextContent(original.distractorFeedback?.visits.tipZh as string);
+        });
+    });
 });
