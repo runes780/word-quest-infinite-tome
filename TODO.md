@@ -1,5 +1,24 @@
 # Word Quest TODO（执行清单）
 
+## 2026-12-08 Pedagogy & Joy V2 — Wave 1（P01–P09，分支 `feat/pedagogy-joy-v2`）
+
+- [x] P01 银印章公平规则（两道**不同**题目的独立回忆，或独立 + 完成修复）+ 可交互双语反捣蛋鬼手册
+- [x] P02 不规则过去式（`go -> went`、`see -> saw`）与 Clock-Thief 反过度概括文案；黄金包 20 → 23 题
+- [x] P03 诊断性干扰项反馈契约（白名单净化 + 完整性守卫）与琥珀修复抽屉辅导
+- [x] P04 双题延迟会话内修复引擎（Twin Verification Check：仅练习题、隔两页、固定锚定、每会话上限 2）
+- [x] P05 M2 语言策略工具纯引擎（时间放大镜 / 主语连线器 / 排雷透镜 / 语感朗读器 + 防泄露守卫 + 最多 3 个）
+- [x] P06 策略袋 UI 与诚实遥测（`strategyUsed` + `hintUsed` → 证据一律 `supported`；独立策略通关表扬）
+- [x] P07 修复的故事书章节阅读器（5 页内联 SVG 插图、≥ 44px 页签、中文窥读、TTS、`data-export-private`）
+- [x] P08 儿童专注模式、故事书修复 HUD、反捣蛋鬼反击练习、全页 WCAG AA 对比度（axe 门禁从分支界面扩展到全页）
+- [x] P09 真实浏览器 E2E 规范 `tests/browser/pedagogy-joy-v2.spec.ts`（两条流程，390px，零 AI 请求，全页 axe，零横向溢出）、文档同步、6 命令门禁全绿（lint 0/0 · 115 套件 / 1051 测试 · eval 5 · sim 3 · build 0 警告 · e2e 12）
+  - 规范顺带发现并修复：修复轮误报“独立策略通关”（抽屉刚打印过答案）；听音先行“显示原文”按钮悬空 `aria-controls`（关键级 axe 违规，旧门禁从未扫描过听音页）
+  - 已固定的行为：策略工具与成功修复都会让现有支架把下一道同目标题诚实地提到支架级别 2（`supported`）
+- [ ] Wave 2（P10–P15）/ Wave 3（P16–P18）：范围见 `docs/PEDAGOGY_JOY_V2/BLUEPRINT.md`，状态见 `docs/PEDAGOGY_JOY_V2/PROGRESS.json`
+- [ ] 教师/教研人工审核黄金包与 Wave 1 文案；“策略独立性 / 双题迁移”只作为试点研究假设，不得用自动化测试替代
+
+> 对应设计：`docs/PEDAGOGY_JOY_V2/BLUEPRINT.md`；进度账本：`docs/PEDAGOGY_JOY_V2/PROGRESS.json`
+> 研究边界：以上为经合成数据与自动化验证的工程改动，**不宣称真实学生实测收益**
+
 ## 2026-12-02 EdTech Joy Studio（T01–T14，分支 `feat/edtech-joy-studio`）
 
 - [x] T01 受控题库语法题干去泄露（基式/线索替代答案）+ 反泄露回归测试
@@ -17,7 +36,6 @@
 - [x] 后续 #38：答错→同机制修复、题干推断按题型域约束、会话内按内容家族去重、axe 可访问性门禁（375/390px）
 - [x] 后续 #39：预渲染语言与构建机 locale 解耦（#418）、修复火花接线、捣蛋鬼徽章走注册表、契约表去重
 - [ ] 教师/教研人工审核黄金包，把 `system-reviewed` 升为 `educator-approved` 后再进课堂
-- [x] P08：修复既有 UI 对比度债务（浅色 `--muted-foreground`、家长面板 `text-slate-500` 标签、继续按钮说明文字透明度），axe 门禁已从分支界面扩展到全页
 - [ ] Firefox / WebKit 至少跑核心流程；iOS Safari 真机验收听音先行
 - [ ] 教师主导的小规模先导研究（印章/灯笼为动机指标，delayed/transfer 为学习指标分开报告）
 

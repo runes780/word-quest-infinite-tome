@@ -128,7 +128,10 @@ export function ListenFirstQuestion({
                             type="button"
                             data-testid="listen-show-text"
                             onClick={handleShowText}
-                            aria-controls={clueId}
+                            // Only reference the transcript once it is mounted: an aria-controls idref must
+                            // resolve (WCAG 4.1.2). The transcript appears after this tap, so the button
+                            // never carries a dangling reference (Pedagogy V2 / P09 full-page axe gate).
+                            aria-controls={showText ? clueId : undefined}
                             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border-2 border-amber-500/60 bg-amber-500/10 px-4 py-2 text-sm font-black text-amber-700 transition-colors hover:bg-amber-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 dark:text-amber-300"
                         >
                             <Eye className="h-4 w-4" aria-hidden="true" />

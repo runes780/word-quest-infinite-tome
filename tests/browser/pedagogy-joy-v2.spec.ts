@@ -1,0 +1,833 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from 'playwright/test';
+
+/**
+ * Pedagogy & Joy V2 — Wave 1 end-to-end browser spec (P01–P09).
+ *
+ * Two real-browser flows lock in every Wave 1 breakthrough against the production build,
+ * on a phone, with NO API key and zero provider traffic:
+ *
+ *   Flow 1 · M2 Strategy Pouch honesty + the independent-strategy win + the zero-error
+ *            Silver Seal (P01 fairness, P05/P06 tools, P02 irregular-verb guard).
+ *   Flow 2 · Diagnostic distractor coaching + immediate repair + the Twin Verification
+ *            Check + the Restored Storybook Chapter on the Mission Report (P03, P04,
+ *            P07, P08), played on the built-in Golden Storybook Pack.
+ *
+ * Evidence honesty is the spine of both flows: an answer given after opening a tool or a
+ * hint is persisted as `hintUsed` + `supported`, and only an answer given with the pouch
+ * shut and the hint closed on an unscaffolded item is ever `independent`.
+ */
+
+const AI_HOST_REGEX = /openrouter\.ai|api\.deepseek\.com|api\.openai\.com|anthropic\.com|generativelanguage\.googleapis|googleapis\.com\/.*\ai\b/i;
+
+/** The subset of the Dexie `learningEvents` row this spec asserts on. */
+interface AnswerEventRow {
+    eventType?: string;
+    result?: string;
+    evidenceStrength?: string;
+    hintUsed?: boolean;
+    strategyUsed?: string | null;
+    assessmentRole?: string;
+    supportLevel?: number;
+    learningObjectiveId?: string;
+    itemFamilyId?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Flow 1 pack
+// ---------------------------------------------------------------------------
+
+/**
+ * A four-item synthetic pack, one item per content family, all on `past_tense_basic`, so
+ * the session order is exactly the authored order:
+ *
+ *   Q1 `past-visited-fix`  regular -ed           (solo)              -> independent
+ *   Q2 `past-played-fix`   regular -ed           (solo)              -> independent
+ *   Q3 `past-went-fix`     irregular go -> went  (Time Lens + Trap)  -> supported
+ *   Q4 `past-saw-fix`      irregular see -> saw  (solo)              -> supported
+ *
+ * Q1 and Q2 are two DISTINCT items of one objective answered with the pouch shut, which is
+ * exactly the P01 Silver rule. Q3 proves a tool is a guided clue. Q4 pins how P06 feeds the
+ * adaptive scaffold: because the Q3 tool counted as `hintUsed`, the scaffold's
+ * `hint-dependence` step raises the NEXT item of the same objective to support level 2 (its
+ * time clue is shown), so Q4 is honestly `supported` even though the learner opened nothing.
+ *
+ * Every stem withholds its answer, every hint avoids it, and the pack validates cleanly.
+ */
+const STRATEGY_PACK_JSON = JSON.stringify({
+    format: 'word-quest-unit-pack',
+    version: 1,
+    packId: 'p9-strategy-pouch-pack',
+    title: 'The Clock Tower Repair',
+    description: 'Synthetic pack for the Pedagogy V2 Strategy Pouch browser flow.',
+    gradeBand: 'upper-primary',
+    reviewerStatus: 'system-reviewed',
+    createdAt: '2026-12-08T00:00:00.000Z',
+    items: [
+        {
+            id: 'past-visited-fix',
+            type: 'grammar',
+            question: 'Yesterday, Mia ___ (visit) the clockwork library. Choose the correct past-tense verb.',
+            options: ['visited', 'visits', 'visit', 'visiting'],
+            correctIndex: 0,
+            correctAnswer: 'visited',
+            explanation: 'Yesterday signals the past, so the verb needs its -ed back.',
+            hint: 'Find the past-time word first.',
+            skillTag: 'past_tense:regular_ed',
+            difficulty: 'medium',
+            questionMode: 'typing',
+            learningObjectiveId: 'past_tense_basic',
+            assessmentRole: 'practice',
+            sourceContextSpan: 'Yesterday, Mia visited the clockwork library.',
+            itemFamilyId: 'family_past_regular_visited',
+            contextId: 'p9_visited_context_1',
+            equivalenceGroup: 'equiv_past_regular_ed',
+            gremlinId: 'clock-thief',
+            interactionPayload: {
+                kind: 'spot-fix',
+                tokens: ['Yesterday', 'Mia', 'visit', 'the', 'clockwork', 'library', '.'],
+                bugIndex: 2,
+                correctFix: 'visited',
+                fixOptions: ['visited', 'visits', 'visit', 'visiting'],
+                clueIndex: 0,
+                gremlinId: 'clock-thief'
+            }
+        },
+        {
+            id: 'past-played-fix',
+            type: 'grammar',
+            question: 'Last Sunday, Leo ___ (play) chess with Ava. Choose the correct past-tense verb.',
+            options: ['played', 'play', 'plays', 'playing'],
+            correctIndex: 0,
+            correctAnswer: 'played',
+            explanation: 'Last Sunday signals the past, so played is the past form of play.',
+            hint: 'Find the past-time word first.',
+            skillTag: 'past_tense:regular_played',
+            difficulty: 'medium',
+            questionMode: 'typing',
+            learningObjectiveId: 'past_tense_basic',
+            assessmentRole: 'practice',
+            sourceContextSpan: 'Last Sunday, Leo played chess with Ava.',
+            itemFamilyId: 'family_past_regular_played',
+            contextId: 'p9_played_context_1',
+            equivalenceGroup: 'equiv_past_regular_played_ed',
+            gremlinId: 'clock-thief',
+            interactionPayload: {
+                kind: 'spot-fix',
+                tokens: ['Last', 'Sunday', 'Leo', 'play', 'chess', 'with', 'Ava', '.'],
+                bugIndex: 3,
+                correctFix: 'played',
+                fixOptions: ['played', 'play', 'plays', 'playing'],
+                clueIndex: 1,
+                gremlinId: 'clock-thief'
+            }
+        },
+        {
+            id: 'past-went-fix',
+            type: 'grammar',
+            // P02 anti-overgeneralization guard: `goed` is offered as the bug AND as a fix option.
+            question: 'Yesterday, Mia ___ (go) up the clock tower stairs. Choose the correct past-tense verb.',
+            options: ['went', 'go', 'goes', 'goed'],
+            correctIndex: 0,
+            correctAnswer: 'went',
+            explanation: 'Yesterday signals the past. Go is a shape-shifting irregular verb, so its past form is went, never goed.',
+            hint: 'Find the past-time word first. This verb does not take -ed.',
+            skillTag: 'past_tense:irregular_went',
+            difficulty: 'medium',
+            questionMode: 'typing',
+            learningObjectiveId: 'past_tense_basic',
+            assessmentRole: 'practice',
+            sourceContextSpan: 'Yesterday, Mia went up the clock tower stairs.',
+            itemFamilyId: 'family_past_irregular_went',
+            contextId: 'p9_went_context_1',
+            equivalenceGroup: 'equiv_past_irregular_go_went',
+            gremlinId: 'clock-thief',
+            interactionPayload: {
+                kind: 'spot-fix',
+                tokens: ['Yesterday', 'Mia', 'goed', 'up', 'the', 'clock', 'tower', 'stairs', '.'],
+                bugIndex: 2,
+                correctFix: 'went',
+                fixOptions: ['went', 'goed', 'go', 'goes'],
+                clueIndex: 0,
+                gremlinId: 'clock-thief'
+            },
+            // Authored on the trap options only (never the answer). The `goed` tip names the answer in
+            // its LAST sentence, so the pouch must redact that sentence before an answer exists; the
+            // repair drawer would show the tip in full after a miss.
+            distractorFeedback: {
+                goed: {
+                    causeTag: 'distractor_trap',
+                    tip: 'Goed looks logical — you used the -ed rule! But go is a shape-shifter and never takes -ed. Its past form is a whole new word. Whisper it: go, went.',
+                    tipZh: 'goed 看起来很合理——你用上了 -ed 规则！但 go 是会变形的动词，从不加 -ed。它的过去式是一个全新的词。轻声读一读：go, went。'
+                },
+                go: {
+                    causeTag: 'tense_confusion',
+                    tip: 'Go is the base form. Yesterday is a past-time clue, so the verb must change — and go changes shape instead of adding -ed.',
+                    tipZh: 'go 是动词原形。Yesterday 是过去时间线索，动词必须变化——go 是变形，而不是加 -ed。'
+                }
+            }
+        },
+        {
+            id: 'past-saw-fix',
+            type: 'grammar',
+            question: 'Last night, Leo ___ (see) a glowing owl near the shelves. Choose the correct past-tense verb.',
+            options: ['saw', 'see', 'sees', 'seed'],
+            correctIndex: 0,
+            correctAnswer: 'saw',
+            explanation: 'Last night signals the past. See is a shape-shifting irregular verb, so its past form is saw, never seed.',
+            hint: 'Find the past-time word first. This verb does not take -ed.',
+            skillTag: 'past_tense:irregular_saw',
+            difficulty: 'medium',
+            questionMode: 'typing',
+            learningObjectiveId: 'past_tense_basic',
+            assessmentRole: 'practice',
+            sourceContextSpan: 'Last night, Leo saw a glowing owl near the shelves.',
+            itemFamilyId: 'family_past_irregular_saw',
+            contextId: 'p9_saw_context_1',
+            equivalenceGroup: 'equiv_past_irregular_see_saw',
+            gremlinId: 'clock-thief',
+            interactionPayload: {
+                kind: 'spot-fix',
+                tokens: ['Last', 'night', 'Leo', 'seed', 'a', 'glowing', 'owl', 'near', 'the', 'shelves', '.'],
+                bugIndex: 3,
+                correctFix: 'saw',
+                fixOptions: ['saw', 'seed', 'see', 'sees'],
+                clueIndex: 1,
+                gremlinId: 'clock-thief'
+            }
+        }
+    ]
+});
+
+// ---------------------------------------------------------------------------
+// Harness helpers (same conventions as edtech-joy-studio.spec.ts)
+// ---------------------------------------------------------------------------
+
+async function coldStartMobile(page: Page) {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript(() => {
+        localStorage.setItem('word-quest-settings', JSON.stringify({
+            state: {
+                apiKey: '',
+                apiProvider: 'deepseek',
+                model: 'deepseek-v4-flash',
+                language: 'en',
+                theme: 'light',
+                soundEnabled: false,
+                ttsEnabled: false
+            },
+            version: 1
+        }));
+    });
+    const aiRequests: string[] = [];
+    page.on('request', (request) => {
+        if (AI_HOST_REGEX.test(request.url())) aiRequests.push(request.url());
+    });
+    await page.route(AI_HOST_REGEX, (route) => route.abort());
+    await page.setViewportSize({ width: 390, height: 812 });
+    await page.goto('/demo');
+    await expect(page.getByRole('heading', { name: 'Local practice is ready' })).toBeVisible();
+    return aiRequests;
+}
+
+/** Lets framer-motion opacity entrances finish before a scan (reduced motion does not disable them). */
+async function settle(page: Page) {
+    await page.waitForTimeout(1200);
+}
+
+/**
+ * Full-page automated accessibility gate: every serious and critical WCAG 2.1 / 2.2 violation
+ * on the whole page (dialogs, drawers and toasts included) fails the run.
+ */
+async function expectNoSeriousAxeViolations(page: Page, label: string) {
+    await settle(page);
+    const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+    const serious: string[] = [];
+    for (const violation of results.violations) {
+        if (violation.impact !== 'serious' && violation.impact !== 'critical') continue;
+        for (const node of violation.nodes) {
+            serious.push(`${violation.id} (${violation.impact}): ${node.target.join(' ')}`);
+        }
+    }
+    expect(serious, label).toEqual([]);
+}
+
+async function expectNoHorizontalOverflow(page: Page) {
+    await expect.poll(() => page.evaluate(() =>
+        document.documentElement.scrollWidth <= document.documentElement.clientWidth
+    )).toBe(true);
+}
+
+async function expectTouchTargetsAtLeast44(page: Page, selector: string) {
+    const visible = page.locator(selector).filter({ visible: true });
+    const count = await visible.count();
+    expect(count, `${selector} should have at least one visible control`).toBeGreaterThan(0);
+    for (let index = 0; index < count; index += 1) {
+        const box = await visible.nth(index).boundingBox();
+        expect(box?.height || 0, `${selector} #${index} height`).toBeGreaterThanOrEqual(44);
+        expect(box?.width || 0, `${selector} #${index} width`).toBeGreaterThanOrEqual(44);
+    }
+}
+
+/**
+ * Answer events in the order they were recorded. `learningEvents` is keyed by an
+ * auto-incrementing id, so `getAll()` already yields insertion order.
+ */
+async function readAnswerEvents(page: Page): Promise<AnswerEventRow[]> {
+    const rows = await page.evaluate(async () => {
+        const db = await new Promise<IDBDatabase>((resolve, reject) => {
+            const request = indexedDB.open('WordQuestDB');
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        const all = await new Promise<Array<Record<string, unknown>>>((resolve, reject) => {
+            const request = db.transaction('learningEvents', 'readonly').objectStore('learningEvents').getAll();
+            request.onsuccess = () => resolve(request.result as Array<Record<string, unknown>>);
+            request.onerror = () => reject(request.error);
+        });
+        db.close();
+        return all;
+    });
+    return rows.filter((row) => row.eventType === 'answer').map((row) => row as unknown as AnswerEventRow);
+}
+
+async function waitForAnswerEventCount(page: Page, minimum: number) {
+    await expect.poll(async () => (await readAnswerEvents(page)).length, { timeout: 10_000 }).toBeGreaterThanOrEqual(minimum);
+}
+
+/** True when an element's visible text prints `answer` as a whole word. */
+async function elementLeaksAnswer(locator: ReturnType<Page['locator']>, answer: string): Promise<boolean> {
+    const text = (await locator.innerText()) ?? '';
+    return new RegExp(`(^|[^A-Za-z])${answer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z])`, 'i').test(text);
+}
+
+/** The zero-penalty Storybook Pack HUD (P08), with none of the legacy RPG chrome. */
+async function expectStorybookPackHud(page: Page, chapterTitle: string | RegExp) {
+    const hud = page.getByTestId('storybook-pack-hud');
+    await expect(hud).toBeVisible();
+    await expect(hud).toHaveAccessibleName('Storybook restoration');
+    await expect(page.getByTestId('storybook-pack-chapter')).toContainText(chapterTitle);
+    await expect(page.getByTestId('storybook-pack-reassurance')).toHaveText('A miss opens a repair round — no health or gold lost.');
+    await expect(page.getByTestId('story-progress-bar')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Merchant:/ })).toHaveCount(0);
+    await expect(page.getByText('Inventory Empty')).toHaveCount(0);
+    await expect(page.getByText(/^SCORE/)).toHaveCount(0);
+}
+
+const continueButton = (page: Page) => page.getByRole('button', { name: 'Next Level' });
+const correctDrawer = (page: Page) => page.getByRole('status').filter({ hasText: /Correct answer/i });
+const praise = (page: Page) => page.getByTestId('independent-strategy-praise');
+
+/** The feedback drawer's green state, Lumi's line, then Continue. */
+async function expectCorrectDrawerThenContinue(page: Page) {
+    await expect(correctDrawer(page)).toBeVisible();
+    await expect(correctDrawer(page)).toContainText('Correct answer');
+    await expect(page.getByTestId('companion-line')).toContainText('Lumi');
+    await expect(page.getByTestId('feedback-continue-caption')).toHaveText('Continue');
+    await expect(continueButton(page)).toBeInViewport();
+    expect((await continueButton(page).boundingBox())?.height || 0).toBeGreaterThanOrEqual(48);
+    await continueButton(page).click();
+}
+
+/**
+ * Answers a Spot & Fix item: tap the buggy token (this opens the fix options), then pick the
+ * fix by its own text so nothing depends on an option's position.
+ */
+async function answerSpotFix(page: Page, bugTokenIndex: number, fix: string) {
+    await expect(page.getByTestId('spot-fix')).toBeVisible();
+    await expectTouchTargetsAtLeast44(page, '[data-testid^="spot-token-"]');
+    await page.getByTestId(`spot-token-${bugTokenIndex}`).click();
+    await expect(page.getByTestId('spot-fix-options')).toBeVisible();
+    await expectTouchTargetsAtLeast44(page, '[data-testid^="spot-option-"]');
+    await page.getByTestId(`spot-option-${fix}`).click();
+}
+
+// ---------------------------------------------------------------------------
+// Flow 1
+// ---------------------------------------------------------------------------
+
+test('Flow 1 · Strategy Pouch honesty, the independent-strategy win, and a zero-error Silver Seal', async ({ page }) => {
+    test.setTimeout(120_000);
+    const aiRequests = await coldStartMobile(page);
+    await expectNoSeriousAxeViolations(page, 'home screen');
+
+    await page.getByRole('button', { name: 'Import Unit Pack (.wqpack.json)' }).waitFor();
+    await page.getByTestId('pack-file-input').setInputFiles({
+        name: 'strategy.wqpack.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(STRATEGY_PACK_JSON)
+    });
+
+    // A pack session restores a storybook: one calm HUD, no Shop / HP / score chrome.
+    await expect(page.getByTestId('spot-fix')).toBeVisible();
+    await expectStorybookPackHud(page, 'The Clock Tower Repair');
+    await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 1 / 4');
+    await expect(page.locator('[data-testid^="spot-clue-"]')).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'battle screen with the Strategy Pouch (Q1)');
+
+    const pouch = page.getByTestId('strategy-pouch');
+    const timeLens = page.getByTestId('strategy-btn-time-lens');
+    const eliminateTrap = page.getByTestId('strategy-btn-eliminate-trap');
+
+    // ---- Q1 · `visited`: the pouch is on the table, and the learner leaves it shut ------------
+    await expect(pouch).toBeVisible();
+    await expect(pouch).toHaveAttribute('data-strategy-count', '3');
+    await expectTouchTargetsAtLeast44(page, '[data-testid="strategy-pouch"] button');
+    await expect(page.getByTestId('strategy-pouch-note')).toContainText('counts as a guided clue');
+    await answerSpotFix(page, 2, 'visited');
+    await expect(praise(page)).toBeVisible();
+    await expect(praise(page)).toContainText('Solo strategy win! You solved this without opening the Strategy Pouch.');
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'feedback drawer with the independent-strategy praise');
+    await expectCorrectDrawerThenContinue(page);
+
+    // ---- Q2 · `played`: a SECOND distinct item of the same objective, solved the same way ------
+    await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 2 / 4');
+    await expect(page.getByTestId('battle-question-stem')).toContainText('Last Sunday, Leo');
+    await answerSpotFix(page, 3, 'played');
+    await expect(praise(page)).toBeVisible();
+    await expectCorrectDrawerThenContinue(page);
+
+    // ---- Q3 · `went` (irregular): open the pouch, use two tools, then answer correctly --------
+    await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 3 / 4');
+    await expect(page.getByTestId('battle-question-stem')).toContainText('Yesterday, Mia');
+    await expect(pouch).toBeVisible();
+    // Tool state was reset for the new item: nothing pressed, no result, no crossed-out option.
+    await expect(timeLens).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByTestId('strategy-result')).toHaveCount(0);
+
+    // Time Lens: the time clue is shown; the answer never is.
+    await timeLens.click();
+    const result = page.getByTestId('strategy-result');
+    await expect(result).toBeVisible();
+    await expect(result).toHaveAttribute('data-strategy-id', 'time-lens');
+    await expect(page.getByTestId('strategy-clue')).toHaveText(['Yesterday']);
+    await expect(timeLens).toHaveAttribute('aria-pressed', 'true');
+    expect(await elementLeaksAnswer(pouch, 'went')).toBe(false);
+
+    // Eliminate One Trap: exactly ONE wrong option is crossed out, with leak-free coaching.
+    await eliminateTrap.click();
+    await expect(result).toHaveAttribute('data-strategy-id', 'eliminate-trap');
+    await expect(page.getByTestId('strategy-eliminated-option')).toHaveText('goed');
+    await expect(page.getByTestId('strategy-message')).toContainText('Why it cannot fit');
+    await expect(page.getByTestId('strategy-message')).toContainText('Goed looks logical');
+    // The authored tip names the answer in its last sentence ("Whisper it: go, went."), so only the
+    // answer-free sentences are reused before an answer exists.
+    await expect(page.getByTestId('strategy-message')).not.toContainText('Whisper it');
+    await expect(page.getByTestId('strategy-habit')).toContainText('Paper-test habit');
+    await expect(eliminateTrap).toHaveAttribute('aria-pressed', 'true');
+    expect(await elementLeaksAnswer(pouch, 'went')).toBe(false);
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'Strategy Pouch with Time Lens and one crossed-out trap');
+
+    // The buggy token in the sentence is still the trap: the pouch never edits the story.
+    await expect(page.getByTestId('spot-token-2')).toHaveText('goed');
+    // Spot & Fix is two-step: tapping the buggy token opens the fix options, where the crossed-out
+    // trap is struck through, disabled, and labelled in words (never colour alone).
+    await expectTouchTargetsAtLeast44(page, '[data-testid^="spot-token-"]');
+    await page.getByTestId('spot-token-2').click();
+    await expect(page.getByTestId('spot-fix-options')).toBeVisible();
+    await expectTouchTargetsAtLeast44(page, '[data-testid^="spot-option-"]');
+    const eliminated = page.getByTestId('spot-option-goed');
+    await expect(eliminated).toHaveAttribute('data-eliminated', 'true');
+    await expect(eliminated).toBeDisabled();
+    await expect(eliminated.locator('span').first()).toHaveClass(/line-through/);
+    await expect(eliminated).toContainText('Eliminated');
+    // The tool only ever names one trap: the other wrong option stays selectable, and so does the answer.
+    await expect(page.locator('[data-testid^="spot-option-"][data-eliminated="true"]')).toHaveCount(1);
+    await expect(page.getByTestId('spot-option-go')).toBeEnabled();
+    await expect(page.getByTestId('spot-option-goes')).toBeEnabled();
+    await expect(page.getByTestId('spot-option-went')).toBeEnabled();
+
+    // A crossed-out option cannot be submitted: the round stays on its fix step and no drawer opens.
+    await eliminated.click({ force: true });
+    await page.waitForTimeout(300);
+    await expect(page.getByTestId('spot-fix-options')).toBeVisible();
+    await expect(correctDrawer(page)).toHaveCount(0);
+
+    await page.getByTestId('spot-option-went').click();
+    // The drawer is up (so a praise badge would be too): using a tool is honest, so Lumi says nothing
+    // about a "solo" win, and the pouch has stepped back for the feedback.
+    await expect(correctDrawer(page)).toBeVisible();
+    await expect(praise(page)).toHaveCount(0);
+    await expect(pouch).toHaveCount(0);
+    await expectCorrectDrawerThenContinue(page);
+
+    // ---- Q4 · `saw` (irregular): the scaffold honestly steps in after the tool -----------------
+    // P06 -> adaptive scaffold: the Q3 tool was a guided clue, so `hint-dependence` raised this
+    // next item of the same objective to support level 2. Its time clue is now shown, so the
+    // learner who opens nothing still earns `supported`, never `independent`.
+    await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 4 / 4');
+    await expect(page.getByTestId('battle-question-stem')).toContainText('Last night, Leo');
+    await expect(page.getByTestId('spot-clue-1')).toBeVisible();
+    await expect(page.getByTestId('spot-clue-1')).toContainText('Clue');
+    // Pouch state was reset again: neither tool is pressed on this item.
+    await expect(timeLens).toHaveAttribute('aria-pressed', 'false');
+    await answerSpotFix(page, 3, 'saw');
+    await expectCorrectDrawerThenContinue(page);
+
+    // ---- Persisted evidence: per-item honesty, in the exact order of the session ----------------
+    await waitForAnswerEventCount(page, 4);
+    const answers = await readAnswerEvents(page);
+    expect(answers).toHaveLength(4);
+    expect(answers.every((row) => row.result === 'correct' && row.learningObjectiveId === 'past_tense_basic')).toBe(true);
+    expect(answers.map((row) => row.itemFamilyId)).toEqual([
+        'family_past_regular_visited',
+        'family_past_regular_played',
+        'family_past_irregular_went',
+        'family_past_irregular_saw'
+    ]);
+    expect(answers.map((row) => row.evidenceStrength)).toEqual(['independent', 'independent', 'supported', 'supported']);
+    expect(answers.map((row) => row.hintUsed)).toEqual([false, false, true, false]);
+    // The tool answer carries the FIRST tool opened, and is never independent.
+    expect(answers[2]).toMatchObject({ strategyUsed: 'time-lens', hintUsed: true, evidenceStrength: 'supported' });
+    expect(answers[2].evidenceStrength).not.toBe('independent');
+    // The scaffolded answer opened nothing: supported purely by its raised support level.
+    expect(answers[3]).toMatchObject({ hintUsed: false, evidenceStrength: 'supported', supportLevel: 2 });
+    expect(answers[3].strategyUsed ?? null).toBeNull();
+    // Zero mistakes in this session: the seal below can only come from breadth, never from repair.
+    expect(answers.some((row) => row.result === 'wrong')).toBe(false);
+    expect(answers.some((row) => row.assessmentRole === 'immediate-repair')).toBe(false);
+    expect(JSON.stringify(answers)).not.toMatch(/apiKey|openrouter|sk-/i);
+
+    await expect(page.getByRole('heading', { name: /MISSION/ })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'mission report after the Strategy Pouch session');
+
+    // ---- Story Codex: two DISTINCT independent items earn Silver with zero errors (P01 fairness).
+    // The two supported answers (one tool, one scaffold) never counted toward it.
+    await page.goto('/demo');
+    await page.getByRole('button', { name: 'Open Story Codex' }).click();
+    await expect(page.getByRole('dialog', { name: 'Story Codex' })).toBeVisible();
+    await expect(page.getByTestId('codex-seal-past_tense_basic')).toHaveAttribute('data-tier', 'silver');
+    // Three untouched objectives stay locked: seals are never handed out for showing up.
+    await expect(page.getByTestId('codex-seal-present_simple')).toHaveAttribute('data-tier', 'locked');
+    await expect(page.getByTestId('codex-seal-reading_inference')).toHaveAttribute('data-tier', 'locked');
+    await expect(page.getByTestId('codex-pages')).toContainText('4 pages restored');
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'story codex with the Silver seal');
+
+    expect(aiRequests).toEqual([]);
+});
+
+// ---------------------------------------------------------------------------
+// Flow 2 · Golden Storybook Pack walk helpers
+// ---------------------------------------------------------------------------
+
+/** The fix for each buggy token the Golden Pack's Spot & Fix sentences show (the token IS the wrong word). */
+const GOLDEN_SPOT_FIX_BY_BUG_TOKEN: Record<string, string> = {
+    visit: 'visited',
+    play: 'played',
+    goed: 'went',
+    seed: 'saw'
+};
+
+/** Every practice item of the Golden Storybook Pack (and the `visited` twin), keyed by a stem fragment. */
+const GOLDEN_ANSWER_BY_STEM: Record<string, string> = {
+    'Mia ___ (visit) the clockwork library': 'visited',
+    'preposition for a month such as June': 'in',
+    'polished the brass key until it shone': 'rubbed until clean',
+    'Leo ___ (play) chess with Ava': 'played',
+    'Who does She refer to': 'Mia',
+    'Mia ___ (go) up the clock tower stairs': 'went',
+    'Where did the clockwork owl perch': 'on a brass branch',
+    'Leo ___ (see) a glowing owl': 'saw',
+    'Ava ___ (visit) the map room': 'visited',
+    'Start with the time phrase': 'Every morning Mia walks to the library.',
+    'Think about clock times': 'The library opens at nine o’clock.'
+};
+
+async function goldenAnswerForCurrentItem(page: Page): Promise<string> {
+    const stem = (await page.getByTestId('battle-question-stem').textContent()) ?? '';
+    const key = Object.keys(GOLDEN_ANSWER_BY_STEM).find((fragment) => stem.includes(fragment));
+    expect(key, `no Golden answer mapped for stem: ${stem}`).toBeTruthy();
+    return GOLDEN_ANSWER_BY_STEM[key!];
+}
+
+/** The words of a target sentence as the Sentence Builder's tiles name them (a final full stop is its own tile). */
+function sentenceTiles(sentence: string): string[] {
+    return sentence.split(' ').flatMap((word) => (word.endsWith('.') ? [word.slice(0, -1), '.'] : [word]));
+}
+
+type Mechanic = 'spot-fix' | 'evidence-highlight' | 'sentence-build' | 'listen-first';
+
+async function visibleMechanic(page: Page): Promise<Mechanic | null> {
+    for (const mechanic of ['spot-fix', 'evidence-highlight', 'sentence-build', 'listen-first'] as const) {
+        if (await page.getByTestId(mechanic).isVisible().catch(() => false)) return mechanic;
+    }
+    return null;
+}
+
+/** Answers the item on screen correctly, with no tool and no hint. */
+async function answerCurrentItemCorrectly(page: Page, mechanic: Mechanic): Promise<void> {
+    const answer = await goldenAnswerForCurrentItem(page);
+    switch (mechanic) {
+        case 'spot-fix': {
+            // The buggy token is the wrong word itself, so the token and the stem must agree on the fix.
+            const tokens = page.locator('[data-testid^="spot-token-"]');
+            const count = await tokens.count();
+            for (let index = 0; index < count; index += 1) {
+                const text = ((await tokens.nth(index).textContent()) ?? '').trim();
+                const fix = GOLDEN_SPOT_FIX_BY_BUG_TOKEN[text];
+                if (!fix) continue;
+                expect(fix, 'the buggy token and the stem must agree on the fix').toBe(answer);
+                await answerSpotFix(page, index, fix);
+                return;
+            }
+            throw new Error(`no buggy token found among ${count} Spot & Fix tokens`);
+        }
+        case 'evidence-highlight': {
+            // Finding a proof sentence unlocks the choices; the first passage sentence is always evidence.
+            await expectTouchTargetsAtLeast44(page, '[data-testid^="evidence-segment-"]');
+            await page.getByTestId('evidence-segment-0').click();
+            await expect(page.getByTestId('evidence-choices')).toBeVisible();
+            await page.getByTestId('evidence-choices').getByRole('button', { name: answer, exact: true }).click();
+            return;
+        }
+        case 'listen-first': {
+            // The choices sit underneath the player, so the item is answered with the text still hidden:
+            // no text clue is requested, and nothing marks the attempt as guided.
+            await expect(page.getByTestId('listen-show-text')).toBeVisible();
+            await page.getByTestId('listen-answer-input').getByRole('button', { name: answer, exact: true }).click();
+            return;
+        }
+        case 'sentence-build': {
+            // Pack items are support level 1, so no tile is pre-placed: tap the whole sentence in order.
+            for (const word of sentenceTiles(answer)) {
+                await page.getByTestId('sentence-pool').getByRole('button', { name: word, exact: true }).click();
+            }
+            await page.getByTestId('sentence-submit').click();
+            return;
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Flow 2
+// ---------------------------------------------------------------------------
+
+test('Flow 2 · distractor coaching, immediate repair, the Twin Verification Check, and the Restored Storybook Chapter', async ({ page }) => {
+    test.setTimeout(180_000);
+    const aiRequests = await coldStartMobile(page);
+
+    // The built-in Golden Storybook Pack (P02): irregular verbs, authored coaching, siblings to twin.
+    await page.getByTestId('play-golden-pack').click();
+    await expect(page.getByTestId('spot-fix')).toBeVisible();
+    await expectStorybookPackHud(page, 'Lost Clockwork Library: Past Tense & Story Clues');
+    await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 1 / 10');
+    await expect(page.getByTestId('story-progress-bar')).toHaveAttribute('aria-valuenow', '0');
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'Golden Storybook Pack on its first page');
+
+    // ---- Deliberate overgeneralization: `visits`, the Clock-Thief's trap beside "Yesterday" -----
+    await expect(page.getByTestId('battle-question-stem')).toContainText('Yesterday, Mia');
+    await answerSpotFix(page, 2, 'visits');
+
+    // The warm amber repair drawer names the learner's answer and coaches THAT trap (P03).
+    const drawer = correctDrawer(page);
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toContainText("Let's repair this page");
+    await expect(page.getByTestId('companion-line')).toContainText('Clock-Thief');
+    await expect(page.getByTestId('learner-wrong-answer')).toBeVisible();
+    await expect(page.getByTestId('learner-wrong-answer')).toContainText('visits');
+    const coaching = page.getByTestId('distractor-coaching');
+    await expect(coaching).toBeVisible();
+    await expect(coaching).toHaveAttribute('data-cause-tag', 'tense_confusion');
+    await expect(coaching).toContainText('Visits is the present habit form');
+    // Both the learner's answer and the coaching live INSIDE the amber drawer.
+    await expect(drawer.getByTestId('distractor-coaching')).toBeVisible();
+    await expect(drawer.getByTestId('learner-wrong-answer')).toBeVisible();
+    await expect(drawer).toHaveClass(/border-amber-500/);
+
+    // Zero penalty: the HUD only grew by the repair page, and the reassurance still stands.
+    await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 1 / 11');
+    await expect(page.getByTestId('storybook-pack-reassurance')).toHaveText('A miss opens a repair round — no health or gold lost.');
+    await expect(page.getByTestId('feedback-continue-caption')).toHaveText("Got it, let's fix the next one");
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'amber repair drawer with distractor coaching');
+    await continueButton(page).click();
+
+    // ---- Immediate repair: same sentence, the clue scaffold lit, answered correctly -----------
+    await expect(page.getByTestId('spot-fix')).toBeVisible();
+    await expect(page.getByTestId('spot-clue-0')).toBeVisible();
+    await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 2 / 11');
+    await answerSpotFix(page, 2, 'visited');
+    // The drawer printed this answer a moment ago, so whatever the learner opens, it is no solo win.
+    // (Wait for the drawer first: a badge that is absent has to be absent from a rendered drawer.)
+    await expect(correctDrawer(page)).toBeVisible();
+    await expect(praise(page)).toHaveCount(0);
+    await expectCorrectDrawerThenContinue(page);
+    // The repaired page lights an amber repair spark on the story-page progress bar.
+    await expect(page.getByTestId('story-page-1')).toHaveAttribute('data-state', 'repair');
+    await expect(page.getByTestId('story-progress-repair')).toContainText('1 Repair spark');
+
+    await waitForAnswerEventCount(page, 2);
+    const opening = await readAnswerEvents(page);
+    expect(opening.map((row) => row.result)).toEqual(['wrong', 'correct']);
+    // A repair is `supported` by its ROLE, not by a hint: the learner opened nothing on this round.
+    expect(opening[0]).toMatchObject({ result: 'wrong', hintUsed: false });
+    expect(opening[1]).toMatchObject({ assessmentRole: 'immediate-repair', evidenceStrength: 'supported', hintUsed: false });
+
+    // ---- Walk the rest of the session: every page correct, watching for the Twin Check -------
+    // The Twin Verification Check (P04) is an unused sibling of the repaired construct in a
+    // strictly different sentence, scheduled two steps after the repair. The queue tail is
+    // re-prioritised after every answer, so the twin is found by its badge rather than by a slot.
+    // `visited` models every page of the session in order, so its indices are the HUD's pages.
+    let twinStem = '';
+    let twinMechanic: Mechanic | null = null;
+    let twinPageCounter = '';
+    const visited: Array<{ mechanic: Mechanic | null; twin: boolean }> = [
+        { mechanic: 'spot-fix', twin: false }, // page 1 · the deliberate miss
+        { mechanic: 'spot-fix', twin: false }  // page 2 · the immediate repair
+    ];
+    for (let step = 0; step < 16; step += 1) {
+        if (await page.getByRole('heading', { name: /MISSION/ }).isVisible().catch(() => false)) break;
+
+        const mechanic = await visibleMechanic(page);
+        const isTwin = await page.getByTestId('twin-repair-badge').isVisible().catch(() => false);
+        visited.push({ mechanic, twin: isTwin });
+        if (isTwin) {
+            twinStem = (await page.getByTestId('battle-question-stem').textContent()) ?? '';
+            twinMechanic = mechanic;
+            twinPageCounter = (await page.getByTestId('storybook-pack-counter').textContent()) ?? '';
+            await expect(page.getByTestId('twin-repair-badge')).toContainText('Rule Check');
+            // A quiet, encouraging marker: it is ordinary practice, never a probe label.
+            await expect(page.getByText('Transfer Check')).toHaveCount(0);
+            await expectNoHorizontalOverflow(page);
+            await expectNoSeriousAxeViolations(page, 'Twin Verification Check page');
+        }
+        if (!mechanic) throw new Error(`Unrecognised mechanic at step ${step}; visited so far: ${JSON.stringify(visited)}`);
+
+        await answerCurrentItemCorrectly(page, mechanic);
+        if (isTwin) {
+            // A twin is a genuinely new sentence answered with the pouch shut: that IS a solo win, and
+            // Lumi says so. (The immediate repair above, whose answer the drawer had just printed, did not.)
+            await expect(praise(page)).toBeVisible();
+        }
+        await expectCorrectDrawerThenContinue(page);
+    }
+
+    // Exactly one twin, in a strictly different sentence than the repaired one, same construct.
+    expect(visited.filter((entry) => entry.twin)).toHaveLength(1);
+    expect(twinMechanic).toBe('listen-first');
+    expect(twinStem).toContain('Yesterday, Ava');
+    expect(twinStem).not.toContain('Yesterday, Mia');
+    expect(twinStem).toContain('(visit)');
+    // "Two steps later": the twin sits exactly three pages after the repair page (page 2), so two
+    // other pages are answered in between. Priority sorting never moves it.
+    const repairIndex = 1;
+    const twinIndex = visited.findIndex((entry) => entry.twin);
+    expect(twinIndex - repairIndex).toBe(3);
+    expect(visited.slice(repairIndex + 1, twinIndex).map((entry) => entry.twin)).toEqual([false, false]);
+    // The same fact as the learner sees it: page 5 of 12, three pages after the repair on page 2.
+    expect(twinPageCounter).toBe('Page 5 / 12');
+    // The session reached its full, honest length: 10 pack pages + repair + twin.
+    expect(visited).toHaveLength(12);
+    await expect(page.getByRole('heading', { name: /MISSION/ })).toBeVisible();
+
+    // ---- Persisted evidence across the whole session ----------------------------------------
+    // 10 pack pages + the immediate repair + the twin = 12 answers, of which 11 are correct.
+    await waitForAnswerEventCount(page, 12);
+    const answers = await readAnswerEvents(page);
+    expect(answers).toHaveLength(12);
+    expect(answers.filter((row) => row.result === 'wrong')).toHaveLength(1);
+    const repairs = answers.filter((row) => row.assessmentRole === 'immediate-repair');
+    expect(repairs).toHaveLength(1);
+    expect(repairs[0]).toMatchObject({ result: 'correct', evidenceStrength: 'supported', hintUsed: false });
+    // The twin is an ordinary first-exposure practice retrieval. It is honest on both counts: no tool
+    // or hint was used (`hintUsed: false`), and because it re-exposes the `visited` target the learner
+    // already met this session, P04's same-target policy keeps it at `supported` rather than inflating
+    // it into a fresh independent claim. It never claims delayed or transfer evidence either.
+    const twins = answers.filter((row) => row.itemFamilyId === 'family_past_regular_visited');
+    expect(twins).toHaveLength(3);
+    expect(twins.map((row) => row.result)).toEqual(['wrong', 'correct', 'correct']);
+    expect(twins.map((row) => row.assessmentRole)).toEqual(['practice', 'immediate-repair', 'practice']);
+    expect(twins[2]).toMatchObject({ evidenceStrength: 'supported', hintUsed: false, learningObjectiveId: 'past_tense_basic' });
+    expect(answers.every((row) => row.evidenceStrength !== 'delayed-independent' && row.evidenceStrength !== 'transfer-independent')).toBe(true);
+    // A miss never becomes an "independent item": its row carries no hint, and every seal and evidence
+    // counter in the app filters on `result === 'correct'` before reading a strength.
+    expect(opening[0].result).toBe('wrong');
+    // Every untouched page outside the repaired family was answered with nothing open.
+    const solo = answers.filter((row) => row.itemFamilyId !== 'family_past_regular_visited');
+    expect(solo).toHaveLength(9);
+    expect(solo.every((row) => row.result === 'correct' && row.hintUsed === false)).toBe(true);
+    // Eight were real solo wins at support level 1. The ninth (`played`) is honestly `supported`: the
+    // successful repair triggered the same adaptive step a tool does (`repair-confirmation`), raising the
+    // next past-tense item to support level 2 with its time clue showing. Nothing was inflated.
+    const scaffolded = solo.filter((row) => row.evidenceStrength === 'supported');
+    expect(scaffolded).toHaveLength(1);
+    expect(scaffolded[0]).toMatchObject({ itemFamilyId: 'family_past_regular_played', supportLevel: 2, hintUsed: false });
+    expect(solo.filter((row) => row.evidenceStrength === 'independent')).toHaveLength(8);
+    expect(solo.filter((row) => row.evidenceStrength === 'independent').every((row) => row.supportLevel === 1)).toBe(true);
+    expect(JSON.stringify(answers)).not.toMatch(/apiKey|openrouter|sk-/i);
+
+    // ---- Restored Storybook Chapter on the Mission Report (P07) -----------------------------
+    const chapterCard = page.getByTestId('story-chapter-card');
+    await expect(chapterCard).toBeVisible();
+    await expect(chapterCard).toHaveAttribute('data-export-private', 'true');
+    await expect(chapterCard).toContainText('Lost Clockwork Library');
+    // Eleven correct answers restore every page (a miss never removes one).
+    await expect(chapterCard).toHaveAttribute('data-restored-pages', '5');
+    await expect(page.getByTestId('story-chapter-progress')).toContainText('5');
+    const pageTabs = page.locator('[data-testid^="story-page-tab-"]');
+    await expect(pageTabs).toHaveCount(5);
+    await expect(page.locator('[data-testid^="story-page-tab-"][data-restored="true"]')).toHaveCount(5);
+    await expectTouchTargetsAtLeast44(page, '[data-testid^="story-page-tab-"]');
+
+    // Interactive page tabs: roving tabindex, click, arrow keys, Home / End.
+    const tabs = page.getByRole('tab');
+    await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
+    await expect(tabs.nth(2)).toHaveAttribute('tabindex', '-1');
+    await page.getByTestId('story-page-tab-3').click();
+    await expect(page.getByTestId('story-page-tab-3')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('story-page-title')).toContainText('The Glowing Owl');
+    await expect(page.getByTestId('story-paragraph-en')).toContainText('Last night Leo saw a glowing owl');
+    // The page uses the pack's irregular past forms and underlines them gently.
+    await expect(page.getByTestId('story-paragraph-en').locator('mark')).toContainText(['Last night', 'saw', 'played']);
+    await page.getByTestId('story-page-tab-3').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('story-page-tab-4')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('story-page-title')).toContainText('The Silver Gear');
+    await page.keyboard.press('End');
+    await expect(page.getByTestId('story-page-tab-5')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('story-page-title')).toContainText('The Lantern Hall');
+
+    // Every page shows its own inline SVG vignette, restored (no fog). Narration is off in Settings,
+    // so no Listen button is offered.
+    const scenes: string[] = [];
+    for (const pageNumber of [1, 2, 3, 4, 5]) {
+        await page.getByTestId(`story-page-tab-${pageNumber}`).click();
+        await expect(page.getByTestId('story-scene')).toHaveAttribute('data-restored', 'true');
+        await expect(page.getByTestId('story-scene-fog')).toHaveCount(0);
+        scenes.push((await page.getByTestId('story-scene').getAttribute('data-scene')) ?? '');
+    }
+    expect(scenes).toEqual(['clock-gate', 'brass-shelves', 'glowing-owl', 'silver-gear', 'lantern-hall']);
+    await expect(page.getByTestId('story-chapter-listen')).toHaveCount(0);
+
+    // Optional Chinese peek: off by default, one tap to show, one tap to hide.
+    const zhToggle = page.getByTestId('story-chapter-toggle-zh');
+    await expectTouchTargetsAtLeast44(page, '[data-testid="story-chapter-toggle-zh"]');
+    await expect(zhToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByTestId('story-paragraph-zh')).toHaveCount(0);
+    await zhToggle.click();
+    await expect(zhToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('story-paragraph-zh')).toBeVisible();
+    await expect(page.getByTestId('story-paragraph-zh')).toHaveAttribute('lang', 'zh-CN');
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'storybook chapter with the Chinese peek open');
+    await zhToggle.click();
+    await expect(page.getByTestId('story-paragraph-zh')).toHaveCount(0);
+    // Changing page re-hides the peek: every page invites an English-first read.
+    await zhToggle.click();
+    await page.getByTestId('story-page-tab-1').click();
+    await expect(page.getByTestId('story-paragraph-zh')).toHaveCount(0);
+    await expect(zhToggle).toHaveAttribute('aria-expanded', 'false');
+
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'mission report with the fully restored storybook chapter');
+
+    expect(aiRequests).toEqual([]);
+});

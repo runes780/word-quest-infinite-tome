@@ -2,6 +2,8 @@
 
 > **2026-07-27 更新：** 本文件保留早期路线图与历史指标。当前依赖驱动的产品演进路线以 [`docs/EPIC_EVOLUTION/MILESTONE_ROADMAP.md`](docs/EPIC_EVOLUTION/MILESTONE_ROADMAP.md) 为准；产品方向、游戏系统、架构和决策依据见 [`docs/EPIC_EVOLUTION/`](docs/EPIC_EVOLUTION/)。
 >
+> **2026-12-08 更新：** Pedagogy & Joy V2 Wave 1（P01–P09）已在 `feat/pedagogy-joy-v2` 完成并通过 6 命令发布门禁，其中包含 M2 语言策略袋的首个切片（纯引擎 + UI + 诚实遥测）。Wave 2（P10–P15）与 Wave 3（P16–P18）的范围、依赖与不变量以 [`docs/PEDAGOGY_JOY_V2/BLUEPRINT.md`](docs/PEDAGOGY_JOY_V2/BLUEPRINT.md) 为准，逐任务状态以 [`docs/PEDAGOGY_JOY_V2/PROGRESS.json`](docs/PEDAGOGY_JOY_V2/PROGRESS.json) 为准；详见下文“2026-12 Pedagogy & Joy V2”一节。
+>
 > 当前里程碑：M1 Evidence Expedition 垂直切片已在独立分支实现并通过技术门禁；进入 M2 前必须先完成成人可用性与辅助功能走查。真实学习效果、留存提升与学校可用性仍未被验证，不得用自动化测试替代这些结论。
 
 > 基线日期：2026-07-15
@@ -318,3 +320,22 @@
 - Playwright 覆盖 375/390px 零 Key 导入与四种机制、答错修复轮、图鉴/三问/回执导入、儿童专注模式、捣蛋鬼反击练习与故事书修复 HUD，并对每个界面做全页 axe 扫描（P08 已清偿既有对比度债务）。
 - 儿童专注模式（Kid Focus Mode，默认关闭、仅影响首页呈现）；单元包会话使用故事书修复 HUD，不显示生命/金币/商店，答错不扣生命或金币、不断连击；图鉴反制手册的“练一练”直接启动零 AI 的定向练习（黄金包优先，已审核受控内容补足）。
 - 研究边界不变：以上为工程与设计改动，真实学生收益仍需教师审核黄金包与先导研究验证。
+
+### 2026-12 Pedagogy & Joy V2 — Wave 1（P01–P09，工程完成，待编排器提交与人工审核）
+
+- Wave 1（P01–P09）已在分支 `feat/pedagogy-joy-v2`（叠在 #39 之上）完成，并通过全部 6 条发布门禁：`npm run lint`（0 错误、0 警告）、`npm test -- --runInBand`（115 套件 / 1051 测试）、`npm run test:eval`（5 通过）、`npm run test:sim`（3 通过）、`npm run build`（0 警告）、`npm run test:e2e`（12 通过，含 2 条新流程）。
+- 交付内容：
+  - 银印章公平规则（两道**不同**题目的独立回忆，或独立回忆 + 完成一次捣蛋鬼修复）与可交互双语反捣蛋鬼手册（P01）。
+  - 不规则过去式（`go -> went`、`see -> saw`）与 Clock-Thief 反过度概括文案；黄金包 20 → 23 题（P02）。
+  - 诊断性干扰项辅导：按错因定制的双语提示，仅在 learner 选了那个选项时出现在琥珀修复抽屉（P03）。
+  - 双题延迟会话内修复 Twin Verification Check：修复成功后隔两页以严格不同的句子复核同一规则，仅取已审练习题、每会话上限 2（P04）。
+  - M2 语言策略袋：时间放大镜 / 主语连线器 / 排雷透镜 / 语感朗读器纯引擎与防泄露守卫（P05），UI 与诚实遥测——使用任一工具即记为 `hintUsed` 且证据一律 `supported`（P06）。
+  - 修复的故事书章节阅读器：5 页内联 SVG 插图、≥ 44px 页签、可选中文窥读、TTS、`data-export-private`（P07）。
+  - 儿童专注模式、故事书修复 HUD、反捣蛋鬼反击练习、全页 WCAG AA 对比度（P08）。
+  - 真实浏览器 E2E 规范 `tests/browser/pedagogy-joy-v2.spec.ts`、文档同步与 6 命令门禁（P09）；规范顺带发现并修复两处问题——修复轮上的“独立策略通关”误表扬，以及听音先行“显示原文”按钮悬空的 `aria-controls`（关键级 axe 违规）。
+- 已确认的行为（非回归）：策略工具与成功修复都会触发现有自适应支架的 `hint-dependence` / `repair-confirmation`，把下一道同目标题目诚实地提升到支架级别 2（显示时间线索，记为 `supported`）；浏览器规范已把这一点固定下来。
+- 设计与不变量：[`docs/PEDAGOGY_JOY_V2/BLUEPRINT.md`](docs/PEDAGOGY_JOY_V2/BLUEPRINT.md)；逐任务进度账本（含提交哈希）：[`docs/PEDAGOGY_JOY_V2/PROGRESS.json`](docs/PEDAGOGY_JOY_V2/PROGRESS.json)。
+- 后续波次（尚未开始）以 BLUEPRINT 为范围、以 PROGRESS.json 为状态：
+  - Wave 2（P10–P15）：句型搭建干扰块 + L0 自由产出输入（P10）；两本课程故事包与故事书架（P11）；成人三问卡片的“策略独立性 / 双题迁移”分析（P12）；造包工坊 v2 实时题目/干扰项编辑与可打印学习单（P13）；拆分 `ParentDashboard` / `InputSection`（P14）；拆分 `db.ts` 为仓储模块（P15）。
+  - Wave 3（P16–P18）：iOS/WebKit TTS 韧性与零惩罚音频回退（P16）；跨包教学不变量压力套件与 500 种子模拟（P17）；双语教师试点手册与最终 6 命令门禁（P18）。
+- 研究边界不变：以上为经合成数据与自动化验证的工程改动。策略工具是否会沉淀为独立习惯（M2 假设）、双题复核是否发生迁移，均为待教师主导试点验证的研究假设，**不得用自动化测试替代这些结论**。

@@ -67,7 +67,7 @@ Kids love **collecting** and **seeing their calendar light up**. Give them bothâ
    - Purely cosmetic, non-numerical collectible gallery stored in a minimal localStorage/derived summary (NO Dexie schema change neededâ€”can be derived deterministically from existing `learningEvents` + `objectiveMastery`!).
    - **Collectible Stamps (7 Objective Seals + 6 Gremlin Badges + Restored Story Pages):**
      - **Bronze Seal (Explorer):** Completed supported/independent practice on an objective.
-     - **Silver Seal (Clue Finder):** Completed independent recall + caught a Gremlin repair.
+     - **Silver Seal (Clue Finder):** Completed independent recall on **two distinct items** *or* independent recall + caught a Gremlin repair. (Pedagogy & Joy V2 / P01 widened this from the original "independent + repair" rule so a learner who never needs a repair can still reach Silver; two variants of one item family count once. Each Gremlin card now opens an interactive bilingual Anti-Gremlin Playbook with a "Practice beating this Gremlin" counter-attack.)
      - **Gold Seal (Story Keeper):** Earned genuine delayed-retention OR fresh-context transfer evidence!
    - **Why this beats XP/Gold:** It gives kids genuine pride and collection curiosity while staying **100% honest to the evidence model** (cannot be farmed by repeating the same easy question!).
 2. **Warm Weekly Reading/Practice Calendar (Replacing Streak Anxiety):**

@@ -125,6 +125,24 @@ describe('ListenFirstQuestion', () => {
         expect(screen.queryByTestId('listen-show-text')).not.toBeInTheDocument();
     });
 
+    test('never points aria-controls at the transcript before it exists (WCAG 4.1.2: an idref must resolve)', () => {
+        installSpeechSynthesis();
+        renderComponent();
+
+        // While the text is hidden the transcript is unmounted, so the Show Text button must not
+        // reference it: a dangling aria-controls is a critical axe violation on the whole page.
+        expect(screen.queryByTestId('listen-transcript')).not.toBeInTheDocument();
+        expect(screen.getByTestId('listen-show-text')).not.toHaveAttribute('aria-controls');
+
+        fireEvent.click(screen.getByTestId('listen-show-text'));
+
+        // Once revealed, the transcript's id resolves, and the one-shot button is gone.
+        const transcript = screen.getByTestId('listen-transcript');
+        expect(transcript.id).not.toBe('');
+        expect(document.getElementById(transcript.id)).toBe(transcript);
+        expect(screen.queryByTestId('listen-show-text')).not.toBeInTheDocument();
+    });
+
     test('does not forward a hint request when the hint is already visible', () => {
         installSpeechSynthesis();
         const { onRequestTextClue } = renderComponent({ showHint: true });

@@ -1206,6 +1206,35 @@ describe('BattleQuestionPanel learning metadata', () => {
             expect(screen.queryByTestId('independent-strategy-praise')).not.toBeInTheDocument();
         });
 
+        test('withholds the solo-win praise on an immediate repair, because the drawer just printed that answer', () => {
+            // A Twin Verification Check (P04) is a genuinely new sentence: solving it with the pouch
+            // shut is still a solo win, so the praise must keep appearing there.
+            renderPanel({
+                showResult: true,
+                isCorrect: true,
+                selectedOption: 1,
+                resultMessage: 'Went is the past tense.',
+                currentQuestion: { ...strategyQuestion, isTwinRepairCheck: true }
+            });
+            expect(screen.getByTestId('independent-strategy-praise')).toBeInTheDocument();
+
+            // The immediate repair re-asks the very item whose correct answer the learner was just
+            // shown, and the store records the round as `supported`: no solo-win claim may be shown.
+            cleanup();
+            renderPanel({
+                showResult: true,
+                isCorrect: true,
+                selectedOption: 1,
+                resultMessage: 'Went is the past tense.',
+                currentQuestion: { ...strategyQuestion, isImmediateRepair: true }
+            });
+            expect(screen.queryByTestId('independent-strategy-praise')).not.toBeInTheDocument();
+            // Everything else a learner needs after a repair is unchanged.
+            const repairDrawer = screen.getByRole('status');
+            expect(repairDrawer).toHaveTextContent('Correct answer:');
+            expect(repairDrawer).toHaveTextContent('Reusable strategy');
+        });
+
         test('renders the independent strategy praise in Chinese for zh learners', () => {
             renderPanel({
                 t: translations.zh as unknown as (typeof translations)['en'],

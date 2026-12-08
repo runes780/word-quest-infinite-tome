@@ -169,11 +169,14 @@ export function BattleQuestionPanel({
         : null;
     // Independent strategy praise (P06): a warm, honest note ONLY when tools were on the table,
     // the answer was right, and neither a tool nor the hint was opened. Any guided clue
-    // (tool or hint) keeps the evidence `supported` and stays silent here.
+    // (tool or hint) keeps the evidence `supported` and stays silent here. An immediate repair
+    // stays silent too (P09): the drawer printed its correct answer a moment ago and the store
+    // records the round as `supported`, so the pouch must not call it a solo win.
     const independentStrategyWin = showResult
         && isCorrect
         && !strategyUsed
         && !showHint
+        && !currentQuestion.isImmediateRepair
         && availableStrategiesForQuestion(currentQuestion).length > 0;
 
     // Lumi + Gremlin integration (T07): a curious nudge before answering, and
