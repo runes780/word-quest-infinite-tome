@@ -1,0 +1,518 @@
+import {
+    MOONLIT_OBSERVATORY_PACK,
+    MOONLIT_OBSERVATORY_PACK_ID,
+    MOONLIT_OBSERVATORY_PACK_JSON,
+    STARTER_UNIT_PACKS,
+    STARTER_UNIT_PACK_ITEM_COUNT,
+    WHISPERING_HARBOR_PACK,
+    WHISPERING_HARBOR_PACK_ID,
+    WHISPERING_HARBOR_PACK_JSON,
+    getStarterPackMeta,
+    getStarterUnitPack,
+    moonlitObservatoryMonsters,
+    whisperingHarborMonsters
+} from './starterUnitPacks';
+import { GOLDEN_UNIT_PACK, GOLDEN_UNIT_PACK_ID, GOLDEN_UNIT_PACK_JSON } from './goldenUnitPack';
+import { MAX_UNIT_PACK_JSON_CHARS, parseUnitPackJson, selectSessionItems, unitPackToMonsters, type ReviewedUnitPack, type UnitPackItem } from './unitPack';
+import type { SentenceBuildPayload, SpotFixPayload } from './questionInteractions';
+import { GRAMMAR_FORM_OBJECTIVE_IDS, questionStemLeaksAnswer } from './controlledContentPack';
+import { evaluateGeneratedQuestion } from './generatedContentEval';
+import { lookupDistractorFeedback, MAX_DISTRACTOR_TIP_CHARS, sanitizeDistractorFeedback } from './distractorFeedback';
+import { isGremlinId } from './gremlins';
+import { evidenceStrengthForAttempt } from './learningEvidenceContract';
+import { LEARNING_OBJECTIVES } from './learningObjectives';
+import { normalizeMissionMonsters } from './missionSanitizer';
+import { getStoryChapterForPack, STORY_CHAPTERS } from './storyChapter';
+import { validateLearningTaskContract } from './learningTaskContract';
+import { applyLearningMetadataForSource } from '@/store/modules/questionFlow';
+
+const ALL_PACKS: readonly ReviewedUnitPack[] = STARTER_UNIT_PACKS.map((meta) => meta.pack);
+const ALL_ITEMS: readonly UnitPackItem[] = ALL_PACKS.flatMap((pack) => pack.items);
+const packItem = (pack: ReviewedUnitPack, id: string) => {
+    const item = pack.items.find((entry) => entry.id === id);
+    if (!item) throw new Error(`${pack.packId} item ${id} is missing`);
+    return item;
+};
+const observatoryItem = (id: string) => packItem(MOONLIT_OBSERVATORY_PACK, id);
+const harborItem = (id: string) => packItem(WHISPERING_HARBOR_PACK, id);
+const monstersOf = (pack: ReviewedUnitPack) => unitPackToMonsters(pack);
+const countByMechanic = (pack: ReviewedUnitPack, kind: string) => pack.items.filter((item) => item.interactionPayload?.kind === kind).length;
+const practiceOf = (pack: ReviewedUnitPack) => pack.items.filter((item) => item.assessmentRole === 'practice');
+const objectivesOf = (items: readonly UnitPackItem[]) => new Set(items.map((item) => item.learningObjectiveId));
+const REGULAR_ED_WORD = /\b[A-Za-z]+ed\b/;
+
+/** The session a learner gets from the Storybook Shelf / Golden button: `selectSessionItems(practice, 10)`. */
+const defaultSession = (pack: ReviewedUnitPack) => selectSessionItems(practiceOf(pack), 10).map((item) => item.id);
+
+// Author order is the session: one item per family, scarcest mechanic first. These pins are exactly what a
+// ten-page chapter session serves (order included), and they are the reason the items interleave the way they do.
+const OBSERVATORY_DEFAULT_SESSION = [
+    'observatory-waters-spot-fix', 'observatory-infer-lantern-evidence', 'observatory-opens-listen', 'observatory-prep-at-build',
+    'observatory-past-planted-listen', 'observatory-detail-fern-evidence', 'observatory-prep-in-build', 'observatory-prep-under-spot-fix',
+    'observatory-vocab-dew-listen', 'observatory-pronoun-he-evidence'
+];
+const HARBOR_DEFAULT_SESSION = [
+    'harbor-past-found-spot-fix', 'harbor-pronoun-she-evidence', 'harbor-vocab-faded-listen', 'harbor-past-took-build',
+    'harbor-prep-at-spot-fix', 'harbor-detail-compass-evidence', 'harbor-present-checks-listen', 'harbor-past-gave-build',
+    'harbor-infer-ferry-evidence', 'harbor-past-visited-listen'
+];
+
+const NEW_CHAPTERS: ReadonlyArray<{ pack: ReviewedUnitPack; packId: string; json: string; itemIds: Array<(id: string) => UnitPackItem>; monsters: () => ReturnType<typeof unitPackToMonsters>; session: string[] }> = [
+    { pack: MOONLIT_OBSERVATORY_PACK, packId: MOONLIT_OBSERVATORY_PACK_ID, json: MOONLIT_OBSERVATORY_PACK_JSON, itemIds: [observatoryItem], monsters: moonlitObservatoryMonsters, session: OBSERVATORY_DEFAULT_SESSION },
+    { pack: WHISPERING_HARBOR_PACK, packId: WHISPERING_HARBOR_PACK_ID, json: WHISPERING_HARBOR_PACK_JSON, itemIds: [harborItem], monsters: whisperingHarborMonsters, session: HARBOR_DEFAULT_SESSION }
+];
+
+describe('starter curriculum storybook packs · catalogue', () => {
+    test('is a three-chapter, 59-item library ordered 1 → 2 → 3 with unique pack ids', () => {
+        expect(STARTER_UNIT_PACKS.map((meta) => meta.chapterNumber)).toEqual([1, 2, 3]);
+        expect(STARTER_UNIT_PACKS.map((meta) => meta.pack.packId)).toEqual([GOLDEN_UNIT_PACK_ID, MOONLIT_OBSERVATORY_PACK_ID, WHISPERING_HARBOR_PACK_ID]);
+        expect(new Set(STARTER_UNIT_PACKS.map((meta) => meta.pack.packId)).size).toBe(3);
+        expect(STARTER_UNIT_PACKS[0].pack).toBe(GOLDEN_UNIT_PACK);
+        expect(STARTER_UNIT_PACK_ITEM_COUNT).toBe(59);
+        expect(STARTER_UNIT_PACKS.map((meta) => meta.pack.items.length)).toEqual([23, 18, 18]);
+        expect(ALL_ITEMS).toHaveLength(59);
+    });
+
+    test('every chapter badge, short title, and focus summary is bilingual and matches its pack and story chapter', () => {
+        STARTER_UNIT_PACKS.forEach((meta) => {
+            expect(meta.badge).toBe(`Chapter ${meta.chapterNumber}`);
+            expect(meta.badgeZh).toBe(`第 ${meta.chapterNumber} 章`);
+            expect(meta.focusSummary.trim()).toBe(meta.focusSummary);
+            expect(meta.focusSummaryZh).toMatch(/[\u3400-\u9FFF]/);
+            expect(meta.shortTitle.trim()).toBe(meta.shortTitle);
+            expect(meta.shortTitleZh).toMatch(/[\u3400-\u9FFF]/);
+            // The short title is the pack title before its colon, in both languages.
+            expect(meta.pack.title.startsWith(`${meta.shortTitle}:`)).toBe(true);
+            expect(meta.pack.titleZh?.startsWith(`${meta.shortTitleZh}：`)).toBe(true);
+            expect(meta.pack.gradeBand).toBe('upper-primary');
+            // The story registry restores exactly the same chapters the catalogue launches, under the same names.
+            const chapter = getStoryChapterForPack(meta.pack.packId);
+            expect(chapter?.title).toBe(meta.shortTitle);
+            expect(chapter?.titleZh).toBe(meta.shortTitleZh);
+        });
+        expect(STORY_CHAPTERS.map((chapter) => chapter.packId)).toEqual(STARTER_UNIT_PACKS.map((meta) => meta.pack.packId));
+    });
+
+    test('context ids and item ids are unique across all 59 items, not just inside each pack', () => {
+        expect(new Set(ALL_ITEMS.map((item) => item.contextId)).size).toBe(59);
+        expect(new Set(ALL_ITEMS.map((item) => item.id)).size).toBe(59);
+        ALL_PACKS.forEach((pack) => {
+            expect(new Set(pack.items.map((item) => item.contextId)).size).toBe(pack.items.length);
+            expect(pack.items.every((item) => item.sourceContextSpan.trim().length > 0)).toBe(true);
+            expect(pack.items.every((item) => item.itemFamilyId.trim().length > 0)).toBe(true);
+            expect(pack.reviewerStatus).toBe('system-reviewed');
+        });
+    });
+
+    test('looks a starter pack and its catalogue entry up by id and returns undefined for anything else', () => {
+        STARTER_UNIT_PACKS.forEach((meta) => {
+            expect(getStarterUnitPack(meta.pack.packId)).toBe(meta.pack);
+            expect(getStarterPackMeta(meta.pack.packId)).toBe(meta);
+        });
+        ['teacher-pack', 'GOLDEN', `${GOLDEN_UNIT_PACK_ID} `, '', null, undefined].forEach((unknown) => {
+            expect(getStarterUnitPack(unknown as string | null | undefined)).toBeUndefined();
+            expect(getStarterPackMeta(unknown as string | null | undefined)).toBeUndefined();
+        });
+    });
+
+    test('the two new chapters serialise to JSON that round-trips through the validator with zero warnings and zero quarantined items', () => {
+        NEW_CHAPTERS.forEach(({ pack, json }) => {
+            expect(json.length).toBeLessThan(MAX_UNIT_PACK_JSON_CHARS);
+            const parsed = parseUnitPackJson(json);
+            expect(parsed.valid).toBe(true);
+            expect(parsed.errors).toEqual([]);
+            expect(parsed.warnings).toEqual([]);
+            expect(parsed.quarantined).toEqual([]);
+            expect(parsed.pack).toEqual(pack);
+            expect(JSON.stringify(parsed.pack)).not.toMatch(/SENTINEL|studentName|schoolId|apiKey|sk-|@/);
+        });
+        // Chapter 1 keeps the same guarantee through its own module.
+        const golden = parseUnitPackJson(GOLDEN_UNIT_PACK_JSON);
+        expect(golden.valid).toBe(true);
+        expect(golden.warnings).toEqual([]);
+        expect(golden.quarantined).toEqual([]);
+    });
+});
+
+describe.each([
+    ['Chapter 2 · Moonlit Botanical Observatory', MOONLIT_OBSERVATORY_PACK],
+    ['Chapter 3 · Harbor of Whispering Maps', WHISPERING_HARBOR_PACK]
+] as const)('%s · content integrity', (_label, pack) => {
+    test('carries 18 synthetic items: 14 mechanic practice items plus 4 reviewed measurement items across all seven objectives', () => {
+        expect(pack.items).toHaveLength(18);
+        const practice = practiceOf(pack);
+        const measurement = pack.items.filter((entry) => entry.assessmentRole !== 'practice');
+        expect(practice).toHaveLength(14);
+        expect(measurement).toHaveLength(4);
+        // Every practice item is a mechanic item and every mechanic item is a practice item.
+        expect(practice.every((entry) => entry.interactionPayload)).toBe(true);
+        expect(pack.items.filter((entry) => entry.interactionPayload)).toHaveLength(14);
+        expect(measurement.every((entry) => entry.interactionPayload === undefined)).toBe(true);
+        practice.forEach((entry) => {
+            expect(entry.supportLevel).toBe(1);
+            expect(['system-reviewed', 'educator-approved', 'educator-edited']).toContain(entry.reviewerStatus);
+        });
+        const objectives = objectivesOf(pack.items);
+        LEARNING_OBJECTIVES.forEach((objective) => expect(objectives.has(objective.objectiveId)).toBe(true));
+    });
+
+    test('ships every one of the four interactive mechanics at least three times, with construct-scoped skill tags', () => {
+        (['evidence-highlight', 'spot-fix', 'sentence-build', 'listen-first'] as const).forEach((kind) => {
+            expect(countByMechanic(pack, kind)).toBeGreaterThanOrEqual(3);
+        });
+        pack.items.forEach((entry) => {
+            // `construct:target`, e.g. `past_tense:irregular_took` or `preposition_time:at`.
+            expect(entry.skillTag).toMatch(/^[a-z_]+:[a-z_]+$/);
+        });
+        // A probe re-measures its practice sibling's target under the same tag; everything else is its own target.
+        const distinctTargets = new Set(pack.items.map((entry) => `${entry.skillTag}@${entry.contextId}`));
+        expect(distinctTargets.size).toBe(pack.items.length);
+        // Only a measurement item and its practice sibling (or a builder and its Spot & Fix sibling) share a tag.
+        expect(new Set(pack.items.map((entry) => entry.skillTag)).size).toBeGreaterThanOrEqual(10);
+    });
+
+    test('every grammar-form stem withholds its answer and every hint avoids revealing it', () => {
+        pack.items.forEach((entry) => {
+            if (GRAMMAR_FORM_OBJECTIVE_IDS.includes(entry.learningObjectiveId)) {
+                expect(questionStemLeaksAnswer(entry.question, entry.correctAnswer)).toBe(false);
+            }
+            if (entry.correctAnswer.length >= 4) {
+                expect(entry.hint?.toLowerCase().includes(entry.correctAnswer.toLowerCase())).toBe(false);
+            }
+            expect(entry.hint?.trim().length).toBeGreaterThan(0);
+            expect(entry.explanation.split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(4);
+            // Reading and vocabulary items are grounded in the passage the learner reads.
+            if (entry.type === 'reading' || entry.type === 'vocab') {
+                expect(entry.question).toContain(entry.sourceContextSpan);
+            }
+            // A Spot & Fix never shows the real fix anywhere in its token line.
+            if (entry.interactionPayload?.kind === 'spot-fix') {
+                const payload = entry.interactionPayload as SpotFixPayload;
+                expect(payload.tokens.join(' ')).not.toMatch(new RegExp(`(^|[^A-Za-z])${entry.correctAnswer}([^A-Za-z]|$)`, 'i'));
+                expect(payload.tokens[payload.bugIndex]).not.toBe(entry.correctAnswer);
+            }
+        });
+    });
+
+    test('every item passes the generated-content safety evaluation and locks its reviewed objective through the task contract', () => {
+        monstersOf(pack).forEach((monster) => {
+            const result = evaluateGeneratedQuestion(monster, {});
+            if (!result.automatedPass) {
+                throw new Error(`${monster.packItemId} failed: ${JSON.stringify(result.axes)}`);
+            }
+            expect(result.qualityReport.rejectReasons).toEqual([]);
+            expect(monster.learningTask).toBeTruthy();
+            expect(validateLearningTaskContract(monster)).toEqual({ accepted: true, reasons: [] });
+            const throughPipeline = applyLearningMetadataForSource(monster, 'battle');
+            expect(throughPipeline.learningObjectiveId).toBe(monster.learningObjectiveId);
+            expect(throughPipeline.objectiveClassificationStatus).toBe('canonical');
+            expect(throughPipeline.interactionPayload).toEqual(monster.interactionPayload);
+            expect(monster.contentPackId).toBe(pack.packId);
+        });
+    });
+
+    test('practice items never earn delayed or transfer evidence; reviewed measurement items always do', () => {
+        monstersOf(pack).forEach((monster) => {
+            const strength = evidenceStrengthForAttempt({
+                learningObjectiveId: monster.learningObjectiveId,
+                objectiveClassificationStatus: monster.objectiveClassificationStatus,
+                reviewerStatus: monster.reviewerStatus,
+                assessmentRole: monster.assessmentRole,
+                transferDistance: monster.transferDistance,
+                supportLevel: monster.supportLevel,
+                hintUsed: false
+            });
+            if (monster.assessmentRole === 'delayed-probe') expect(strength).toBe('delayed-independent');
+            else if (monster.assessmentRole === 'transfer') expect(strength).toBe('transfer-independent');
+            else expect(strength).toBe('independent');
+        });
+    });
+
+    test('every practice stem stays self-contained on the text-only SRS re-serve path', () => {
+        const mechanicInstructions = /^(One word is wrong|Put the word tiles|Listen first|Read the story\. Tap|Tap the sentence)/i;
+        monstersOf(pack).filter((monster) => monster.assessmentRole === 'practice').forEach((monster) => {
+            expect(monster.question).not.toMatch(mechanicInstructions);
+            const [reServed] = normalizeMissionMonsters([{ ...monster, difficulty: 'medium', hint: monster.hint ?? 'Look for the clue word.', interactionPayload: undefined }]);
+            expect(reServed).toBeTruthy();
+            expect(reServed.question).toBe(monster.question);
+            expect(reServed.options[reServed.correct_index]).toBe(monster.correctAnswer);
+            expect(reServed.learningObjectiveId).toBe(monster.learningObjectiveId);
+        });
+    });
+
+    test('gremlin tags resolve to registered Misconception Gremlins', () => {
+        const gremlins = new Set<string>();
+        pack.items.forEach((entry) => {
+            if (entry.gremlinId) {
+                expect(isGremlinId(entry.gremlinId)).toBe(true);
+                gremlins.add(entry.gremlinId);
+            }
+            const payloadGremlin = entry.interactionPayload && 'gremlinId' in entry.interactionPayload ? entry.interactionPayload.gremlinId : undefined;
+            if (payloadGremlin) expect(isGremlinId(payloadGremlin as string)).toBe(true);
+        });
+        // Each pack meets at least four different Gremlins.
+        expect(gremlins.size).toBeGreaterThanOrEqual(4);
+    });
+
+    test('diagnostic coaching is keyed by real wrong options only, bilingual, concise, and tagged with a canonical cause', () => {
+        const coached = pack.items.filter((entry) => entry.distractorFeedback);
+        expect(coached.length).toBeGreaterThanOrEqual(8);
+        const canonicalTags = new Set(['tense_confusion', 'vocab_meaning', 'distractor_trap', 'pronoun_reference', 'inference_gap', 'spelling_or_form', 'collocation_mixup', 'preposition', 'preposition_place_time', 'reading_detail', 'detail']);
+        coached.forEach((entry) => {
+            const map = entry.distractorFeedback as Record<string, { tip: string; tipZh?: string; causeTag?: string }>;
+            const wrongOptions = entry.options.filter((option) => option !== entry.correctAnswer);
+            Object.keys(map).forEach((option) => {
+                expect(wrongOptions).toContain(option);
+                expect(option.toLowerCase()).not.toBe(entry.correctAnswer.toLowerCase());
+                const coaching = map[option];
+                expect(coaching.tip.trim()).toBe(coaching.tip);
+                expect(coaching.tip.length).toBeGreaterThan(20);
+                expect(coaching.tip.length).toBeLessThanOrEqual(MAX_DISTRACTOR_TIP_CHARS);
+                expect(coaching.tipZh?.trim()).toBe(coaching.tipZh);
+                expect(coaching.tipZh!.length).toBeGreaterThan(4);
+                expect(coaching.tipZh!.length).toBeLessThanOrEqual(MAX_DISTRACTOR_TIP_CHARS);
+                expect(`${coaching.tip} ${coaching.tipZh}`).not.toMatch(/[\u0000-\u001F\u007F]|@|\d{5,}|SENTINEL|sk-/);
+                expect(canonicalTags.has(coaching.causeTag as string)).toBe(true);
+                expect(lookupDistractorFeedback(entry.distractorFeedback, option, 'en')).not.toBeNull();
+                expect(lookupDistractorFeedback(entry.distractorFeedback, option, 'zh')).not.toBeNull();
+            });
+            expect(lookupDistractorFeedback(entry.distractorFeedback, entry.correctAnswer, 'en')).toBeNull();
+            // Re-sanitizing an already sanitized map is a fixed point.
+            expect(sanitizeDistractorFeedback(map, entry.options, entry.correctAnswer)).toEqual({ value: map, warnings: [] });
+        });
+        // Coaching rides along unchanged through the monster conversion.
+        const firstCoached = coached[0];
+        expect(monstersOf(pack).find((monster) => monster.packItemId === firstCoached.id)?.distractorFeedback).toEqual(firstCoached.distractorFeedback);
+    });
+
+    test('reviewed day-1, day-7, and transfer variants sit in contexts distinct from practice and measure practised objectives', () => {
+        const practiceContexts = new Set(practiceOf(pack).map((entry) => entry.contextId));
+        const probes = pack.items.filter((entry) => entry.assessmentRole === 'delayed-probe');
+        const transfers = pack.items.filter((entry) => entry.assessmentRole === 'transfer');
+        const practiceObjectives = objectivesOf(practiceOf(pack));
+
+        expect(probes.map((probe) => probe.probeStage).sort()).toEqual(['day-1', 'day-7']);
+        expect(transfers).toHaveLength(2);
+        expect(transfers.every((entry) => entry.transferDistance === 'near')).toBe(true);
+        [...probes, ...transfers].forEach((entry) => {
+            expect(practiceContexts.has(entry.contextId)).toBe(false);
+            expect(['system-reviewed', 'educator-approved', 'educator-edited']).toContain(entry.reviewerStatus);
+            expect(entry.supportLevel).toBe(0);
+            expect(practiceObjectives.has(entry.learningObjectiveId)).toBe(true);
+            // Measurement items are plain choices: no mechanic scaffold can soften a probe.
+            expect(entry.questionMode).toBe('choice');
+        });
+        // A probe re-measures the exact target it practised: same family and equivalence group.
+        probes.forEach((probe) => {
+            const sibling = practiceOf(pack).find((entry) => entry.itemFamilyId === probe.itemFamilyId);
+            expect(sibling).toBeTruthy();
+            expect(sibling?.equivalenceGroup).toBe(probe.equivalenceGroup);
+            expect(sibling?.skillTag).toBe(probe.skillTag);
+        });
+        expect(new Set(pack.items.map((entry) => entry.contextId)).size).toBe(pack.items.length);
+    });
+
+    test('sentence builders keep tiles as an exact permutation and trap tiles are coached misconceptions of the same construct', () => {
+        const builds = pack.items.filter((entry) => entry.interactionPayload?.kind === 'sentence-build');
+        expect(builds).toHaveLength(3);
+        builds.forEach((entry) => {
+            const payload = entry.interactionPayload as SentenceBuildPayload;
+            expect([...payload.tiles].sort()).toEqual([...payload.correctOrder].sort());
+            const traps = payload.distractorTiles ?? [];
+            expect(traps.length).toBeGreaterThanOrEqual(1);
+            expect(traps.length).toBeLessThanOrEqual(2);
+            const needed = new Set(payload.correctOrder.map((word) => word.toLowerCase()));
+            traps.forEach((trap) => {
+                expect(needed.has(trap.toLowerCase())).toBe(false);
+                // A trap is never a random word: a sibling item of the same objective coaches it as a wrong option.
+                const coachedBy = pack.items.find((sibling) =>
+                    sibling.id !== entry.id
+                    && sibling.learningObjectiveId === entry.learningObjectiveId
+                    && lookupDistractorFeedback(sibling.distractorFeedback, trap, 'en') !== null
+                );
+                expect(coachedBy?.id).toBeTruthy();
+            });
+        });
+        const built = monstersOf(pack).find((monster) => monster.packItemId === builds[0].id)!;
+        expect(applyLearningMetadataForSource(built, 'battle').interactionPayload).toEqual(built.interactionPayload);
+    });
+});
+
+describe('Chapter 2 · Moonlit Botanical Observatory · authoring', () => {
+    const pack = MOONLIT_OBSERVATORY_PACK;
+
+    test('teaches third-person -s routines, place/time prepositions, and one regular -ed past in context', () => {
+        expect((observatoryItem('observatory-waters-spot-fix').interactionPayload as SpotFixPayload).allowFreeInput).toBe(true);
+        const spotFixes = pack.items.filter((entry) => entry.interactionPayload?.kind === 'spot-fix');
+        // The free-typing ladder (P10) is opt-in: only the routine item uses it, and its fix options are its stem options.
+        expect(spotFixes.filter((entry) => (entry.interactionPayload as SpotFixPayload).allowFreeInput === true).map((entry) => entry.id)).toEqual(['observatory-waters-spot-fix']);
+        spotFixes.forEach((entry) => {
+            const payload = entry.interactionPayload as SpotFixPayload;
+            expect([...payload.fixOptions].sort()).toEqual([...entry.options].sort());
+            expect(payload.correctFix).toBe(entry.correctAnswer);
+        });
+        const planted = observatoryItem('observatory-past-planted-listen');
+        expect(planted.learningObjectiveId).toBe('past_tense_basic');
+        expect(REGULAR_ED_WORD.test(planted.correctAnswer)).toBe(true);
+        expect(planted.options).toContain('plant');
+        expect(observatoryItem('observatory-prep-under-spot-fix').skillTag).toBe('preposition_place:under');
+        expect(new Set(pack.items.filter((entry) => entry.learningObjectiveId === 'preposition_place_time').map((entry) => (entry.skillTag ?? '').split(':')[1])))
+            .toEqual(new Set(['on_day', 'at', 'in_month', 'under']));
+    });
+
+    test('sentence builders plant the Signpost and Echo-Skip traps the pack coaches elsewhere', () => {
+        expect((observatoryItem('observatory-prep-at-build').interactionPayload as SentenceBuildPayload).distractorTiles).toEqual(['in', 'on']);
+        expect((observatoryItem('observatory-prep-in-build').interactionPayload as SentenceBuildPayload).distractorTiles).toEqual(['on', 'at']);
+        expect((observatoryItem('observatory-waters-build').interactionPayload as SentenceBuildPayload).distractorTiles).toEqual(['water']);
+        expect(lookupDistractorFeedback(observatoryItem('observatory-waters-spot-fix').distractorFeedback, 'water', 'en')?.causeTag).toBe('spelling_or_form');
+    });
+});
+
+describe('Chapter 3 · Harbor of Whispering Maps · authoring', () => {
+    const pack = WHISPERING_HARBOR_PACK;
+    const IRREGULAR = [
+        { base: 'find', past: 'found', trap: 'finded', spotFix: 'harbor-past-found-spot-fix', build: 'harbor-past-found-build' },
+        { base: 'take', past: 'took', trap: 'taked', spotFix: 'harbor-past-took-spot-fix', build: 'harbor-past-took-build' },
+        { base: 'give', past: 'gave', trap: 'gaved', spotFix: 'harbor-past-gave-spot-fix', build: 'harbor-past-gave-build' }
+    ] as const;
+
+    test('teaches three shape-shifting verbs (find/take/give) with their -ed traps planted beside a regular -ed verb', () => {
+        const regular = harborItem('harbor-past-visited-listen');
+        expect(REGULAR_ED_WORD.test(regular.correctAnswer)).toBe(true);
+        expect(regular.skillTag).toBe('past_tense:regular_visited');
+
+        IRREGULAR.forEach(({ base, past, trap, spotFix, build }) => {
+            const fix = harborItem(spotFix);
+            expect(fix.learningObjectiveId).toBe('past_tense_basic');
+            expect(fix.type).toBe('grammar');
+            expect(fix.gremlinId).toBe('clock-thief');
+            expect(fix.skillTag).toBe(`past_tense:irregular_${past}`);
+            // The stem supplies the base form and withholds the irregular answer.
+            expect(fix.question).toMatch(new RegExp(`___ \\(${base}\\)`));
+            expect(questionStemLeaksAnswer(fix.question, past)).toBe(false);
+            expect(fix.options[fix.correctIndex]).toBe(past);
+            expect(fix.options).toContain(trap);
+            expect(REGULAR_ED_WORD.test(past)).toBe(false);
+            expect(fix.hint).toContain('-ed');
+            expect(fix.explanation).toMatch(/shape-shift/i);
+            expect(fix.explanation).toContain(`never ${trap}`);
+            expect(questionStemLeaksAnswer(fix.sourceContextSpan, past)).toBe(true);
+
+            // The Spot & Fix payload shows the disguised token and flags the past-time clue.
+            const payload = fix.interactionPayload as SpotFixPayload;
+            expect(payload.kind).toBe('spot-fix');
+            expect(payload.gremlinId).toBe('clock-thief');
+            expect(payload.correctFix).toBe(past);
+            expect(payload.tokens[payload.bugIndex]).toBe(trap);
+            expect(payload.clueIndex).not.toBe(payload.bugIndex);
+            expect(['Yesterday', 'Last night', 'Last Tuesday', 'Last week', 'Last Sunday']).toContain(payload.tokens[0] === 'Last' ? `Last ${payload.tokens[1]}` : payload.tokens[0]);
+
+            // L0 free production (P10): the learner may type the fix, so a typed trap still meets its coaching.
+            expect(payload.allowFreeInput).toBe(true);
+            expect([...payload.fixOptions].sort()).toEqual([...fix.options].sort());
+
+            // The trap is coached as the -ed overgeneralization it is, in both languages.
+            const coaching = lookupDistractorFeedback(fix.distractorFeedback, trap, 'en');
+            expect(coaching?.causeTag).toBe('distractor_trap');
+            expect(coaching?.tip).toMatch(/-ed/);
+            expect(coaching?.tip).toMatch(/shape-shift/i);
+            expect(lookupDistractorFeedback(fix.distractorFeedback, trap, 'zh')?.tip).toContain('不加 -ed');
+            // Every wrong option is coached.
+            expect(Object.keys(fix.distractorFeedback as object).sort()).toEqual(fix.options.filter((option) => option !== past).sort());
+
+            // The Sentence Builder sibling plants the same trap as a tile beside the real verb.
+            const buildPayload = harborItem(build).interactionPayload as SentenceBuildPayload;
+            expect(buildPayload.distractorTiles).toEqual([trap]);
+            expect(buildPayload.correctOrder).toContain(past);
+            expect(harborItem(build).equivalenceGroup).toBe(fix.equivalenceGroup);
+        });
+
+        // Exactly the three irregular Spot & Fix items opt into free typing, and nothing else does.
+        const freeInput = pack.items.filter((entry) => (entry.interactionPayload as SpotFixPayload | undefined)?.allowFreeInput === true);
+        expect(freeInput.map((entry) => entry.id).sort()).toEqual(IRREGULAR.map((entry) => entry.spotFix).sort());
+
+        // Both moves ship together: regular -ed is a rule with exceptions, not the only rule.
+        const pastItems = pack.items.filter((entry) => entry.learningObjectiveId === 'past_tense_basic');
+        expect(pastItems.filter((entry) => (entry.skillTag ?? '').startsWith('past_tense:regular')).length).toBeGreaterThanOrEqual(1);
+        const trapWordFor = (trap: string) => new RegExp(`(^|[^A-Za-z])${trap}([^A-Za-z]|$)`);
+        pastItems.filter((entry) => (entry.skillTag ?? '').startsWith('past_tense:irregular')).forEach((entry) => {
+            const shape = IRREGULAR.find(({ past, build }) => past === entry.correctAnswer || build === entry.id)!;
+            expect(shape).toBeTruthy();
+            // Every irregular option set baits the -ed trap: as a word, or inside a builder sentence.
+            expect(entry.options.some((option) => trapWordFor(shape.trap).test(option))).toBe(true);
+            if (entry.interactionPayload?.kind !== 'sentence-build') {
+                expect(entry.options).toContain(shape.trap);
+                expect(entry.options[entry.correctIndex]).toBe(shape.past);
+                expect(REGULAR_ED_WORD.test(entry.correctAnswer)).toBe(false);
+            }
+        });
+        expect(pastItems.filter((entry) => (entry.skillTag ?? '').startsWith('past_tense:irregular'))).toHaveLength(8);
+    });
+
+    test('resolves pronoun reference and reading inference with the Mirror-Trick and Fog-Clue Gremlins', () => {
+        const pronouns = pack.items.filter((entry) => entry.learningObjectiveId === 'pronoun_reference');
+        expect(pronouns.map((entry) => entry.skillTag).sort()).toEqual(['pronoun_reference:she', 'pronoun_reference:she', 'pronoun_reference:they']);
+        pronouns.forEach((entry) => {
+            expect(entry.gremlinId).toBe('mirror-trick');
+            expect(entry.question).toMatch(/Who does (She|They) refer to\?/);
+        });
+        const inference = pack.items.filter((entry) => entry.learningObjectiveId === 'reading_inference');
+        expect(inference.length).toBe(2);
+        inference.forEach((entry) => {
+            expect(entry.gremlinId).toBe('fog-clue');
+            expect(entry.type).toBe('reading');
+        });
+    });
+});
+
+describe.each([
+    ['Chapter 2', MOONLIT_OBSERVATORY_PACK, OBSERVATORY_DEFAULT_SESSION],
+    ['Chapter 3', WHISPERING_HARBOR_PACK, HARBOR_DEFAULT_SESSION]
+] as const)('%s · default ten-page session', (_label, pack, pinned) => {
+    test('serves exactly these ten practice items, in this order: one per family, every mechanic, every objective', () => {
+        expect(defaultSession(pack)).toEqual(pinned);
+        const session = selectSessionItems(practiceOf(pack), 10);
+        expect(session).toHaveLength(10);
+        expect(new Set(session.map((entry) => entry.itemFamilyId)).size).toBe(10);
+        expect(new Set(session.slice(0, 4).map((entry) => entry.interactionPayload?.kind)).size).toBe(4);
+        expect(new Set(session.map((entry) => entry.interactionPayload?.kind)).size).toBe(4);
+        // The whole chapter is taught in one sitting: every objective the pack practises appears at least once.
+        expect(objectivesOf(session)).toEqual(objectivesOf(practiceOf(pack)));
+        // Every objective the pack can later measure was practised first in this same session.
+        const measured = pack.items.filter((entry) => entry.assessmentRole !== 'practice');
+        measured.forEach((entry) => expect(session.some((served) => served.learningObjectiveId === entry.learningObjectiveId)).toBe(true));
+        session.forEach((entry) => {
+            expect(entry.assessmentRole).toBe('practice');
+            expect(entry.supportLevel).toBe(1);
+            expect(entry.interactionPayload?.kind).toBeTruthy();
+        });
+    });
+
+    test('keeps the other four practice items out of the default session as twin siblings and extra exposures', () => {
+        const rest = practiceOf(pack).filter((entry) => !pinned.includes(entry.id));
+        expect(rest).toHaveLength(4);
+        // Nothing outside the ten is ever served, and nothing inside is duplicated by family.
+        expect(new Set([...pinned, ...rest.map((entry) => entry.id)]).size).toBe(14);
+        // At least two leftovers are true twins (same family) of a served item, ready for the Twin Verification Check.
+        const twins = rest.filter((entry) => pack.items.some((served) => pinned.includes(served.id) && served.itemFamilyId === entry.itemFamilyId));
+        expect(twins.length).toBeGreaterThanOrEqual(2);
+        // Every leftover re-practises an objective the session already taught, so no objective depends on a leftover.
+        const servedObjectives = objectivesOf(practiceOf(pack).filter((entry) => pinned.includes(entry.id)));
+        rest.forEach((entry) => expect(servedObjectives.has(entry.learningObjectiveId)).toBe(true));
+    });
+});
+
+describe('starter packs through the monster pipeline', () => {
+    test('every monster in the two new chapters keeps its pack id, item id, and reviewed status', () => {
+        NEW_CHAPTERS.forEach(({ pack, monsters }) => {
+            const list = monsters();
+            expect(list).toHaveLength(18);
+            list.forEach((monster) => {
+                expect(monster.contentPackId).toBe(pack.packId);
+                expect(pack.items.some((entry) => entry.id === monster.packItemId)).toBe(true);
+                expect(['system-reviewed', 'educator-approved', 'educator-edited']).toContain(monster.reviewerStatus);
+                expect(monster.learningObjectiveId).toBeTruthy();
+            });
+        });
+    });
+});

@@ -1,7 +1,14 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { EducatorPackStudio, cachedQuestionToPackItem, slugifyPackId } from './EducatorPackStudio';
 import { translations } from '@/lib/translations';
-import { GOLDEN_UNIT_PACK_ITEM_COUNT } from '@/lib/data/goldenUnitPack';
+import { GOLDEN_UNIT_PACK, GOLDEN_UNIT_PACK_ID, GOLDEN_UNIT_PACK_ITEM_COUNT } from '@/lib/data/goldenUnitPack';
+import {
+    MOONLIT_OBSERVATORY_PACK,
+    MOONLIT_OBSERVATORY_PACK_ID,
+    STARTER_UNIT_PACKS,
+    WHISPERING_HARBOR_PACK,
+    WHISPERING_HARBOR_PACK_ID
+} from '@/lib/data/starterUnitPacks';
 import { parseUnitPackJson } from '@/lib/data/unitPack';
 import type { CachedQuestion, ContentReviewRecord } from '@/db/db';
 
@@ -174,6 +181,160 @@ describe('EducatorPackStudio', () => {
         expect(onLaunchSession).toHaveBeenCalledWith(expect.objectContaining({ packId: 'lost-clockwork-library-past-tense-story-clues', items: expect.any(Array) }));
 
         clickSpy.mockRestore();
+    });
+
+    describe('built-in chapter pills (P11)', () => {
+        const LATER_CHAPTERS = [MOONLIT_OBSERVATORY_PACK, WHISPERING_HARBOR_PACK] as const;
+        const pillFor = (packId: string) => screen.getByTestId(`studio-starter-${packId}`);
+        const kindCounts = (items: typeof GOLDEN_UNIT_PACK.items) => ({
+            spotFix: items.filter((item) => item.interactionPayload?.kind === 'spot-fix').length,
+            evidence: items.filter((item) => item.interactionPayload?.kind === 'evidence-highlight').length,
+            build: items.filter((item) => item.interactionPayload?.kind === 'sentence-build').length,
+            listen: items.filter((item) => item.interactionPayload?.kind === 'listen-first').length
+        });
+
+        test('offers a 44px pill for each of the three built-in chapters, with Chapter 1 pressed by default and the Golden Pack listed untouched', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+
+            const group = screen.getByRole('group', { name: 'Built-in storybook chapters' });
+            expect(group).toHaveAttribute('data-testid', 'studio-starter-chapters');
+            const pills = within(group).getAllByRole('button');
+            expect(pills).toHaveLength(3);
+            STARTER_UNIT_PACKS.forEach((meta) => {
+                const pill = pillFor(meta.pack.packId);
+                expect(pills).toContain(pill);
+                expect(pill).toHaveClass('min-h-[44px]');
+                expect(pill).toHaveTextContent(meta.badge);
+                expect(pill).toHaveTextContent(meta.shortTitle);
+                expect(pill).toHaveTextContent(`${meta.pack.items.length} items`);
+                expect(pill).toHaveAttribute('aria-pressed', meta.chapterNumber === 1 ? 'true' : 'false');
+            });
+            // Chapter 1 is the studio's original behaviour, unchanged.
+            expect(screen.getByTestId('studio-title')).toHaveValue(GOLDEN_UNIT_PACK.title);
+            expect(screen.getByTestId('studio-title-zh')).toHaveValue(GOLDEN_UNIT_PACK.titleZh);
+            expect(screen.getByTestId('studio-grade-band')).toHaveValue('upper-primary');
+            expect(within(screen.getByTestId('studio-items')).getAllByRole('checkbox')).toHaveLength(GOLDEN_UNIT_PACK_ITEM_COUNT);
+            expect(screen.getByRole('button', { name: 'Golden Storybook Pack' })).toHaveAttribute('aria-pressed', 'true');
+        });
+
+        test.each(LATER_CHAPTERS)('switching to $title updates the title, Chinese title, grade band, and item list cleanly and exports a valid .wqpack.json', async (pack) => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+            // Leave some state behind on Chapter 1 so the switch has something to clean up.
+            fireEvent.click(within(screen.getByTestId('studio-item-past-visited-spot-fix')).getByRole('checkbox'));
+            fireEvent.change(screen.getByTestId('studio-title'), { target: { value: 'My edited title' } });
+            fireEvent.click(screen.getByTestId('studio-download'));
+            await screen.findByTestId('studio-build-ready');
+
+            fireEvent.click(pillFor(pack.packId));
+
+            // The pill selection follows the click and is exclusive.
+            expect(pillFor(pack.packId)).toHaveAttribute('aria-pressed', 'true');
+            expect(pillFor(GOLDEN_UNIT_PACK_ID)).toHaveAttribute('aria-pressed', 'false');
+            LATER_CHAPTERS.forEach((other) => {
+                if (other.packId !== pack.packId) expect(pillFor(other.packId)).toHaveAttribute('aria-pressed', 'false');
+            });
+
+            // The metadata resets to the selected chapter's own values, not the edits made on Chapter 1.
+            expect(screen.getByTestId('studio-title')).toHaveValue(pack.title);
+            expect(screen.getByTestId('studio-title-zh')).toHaveValue(pack.titleZh);
+            expect(screen.getByTestId('studio-grade-band')).toHaveValue('upper-primary');
+
+            // The item list is the chapter's 18 items, every one enabled again, and the previous build is gone.
+            const items = screen.getByTestId('studio-items');
+            const checkboxes = within(items).getAllByRole('checkbox');
+            expect(checkboxes).toHaveLength(18);
+            checkboxes.forEach((checkbox) => expect(checkbox).toBeChecked());
+            pack.items.forEach((item) => expect(screen.getByTestId(`studio-item-${item.id}`)).toHaveAttribute('data-enabled', 'true'));
+            expect(screen.queryByTestId('studio-item-past-visited-spot-fix')).not.toBeInTheDocument();
+            expect(screen.getByText('Items · 18 of 18 items selected')).toBeInTheDocument();
+            expect(screen.queryByTestId('studio-build-ready')).not.toBeInTheDocument();
+            expect(screen.queryByTestId('studio-manual-json')).not.toBeInTheDocument();
+
+            // All four mechanics are visible on the chapter, with Gremlins attached.
+            const counts = kindCounts(pack.items);
+            expect(counts).toEqual({ spotFix: 4, evidence: 4, build: 3, listen: 3 });
+            expect(within(items).getAllByText('Spot & Fix').length).toBe(4);
+            expect(within(items).getAllByText('Evidence Highlight').length).toBe(4);
+            expect(within(items).getAllByText('Sentence Builder').length).toBe(3);
+            expect(within(items).getAllByText('Listen First').length).toBe(3);
+            expect(within(items).getAllByTestId(/^studio-gremlin-/).length).toBeGreaterThan(0);
+
+            // Download: a valid pack for this chapter, with its own title and a slug derived from it.
+            fireEvent.click(screen.getByTestId('studio-download'));
+            expect(await screen.findByTestId('studio-build-ready')).toHaveTextContent('Pack ready: 18 items');
+            const json = buildJsonFromTextarea();
+            const parsed = parseUnitPackJson(json);
+            expect(parsed.valid).toBe(true);
+            expect(parsed.quarantined).toEqual([]);
+            expect(parsed.pack).toEqual(expect.objectContaining({
+                packId: slugifyPackId(pack.title),
+                title: pack.title,
+                titleZh: pack.titleZh,
+                gradeBand: 'upper-primary',
+                reviewerStatus: 'educator-edited'
+            }));
+            expect(parsed.pack?.items.map((item) => item.id)).toEqual(pack.items.map((item) => item.id));
+            // Measurement items keep their reviewed status so a re-import still schedules them.
+            expect(parsed.pack?.items.filter((item) => item.assessmentRole !== 'practice').every((item) => item.reviewerStatus === 'system-reviewed')).toBe(true);
+            expect(json).not.toMatch(/studentName|apiKey|schoolId|SENTINEL/);
+        });
+
+        test('round-trips back to Chapter 1 and keeps each chapter\'s edits independent', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+
+            fireEvent.click(pillFor(MOONLIT_OBSERVATORY_PACK_ID));
+            expect(screen.getByTestId('studio-title')).toHaveValue(MOONLIT_OBSERVATORY_PACK.title);
+            fireEvent.click(within(screen.getByTestId('studio-item-observatory-waters-spot-fix')).getByRole('checkbox'));
+            expect(screen.getByText('Items · 17 of 18 items selected')).toBeInTheDocument();
+
+            fireEvent.click(pillFor(WHISPERING_HARBOR_PACK_ID));
+            expect(screen.getByTestId('studio-title')).toHaveValue(WHISPERING_HARBOR_PACK.title);
+            expect(screen.getByText('Items · 18 of 18 items selected')).toBeInTheDocument();
+            expect(screen.getByTestId('studio-item-harbor-past-found-spot-fix')).toBeInTheDocument();
+            expect(screen.queryByTestId('studio-item-observatory-waters-spot-fix')).not.toBeInTheDocument();
+
+            fireEvent.click(pillFor(GOLDEN_UNIT_PACK_ID));
+            expect(screen.getByTestId('studio-title')).toHaveValue(GOLDEN_UNIT_PACK.title);
+            expect(screen.getByText(`Items · ${GOLDEN_UNIT_PACK_ITEM_COUNT} of ${GOLDEN_UNIT_PACK_ITEM_COUNT} items selected`)).toBeInTheDocument();
+            expect(screen.getByTestId('studio-item-past-visited-spot-fix')).toHaveAttribute('data-enabled', 'true');
+        });
+
+        test('launches the selected chapter through onLaunchSession with its own label instead of the Golden label', async () => {
+            Object.defineProperty(global.URL, 'createObjectURL', { configurable: true, value: jest.fn(() => 'blob:pack') });
+            Object.defineProperty(global.URL, 'revokeObjectURL', { configurable: true, value: jest.fn() });
+            jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+            const onLaunchSession = jest.fn();
+            render(<EducatorPackStudio t={translations.en} onLaunchSession={onLaunchSession} />);
+            await screen.findByTestId('studio-items');
+
+            fireEvent.click(pillFor(WHISPERING_HARBOR_PACK_ID));
+            fireEvent.click(screen.getByTestId('studio-download'));
+            await screen.findByTestId('studio-build-ready');
+
+            fireEvent.click(screen.getByRole('button', { name: 'Play this storybook pack' }));
+            expect(onLaunchSession).toHaveBeenCalledWith(expect.objectContaining({
+                packId: slugifyPackId(WHISPERING_HARBOR_PACK.title),
+                title: WHISPERING_HARBOR_PACK.title,
+                items: expect.any(Array)
+            }));
+            expect(screen.queryByRole('button', { name: /Play the Golden Storybook Pack/i })).not.toBeInTheDocument();
+            jest.restoreAllMocks();
+        });
+
+        test('names the pills in Chinese with the chapter badges the shelf uses', async () => {
+            render(<EducatorPackStudio t={translations.zh as unknown as (typeof translations)['en']} language="zh" />);
+            await screen.findByTestId('studio-items');
+            expect(screen.getByRole('group', { name: '内置故事章节' })).toBeInTheDocument();
+            const pill = pillFor(MOONLIT_OBSERVATORY_PACK_ID);
+            expect(pill).toHaveTextContent('第 2 章');
+            expect(pill).toHaveTextContent('月光植物天文台');
+            expect(pill).toHaveTextContent('18 题');
+            fireEvent.click(pillFor(WHISPERING_HARBOR_PACK_ID));
+            expect(screen.getByTestId('studio-title-zh')).toHaveValue(WHISPERING_HARBOR_PACK.titleZh);
+        });
     });
 
     test('shows locally approved questions with their measurement roles kept only when approved', async () => {

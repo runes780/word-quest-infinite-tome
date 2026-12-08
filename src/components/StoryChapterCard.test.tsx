@@ -4,6 +4,9 @@ import { speakText, stopSpeech } from '@/lib/tts';
 import { translations } from '@/lib/translations';
 import {
     GOLDEN_STORY_CHAPTER,
+    MOONLIT_OBSERVATORY_CHAPTER,
+    STORY_CHAPTERS,
+    WHISPERING_HARBOR_CHAPTER,
     deriveStoryChapterProgress,
     type StoryChapterProgress
 } from '@/lib/data/storyChapter';
@@ -277,6 +280,89 @@ describe('StoryChapterCard', () => {
             return screen.getByTestId('story-scene').innerHTML;
         });
         expect(new Set(html).size).toBe(scenes.length);
+    });
+
+    describe.each([
+        ['Chapter 2 · Moonlit Botanical Observatory', MOONLIT_OBSERVATORY_CHAPTER],
+        ['Chapter 3 · Harbor of Whispering Maps', WHISPERING_HARBOR_CHAPTER]
+    ] as const)('%s', (_label, chapter) => {
+        const restored = () => deriveStoryChapterProgress(chapter, { restoredCount: 6 });
+
+        test('renders every one of its five inline SVG scenes cleanly, distinctly, and without any external asset', () => {
+            renderCard({ progress: restored() });
+            expect(screen.getByTestId('story-chapter-card')).toHaveTextContent(chapter.title);
+            expect(screen.getByRole('heading', { level: 3, name: chapter.title })).toBeInTheDocument();
+            expect(screen.getByTestId('story-chapter-progress')).toHaveTextContent('5/5 pages restored');
+
+            const html: string[] = [];
+            chapter.pages.forEach((page, index) => {
+                fireEvent.click(screen.getByTestId(`story-page-tab-${index + 1}`));
+                const illustration = screen.getByTestId('story-scene');
+                expect(illustration).toHaveAttribute('data-scene', page.sceneId);
+                expect(illustration).toHaveAttribute('data-restored', 'true');
+                expect(screen.queryByTestId('story-scene-fog')).not.toBeInTheDocument();
+                const svg = illustration.querySelector('svg');
+                expect(svg).toHaveAttribute('aria-hidden', 'true');
+                expect(svg).toHaveAttribute('viewBox', '0 0 320 180');
+                expect(svg?.querySelectorAll('path, rect, circle, ellipse, line').length).toBeGreaterThan(5);
+                // Inline SVG only: nothing here can ever request an external image, font, or stylesheet.
+                illustration.querySelectorAll('[src], [href], image, script, foreignObject').forEach((element) => {
+                    expect(element).not.toBeInTheDocument();
+                });
+                expect(svg?.querySelector('[fill="url(#"], [data-scene]')).toBeNull();
+                // The page itself reads back verbatim with every highlighted word underlined.
+                expect(screen.getByTestId('story-page-title')).toHaveTextContent(page.title);
+                expect(screen.getByTestId('story-paragraph-en')).toHaveTextContent(page.paragraph);
+                expect(screen.getByTestId('story-paragraph-en').querySelectorAll('mark')).toHaveLength(expectedMarkCount(page));
+                html.push(illustration.innerHTML);
+            });
+            // Each page has its own vignette: no two scenes share markup, and none repeats a Chapter 1 scene.
+            expect(new Set(html).size).toBe(5);
+            const goldenHtml: string[] = [];
+            GOLDEN_STORY_CHAPTER.pages.forEach((_page, index) => {
+                fireEvent.click(screen.getByTestId(`story-page-tab-${index + 1}`));
+                goldenHtml.push(screen.getByTestId('story-scene').innerHTML);
+            });
+            html.forEach((scene) => expect(goldenHtml).not.toContain(scene));
+            // The fifteen scenes of the three chapters are fifteen distinct illustrations.
+            expect(STORY_CHAPTERS.flatMap((entry) => entry.pages.map((page) => page.sceneId))).toHaveLength(15);
+        });
+
+        test('narrates the restored chapter, keeps the Chinese peek optional, and narrates nothing while fogged', () => {
+            const read = renderCard({ progress: restored(), ttsEnabled: true });
+            fireEvent.click(screen.getByTestId('story-chapter-listen'));
+            expect(mockedSpeakText).toHaveBeenCalledWith(chapter.pages.map((page) => page.paragraph).join(' '), 'en-US');
+
+            expect(screen.queryByTestId('story-paragraph-zh')).not.toBeInTheDocument();
+            fireEvent.click(screen.getByTestId('story-chapter-toggle-zh'));
+            expect(screen.getByTestId('story-paragraph-zh')).toHaveTextContent(chapter.pages[0].paragraphZh);
+            fireEvent.click(screen.getByTestId('story-chapter-toggle-zh'));
+            expect(screen.queryByTestId('story-paragraph-zh')).not.toBeInTheDocument();
+            read.unmount();
+
+            // Nothing restored: no Listen button, a fogged scene, and no page text until the fog lifts.
+            renderCard({ progress: deriveStoryChapterProgress(chapter, { restoredCount: 0 }), ttsEnabled: true });
+            expect(screen.queryByTestId('story-chapter-listen')).not.toBeInTheDocument();
+            expect(screen.getByTestId('story-chapter-progress')).toHaveTextContent('0/5 pages restored');
+            fireEvent.click(screen.getByTestId('story-page-tab-5'));
+            expect(screen.getByTestId('story-scene')).toHaveAttribute('data-scene', chapter.pages[4].sceneId);
+            expect(screen.getByTestId('story-scene')).toHaveAttribute('data-restored', 'false');
+            expect(screen.getByTestId('story-scene-fog')).toBeInTheDocument();
+            expect(screen.queryByText(chapter.pages[4].paragraph)).not.toBeInTheDocument();
+            // Still exactly the one narration from the restored card: a fogged chapter never speaks.
+            expect(mockedSpeakText).toHaveBeenCalledTimes(1);
+        });
+
+        test('renders its Chinese UI copy while the story stays in English', () => {
+            renderCard({ progress: restored(), language: 'zh', ttsEnabled: true });
+            expect(screen.getByRole('heading', { level: 3, name: chapter.titleZh })).toBeInTheDocument();
+            expect(screen.getByTestId('story-chapter-progress')).toHaveTextContent('已修复 5/5 页');
+            fireEvent.click(screen.getByTestId('story-page-tab-3'));
+            expect(screen.getByTestId('story-page-title')).toHaveTextContent(chapter.pages[2].titleZh);
+            expect(screen.getByTestId('story-paragraph-en')).toHaveTextContent(chapter.pages[2].paragraph);
+            expect(screen.getByTestId('story-paragraph-en')).toHaveAttribute('lang', 'en');
+            expect(screen.getByTestId('story-chapter-listen')).toHaveTextContent('听读我修复的故事');
+        });
     });
 
     test('exposes reduced-motion state and never animates the page view under prefers-reduced-motion', () => {

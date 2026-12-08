@@ -41,6 +41,7 @@ import { setActiveUnitPack } from '@/lib/data/learningRunAdapter';
 import { GOLDEN_UNIT_PACK } from '@/lib/data/goldenUnitPack';
 import { deriveStoryCodex, type StoryCodexSummary } from '@/lib/data/storyCodex';
 import { StoryCodexModal } from './StoryCodexModal';
+import { StorybookShelf } from './StorybookShelf';
 import { getGremlin, gremlinName, type GremlinId } from '@/lib/data/gremlins';
 import { selectGremlinPracticeItems } from '@/lib/data/gremlinPractice';
 import { TomeCompanion } from './TomeCompanion';
@@ -751,7 +752,10 @@ export function InputSection() {
                             }}
                         />
                     </div>
-                    <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t.input.packImportPrivacy}</p>
+                    {/* P11: the later built-in chapters launch through the same zero-AI path as the Golden button above,
+                        so the shelf lives in this section and therefore stays on the desk in Kid Focus Mode too. */}
+                    <StorybookShelf t={t} language={language} onLaunch={startSessionFromPack} />
+                    <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{t.input.packImportPrivacy}</p>
                     {packNotice && <p role="status" className="mt-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300" data-testid="pack-notice">{packNotice}</p>}
                     {packError && <p role="alert" className="mt-2 text-sm font-semibold text-amber-700 dark:text-amber-300" data-testid="pack-error">{packError}</p>}
                 </section>

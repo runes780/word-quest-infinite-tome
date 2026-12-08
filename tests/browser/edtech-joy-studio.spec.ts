@@ -378,6 +378,9 @@ test('Story Codex seals, the Adult Three Questions card, and privacy-safe class 
     await page.getByRole('tab', { name: 'Pack Studio' }).click();
     await expect(page.getByTestId('educator-pack-studio')).toBeVisible();
     await expect(page.getByTestId('studio-privacy')).toHaveAttribute('data-export-private', 'true');
+    // P11: the built-in chapter pills sit under the source buttons; Chapter 1 (the Golden Pack) is pressed by default.
+    await expect(page.getByTestId('studio-starter-golden-lost-clockwork-library')).toHaveAttribute('aria-pressed', 'true');
+    await expectTouchTargetsAtLeast44(page, '[data-testid^="studio-starter-"]');
     await expectNoSeriousAxeViolations(page, 'pack studio');
     await expectNoHorizontalOverflow(page);
 

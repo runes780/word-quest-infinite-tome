@@ -1,7 +1,14 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { InputSection } from './InputSection';
-import { GOLDEN_UNIT_PACK, GOLDEN_UNIT_PACK_JSON } from '@/lib/data/goldenUnitPack';
-import { buildReviewedUnitPack, serializeUnitPack } from '@/lib/data/unitPack';
+import { GOLDEN_UNIT_PACK, GOLDEN_UNIT_PACK_ID, GOLDEN_UNIT_PACK_JSON } from '@/lib/data/goldenUnitPack';
+import {
+    MOONLIT_OBSERVATORY_PACK,
+    MOONLIT_OBSERVATORY_PACK_ID,
+    STARTER_UNIT_PACKS,
+    WHISPERING_HARBOR_PACK,
+    WHISPERING_HARBOR_PACK_ID
+} from '@/lib/data/starterUnitPacks';
+import { buildReviewedUnitPack, selectSessionItems, serializeUnitPack, type ReviewedUnitPack } from '@/lib/data/unitPack';
 import { getActiveUnitPack, setActiveUnitPack } from '@/lib/data/learningRunAdapter';
 import { db } from '@/db/db';
 
@@ -714,6 +721,152 @@ describe('InputSection Kid Focus Mode (calm learner desk)', () => {
         expect(startLearningRun).not.toHaveBeenCalled();
         expect(generateQuestionPackMock).not.toHaveBeenCalled();
         expect(setSettingsOpen).not.toHaveBeenCalled();
+    });
+});
+
+describe('InputSection Storybook Shelf (P11: Chapters 2 and 3 launch with zero AI requests)', () => {
+    const shelfCards = [MOONLIT_OBSERVATORY_PACK, WHISPERING_HARBOR_PACK] as const;
+    const expectedSessionIds = (pack: ReviewedUnitPack) =>
+        selectSessionItems(pack.items.filter((item) => item.assessmentRole === 'practice'), 10).map((item) => item.id);
+
+    // jsdom ships no `fetch`: install a spy so any network call fails the test loudly.
+    const fetchSpy = jest.fn();
+    const originalFetch = (globalThis as { fetch?: unknown }).fetch;
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        setActiveUnitPack(null);
+        mockApiKey = '';
+        mockLanguage = 'en';
+        mockLearnerFocusMode = false;
+        (globalThis as { fetch?: unknown }).fetch = fetchSpy;
+    });
+
+    afterEach(() => {
+        setActiveUnitPack(null);
+        (globalThis as { fetch?: unknown }).fetch = originalFetch;
+    });
+
+    test('lists exactly the two later chapters, inside the pack section, as 44px cards with bilingual titles, focus, and item counts', async () => {
+        render(<InputSection />);
+        const shelf = await screen.findByTestId('storybook-shelf');
+        expect(shelf.closest('[data-testid="pack-shortcuts"]')).not.toBeNull();
+        expect(within(shelf).getByRole('heading', { level: 3, name: 'Storybook Shelf' })).toBeInTheDocument();
+        expect(shelf).toHaveTextContent(/Three built-in story chapters/);
+        expect(shelf).toHaveTextContent(/no AI key/i);
+
+        const cards = shelf.querySelectorAll('button');
+        expect(cards).toHaveLength(2);
+        // Chapter 1 keeps its own "Play the Golden Storybook Pack" button right above the shelf.
+        expect(shelf.querySelector(`[data-testid="play-starter-pack-${GOLDEN_UNIT_PACK_ID}"]`)).toBeNull();
+        shelfCards.forEach((pack) => {
+            const card = shelf.querySelector(`[data-testid="play-starter-pack-${pack.packId}"]`) as HTMLButtonElement;
+            expect(card).toBe(cards[shelfCards.indexOf(pack) as 0 | 1]);
+            expect(card.tagName).toBe('BUTTON');
+            expect(card.type).toBe('button');
+            expect(card).toHaveAttribute('type', 'button');
+            // jsdom has no layout engine: the 44px target is a class contract here and a measured box in Playwright.
+            expect(card).toHaveClass('min-h-[44px]');
+            const meta = STARTER_UNIT_PACKS.find((entry) => entry.pack === pack)!;
+            expect(card).toHaveTextContent(meta.badge);
+            expect(card).toHaveTextContent(meta.shortTitle);
+            expect(card).toHaveTextContent(meta.shortTitleZh);
+            expect(card).toHaveTextContent(meta.focusSummary);
+            expect(card).toHaveTextContent(`${pack.items.length} items`);
+            expect(card).toHaveTextContent('Play this chapter');
+            // The visible text is the accessible name, so a voice-control user can say what they see.
+            expect(card.getAttribute('aria-label')).toBeNull();
+            expect(card.querySelector(`[lang="zh-CN"]`)).toHaveTextContent(meta.shortTitleZh);
+        });
+        // The shelf is additive: the three original shortcuts are untouched.
+        expect(screen.getByRole('button', { name: 'Import Unit Pack (.wqpack.json)' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Play the Golden Storybook Pack' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Open Story Codex' })).toBeInTheDocument();
+        expect(screen.getByTestId('pack-file-input')).toBeInTheDocument();
+        expect(startGame).not.toHaveBeenCalled();
+    });
+
+    test.each(shelfCards)('launching $title starts a ten-item practice session of that pack, registers it, and makes no AI or network request', async (pack) => {
+        render(<InputSection />);
+        fireEvent.click(await screen.findByTestId(`play-starter-pack-${pack.packId}`));
+
+        await waitFor(() => expect(startGame).toHaveBeenCalledTimes(1));
+        const [monsters, context, source] = startGame.mock.calls[0];
+        expect(context).toBe(`Unit Pack: ${pack.title}`);
+        expect(source).toBe('battle');
+        // Exactly the pack's reviewed default session: ten practice items, one per family, no measurement item.
+        expect(monsters.map((monster: { packItemId: string }) => monster.packItemId)).toEqual(expectedSessionIds(pack));
+        expect(monsters).toHaveLength(10);
+        monsters.forEach((monster: { assessmentRole: string; contentPackId: string; supportLevel?: number; interactionPayload?: { kind: string } }) => {
+            expect(monster.assessmentRole).toBe('practice');
+            expect(monster.contentPackId).toBe(pack.packId);
+            expect(monster.supportLevel).toBe(1);
+            expect(monster.interactionPayload?.kind).toBeTruthy();
+        });
+        expect(new Set(monsters.map((monster: { itemFamilyId: string }) => monster.itemFamilyId)).size).toBe(10);
+        expect(new Set(monsters.map((monster: { learningObjectiveId: string }) => monster.learningObjectiveId)).size).toBe(7);
+
+        // Zero AI: no provider request, no network, no settings prompt, no learning-run launch.
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+        expect(fetchSpy).not.toHaveBeenCalled();
+        expect(setSettingsOpen).not.toHaveBeenCalled();
+        expect(startLearningRun).not.toHaveBeenCalled();
+
+        // Registered as the active pack so expedition nodes and repair siblings draw from this chapter.
+        expect(getActiveUnitPack()?.packId).toBe(pack.packId);
+        expect(screen.getByTestId('pack-notice')).toHaveTextContent(`Loaded "${pack.title}" with 10 practice items. No AI request was made.`);
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    test('switching chapters launches the other pack instead of stacking sessions', async () => {
+        render(<InputSection />);
+        fireEvent.click(await screen.findByTestId(`play-starter-pack-${MOONLIT_OBSERVATORY_PACK_ID}`));
+        await waitFor(() => expect(startGame).toHaveBeenCalledTimes(1));
+        expect(getActiveUnitPack()?.packId).toBe(MOONLIT_OBSERVATORY_PACK_ID);
+
+        fireEvent.click(screen.getByTestId(`play-starter-pack-${WHISPERING_HARBOR_PACK_ID}`));
+        await waitFor(() => expect(startGame).toHaveBeenCalledTimes(2));
+        const [harborMonsters] = startGame.mock.calls[1];
+        expect(harborMonsters[0].contentPackId).toBe(WHISPERING_HARBOR_PACK_ID);
+        expect(harborMonsters.map((monster: { packItemId: string }) => monster.packItemId)).toEqual(expectedSessionIds(WHISPERING_HARBOR_PACK));
+        expect(getActiveUnitPack()?.packId).toBe(WHISPERING_HARBOR_PACK_ID);
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+    });
+
+    test('stays on the calm desk in Kid Focus Mode, where a chapter still launches with zero AI requests', async () => {
+        mockLearnerFocusMode = true;
+        render(<InputSection />);
+        expect(screen.getByTestId('learner-focus-desk')).toBeInTheDocument();
+        expect(screen.queryByLabelText('Learning material composer')).not.toBeInTheDocument();
+
+        const shelf = await screen.findByTestId('storybook-shelf');
+        expect(shelf).toBeVisible();
+        expect(shelf.querySelectorAll('button')).toHaveLength(2);
+        expect(screen.getByText(/hidden, not deleted/i)).toBeInTheDocument();
+
+        fireEvent.click(screen.getByTestId(`play-starter-pack-${WHISPERING_HARBOR_PACK_ID}`));
+        await waitFor(() => expect(startGame).toHaveBeenCalledTimes(1));
+        expect(startGame.mock.calls[0][0][0].contentPackId).toBe(WHISPERING_HARBOR_PACK_ID);
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+        expect(setLearnerFocusMode).not.toHaveBeenCalled();
+        // The calm desk is still the desk the learner returns to.
+        expect(screen.getByTestId('learner-focus-desk')).toBeInTheDocument();
+        expect(screen.queryByLabelText('Learning material composer')).not.toBeInTheDocument();
+    });
+
+    test('uses the bilingual labels the spec names in Chinese', async () => {
+        mockLanguage = 'zh';
+        render(<InputSection />);
+        const shelf = await screen.findByTestId('storybook-shelf');
+        expect(within(shelf).getByRole('heading', { level: 3, name: '故事书架' })).toBeInTheDocument();
+        const card = shelf.querySelector(`[data-testid="play-starter-pack-${MOONLIT_OBSERVATORY_PACK_ID}"]`) as HTMLElement;
+        expect(card).toHaveTextContent('第 2 章');
+        expect(card).toHaveTextContent('月光植物天文台');
+        expect(card).toHaveTextContent('日常习惯、介词与阅读线索');
+        expect(card).toHaveTextContent('18 题');
+        expect(card).toHaveTextContent('玩这一章');
+        expect(card.querySelector('[lang="en"]')).toHaveTextContent('Moonlit Botanical Observatory');
+        expect(startGame).not.toHaveBeenCalled();
     });
 });
 

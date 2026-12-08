@@ -1,10 +1,11 @@
+import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from 'playwright/test';
 
 /**
- * Pedagogy & Joy V2 — browser spec (P01–P10).
+ * Pedagogy & Joy V2 — browser spec (P01–P11).
  *
- * Three real-browser flows lock in the waves against the production build, on a phone,
+ * Four real-browser flows lock in the waves against the production build, on a phone,
  * with NO API key and zero provider traffic:
  *
  *   Flow 1 · M2 Strategy Pouch honesty + the independent-strategy win + the zero-error
@@ -14,6 +15,9 @@ import { expect, test, type Page } from 'playwright/test';
  *            P07, P08), played on the built-in Golden Storybook Pack.
  *   Flow 3 · Mechanic-as-scaffold ladder (P10): trap tiles in Sentence Builder and the
  *            L0 free-typing Spot & Fix, at 375px in light AND dark theme.
+ *   Flow 4 · Storybook Shelf (P11): Chapters 2 and 3 launch from the home desk (also in Kid
+ *            Focus Mode) with zero AI, and the Pack Studio chapter pills export any chapter,
+ *            at 375px in light AND dark theme.
  *
  * Evidence honesty is the spine of every flow: an answer given after opening a tool or a
  * hint (including "Show choices" from free typing) is persisted as `hintUsed` + `supported`,
@@ -1093,6 +1097,170 @@ test('Flow 3 · Mechanic-as-scaffold ladder: trap tiles in Sentence Builder and 
     await dark.getByTestId('spot-reveal-options').click();
     await expect(dark.getByTestId('spot-fix-options')).toBeVisible();
     await expectNoSeriousAxeViolations(dark, 'L0 Spot & Fix after revealing the choices (dark, 375px)');
+    expect(darkAiRequests).toEqual([]);
+    await darkContext.close();
+});
+
+// ---------------------------------------------------------------------------
+// Flow 4
+// ---------------------------------------------------------------------------
+
+/** The two later built-in chapters exactly as the shelf names them (P11). */
+const SHELF_CHAPTERS = [
+    { packId: 'starter-moonlit-observatory', badge: 'Chapter 2', title: 'Moonlit Botanical Observatory', titleZh: '月光植物天文台', focus: 'Routines, prepositions & reading clues', slug: 'moonlit-botanical-observatory-routines-prepositions-clues' },
+    { packId: 'starter-whispering-harbor', badge: 'Chapter 3', title: 'Harbor of Whispering Maps', titleZh: '低语海港地图集', focus: 'Pronouns, inference & irregular past', slug: 'harbor-of-whispering-maps-pronouns-inference-irregular-past' }
+] as const;
+
+async function expectShelfCards(page: Page, label: string) {
+    const shelf = page.getByTestId('storybook-shelf');
+    await expect(shelf).toBeVisible();
+    await expect(shelf.getByRole('heading', { level: 3, name: 'Storybook Shelf' })).toBeVisible();
+    await expect(shelf).toContainText('Three built-in story chapters');
+    await expect(shelf).toContainText('no AI key');
+    for (const chapter of SHELF_CHAPTERS) {
+        const card = page.getByTestId(`play-starter-pack-${chapter.packId}`);
+        await expect(card).toBeVisible();
+        await expect(card).toHaveAttribute('type', 'button');
+        await expect(card).toContainText(chapter.badge);
+        await expect(card).toContainText(chapter.title);
+        await expect(card).toContainText(chapter.titleZh);
+        await expect(card).toContainText(chapter.focus);
+        await expect(card).toContainText('18 items');
+        await expect(card).toContainText('Play this chapter');
+        // WCAG 2.5.3 Label in Name: the visible card text *is* the accessible name, with no aria-label to drift from it.
+        await expect(card).not.toHaveAttribute('aria-label', /./);
+    }
+    // Chapter 1 is not repeated on the shelf: it keeps its own button right above it.
+    await expect(page.locator('[data-testid="play-starter-pack-golden-lost-clockwork-library"]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Play the Golden Storybook Pack' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open Story Codex' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Import Unit Pack (.wqpack.json)' })).toBeVisible();
+    await expectTouchTargetsAtLeast44(page, '[data-testid^="play-starter-pack-"]');
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, label);
+}
+
+test('Flow 4 · Storybook Shelf: Chapters 2 and 3 launch from the home desk with zero AI (also in Kid Focus Mode), the Pack Studio exports any chapter, at 375px in light and dark (P11)', async ({ page, browser }) => {
+    test.setTimeout(180_000);
+    const aiRequests = await coldStartMobile(page, { width: 375 });
+    await page.getByRole('button', { name: 'Import Unit Pack (.wqpack.json)' }).waitFor();
+
+    // ---- The shelf on the home desk: calm, 44px, bilingual, AA, no overflow ----------------------
+    await expectShelfCards(page, 'home screen with the Storybook Shelf (light, 375px)');
+
+    // ---- Kid Focus Mode keeps the shelf on the calm desk ------------------------------------------
+    await page.getByTestId('learner-focus-toggle').click();
+    await expect(page.getByTestId('learner-focus-desk')).toBeVisible();
+    await expect(page.getByTestId('studio-tools')).toHaveCount(0);
+    await expectShelfCards(page, 'home screen in Kid Focus Mode with the Storybook Shelf (light, 375px)');
+    await page.getByTestId('learner-focus-toggle').click();
+    await expect(page.getByTestId('studio-tools')).toBeVisible();
+
+    // ---- Launch Chapter 2 from the shelf: a real ten-page session of that pack, zero AI -----------
+    await page.getByTestId('play-starter-pack-starter-moonlit-observatory').click();
+    await expectStorybookPackHud(page, 'Moonlit Botanical Observatory: Routines, Prepositions & Clues');
+    await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 1 / 10');
+    // First served item is the pack's own first Spot & Fix (Nora waters the moon-blooms).
+    await expect(page.getByTestId('spot-fix')).toBeVisible();
+    await answerSpotFix(page, 3, 'waters');
+    await expectCorrectDrawerThenContinue(page);
+    await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 2 / 10');
+    // Second served item: the Fog-Clue inference passage, exactly the pinned session order.
+    await expect(page.getByTestId('evidence-highlight')).toBeVisible();
+    await expect(page.getByTestId('evidence-segment-0')).toContainText('The path to the glasshouse turns dark at five.');
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'Chapter 2 session from the Storybook Shelf (light, 375px)');
+    await waitForAnswerEventCount(page, 1);
+    const observatoryAnswers = await readAnswerEvents(page);
+    expect(observatoryAnswers).toHaveLength(1);
+    expect(observatoryAnswers[0]).toMatchObject({ result: 'correct', evidenceStrength: 'independent', itemFamilyId: 'family_present_routine_waters', supportLevel: 1 });
+
+    // ---- Back to the desk, then Chapter 3 ------------------------------------------------------------
+    await page.goto('/demo');
+    await expectShelfCards(page, 'home screen after returning from Chapter 2 (light, 375px)');
+    await page.getByTestId('play-starter-pack-starter-whispering-harbor').click();
+    await expectStorybookPackHud(page, 'Harbor of Whispering Maps: Pronouns, Inference & Irregular Past');
+    await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 1 / 10');
+    // First served item: the Clock-Thief's `finded` disguise, the pack's own first Spot & Fix.
+    await expect(page.getByTestId('spot-fix')).toBeVisible();
+    await expect(page.getByTestId('spot-token-2')).toHaveText('finded');
+    await answerSpotFix(page, 2, 'found');
+    await expectCorrectDrawerThenContinue(page);
+    await expect(page.getByTestId('evidence-highlight')).toBeVisible();
+    await expect(page.getByTestId('evidence-segment-0')).toContainText('Kai spread the harbor map on the table.');
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'Chapter 3 session from the Storybook Shelf (light, 375px)');
+    await waitForAnswerEventCount(page, 2);
+    const answers = await readAnswerEvents(page);
+    expect(answers).toHaveLength(2);
+    expect(answers[1]).toMatchObject({ result: 'correct', evidenceStrength: 'independent', itemFamilyId: 'family_past_irregular_found', supportLevel: 1 });
+    expect(JSON.stringify(answers)).not.toMatch(/apiKey|openrouter|sk-/i);
+
+    // ---- Pack Studio: the chapter pills switch the whole studio to another chapter -----------------
+    await page.goto('/demo');
+    await page.getByRole('button', { name: 'Open Guardian Dashboard' }).click();
+    await page.getByRole('tab', { name: 'Pack Studio' }).click();
+    await expect(page.getByTestId('educator-pack-studio')).toBeVisible();
+    const pills = page.getByRole('group', { name: 'Built-in storybook chapters' });
+    await expect(pills).toBeVisible();
+    await expect(pills.getByRole('button')).toHaveCount(3);
+    await expect(pills.getByTestId('studio-starter-golden-lost-clockwork-library')).toHaveAttribute('aria-pressed', 'true');
+    await expect(pills.getByTestId('studio-starter-golden-lost-clockwork-library')).toContainText('Chapter 1');
+    await expectTouchTargetsAtLeast44(page, '[data-testid^="studio-starter-"]');
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'pack studio with the chapter pills (Chapter 1 selected)');
+
+    await page.getByTestId('studio-starter-starter-moonlit-observatory').click();
+    await expect(page.getByTestId('studio-starter-starter-moonlit-observatory')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('studio-starter-golden-lost-clockwork-library')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByTestId('studio-title')).toHaveValue('Moonlit Botanical Observatory: Routines, Prepositions & Clues');
+    await expect(page.getByTestId('studio-title-zh')).toHaveValue('月光植物天文台：日常习惯、介词与细节线索');
+    await expect(page.getByTestId('studio-grade-band')).toHaveValue('upper-primary');
+    await expect(page.locator('[data-testid^="studio-item-"]')).toHaveCount(18);
+    await expect(page.getByTestId('studio-item-observatory-waters-spot-fix')).toBeVisible();
+    await expect(page.getByTestId('studio-item-past-visited-spot-fix')).toHaveCount(0);
+    await expectNoSeriousAxeViolations(page, 'pack studio with the chapter pills (Chapter 2 selected)');
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByTestId('studio-download').click();
+    const download = await downloadPromise;
+    const downloadPath = await download.path();
+    if (!downloadPath) throw new Error('Expected a downloaded .wqpack.json file.');
+    const chapterJson = await readFile(downloadPath, 'utf-8');
+    expect(download.suggestedFilename()).toBe(`${SHELF_CHAPTERS[0].slug}.wqpack.json`);
+    const chapterPack = JSON.parse(chapterJson) as { format: string; packId: string; title: string; titleZh?: string; gradeBand?: string; reviewerStatus: string; items: unknown[] };
+    expect(chapterPack.format).toBe('word-quest-unit-pack');
+    expect(chapterPack.packId).toBe(SHELF_CHAPTERS[0].slug);
+    expect(chapterPack.title).toBe('Moonlit Botanical Observatory: Routines, Prepositions & Clues');
+    expect(chapterPack.titleZh).toBe('月光植物天文台：日常习惯、介词与细节线索');
+    expect(chapterPack.gradeBand).toBe('upper-primary');
+    expect(chapterPack.reviewerStatus).toBe('educator-edited');
+    expect(chapterPack.items).toHaveLength(18);
+    expect(chapterJson).not.toMatch(/studentName|schoolId|apiKey|SENTINEL/);
+
+    await page.getByTestId('studio-starter-starter-whispering-harbor').click();
+    await expect(page.getByTestId('studio-title')).toHaveValue('Harbor of Whispering Maps: Pronouns, Inference & Irregular Past');
+    await expect(page.locator('[data-testid^="studio-item-"]')).toHaveCount(18);
+    await expect(page.getByTestId('studio-item-harbor-past-found-spot-fix')).toBeVisible();
+    await expectNoSeriousAxeViolations(page, 'pack studio with the chapter pills (Chapter 3 selected)');
+    expect(aiRequests).toEqual([]);
+
+    // ---- Dark theme: the shelf (home + Focus Mode) and the studio pills pass the same WCAG AA gate -----
+    // (axe only analyses pages that belong to an explicit browser context.)
+    const darkContext = await browser.newContext({ viewport: { width: 375, height: 812 } });
+    const dark = await darkContext.newPage();
+    const darkAiRequests = await coldStartMobile(dark, { width: 375, theme: 'dark' });
+    await expect(dark.locator('html')).toHaveClass(/dark/);
+    await dark.getByRole('button', { name: 'Import Unit Pack (.wqpack.json)' }).waitFor();
+    await expectShelfCards(dark, 'home screen with the Storybook Shelf (dark, 375px)');
+    await dark.getByTestId('learner-focus-toggle').click();
+    await expect(dark.getByTestId('learner-focus-desk')).toBeVisible();
+    await expectShelfCards(dark, 'home screen in Kid Focus Mode with the Storybook Shelf (dark, 375px)');
+    await dark.getByTestId('play-starter-pack-starter-whispering-harbor').click();
+    await expectStorybookPackHud(dark, 'Harbor of Whispering Maps: Pronouns, Inference & Irregular Past');
+    await expect(dark.getByTestId('spot-fix')).toBeVisible();
+    await expectNoHorizontalOverflow(dark);
+    await expectNoSeriousAxeViolations(dark, 'Chapter 3 session launched from the Storybook Shelf in Kid Focus Mode (dark, 375px)');
     expect(darkAiRequests).toEqual([]);
     await darkContext.close();
 });

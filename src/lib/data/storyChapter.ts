@@ -23,7 +23,19 @@ export type StorySceneId =
     | 'brass-shelves'
     | 'glowing-owl'
     | 'silver-gear'
-    | 'lantern-hall';
+    | 'lantern-hall'
+    // Chapter 2 · Moonlit Botanical Observatory (P11)
+    | 'moonlit-dome'
+    | 'moon-blooms'
+    | 'star-charts'
+    | 'glass-key'
+    | 'seed-vault'
+    // Chapter 3 · Harbor of Whispering Maps (P11)
+    | 'map-table'
+    | 'whisper-route'
+    | 'brass-compass'
+    | 'mist-wharf'
+    | 'ferry-dawn';
 
 export interface StoryChapterPage {
     /** 1-based page number inside the chapter. */
@@ -63,6 +75,10 @@ export interface StoryChapterProgress {
 
 /** Matches `GOLDEN_UNIT_PACK_ID` in `goldenUnitPack.ts`; a test pins the two together so the registry stays import-light. */
 export const GOLDEN_STORY_PACK_ID = 'golden-lost-clockwork-library';
+/** Matches `MOONLIT_OBSERVATORY_PACK_ID` in `starterUnitPacks.ts` (pinned by a test). */
+export const MOONLIT_OBSERVATORY_STORY_PACK_ID = 'starter-moonlit-observatory';
+/** Matches `WHISPERING_HARBOR_PACK_ID` in `starterUnitPacks.ts` (pinned by a test). */
+export const WHISPERING_HARBOR_STORY_PACK_ID = 'starter-whispering-harbor';
 
 /**
  * Chapter 1 · "Lost Clockwork Library" (Golden Pack: past tense & story clues).
@@ -133,7 +149,149 @@ export const GOLDEN_STORY_CHAPTER: StoryChapterDefinition = {
     ]
 };
 
-export const STORY_CHAPTERS: readonly StoryChapterDefinition[] = [GOLDEN_STORY_CHAPTER];
+/**
+ * Chapter 2 · "Moonlit Botanical Observatory" (Moonlit Pack: routines, prepositions & clues).
+ *
+ * Nora and Sam tend the moon-blooms. Page 1 plants the third-person -s routines (`waters`, `opens`,
+ * `checks`) and the clock-time preposition the pack's diagnostic items target; page 2 carries the
+ * vocabulary (`dew`) and the month preposition; page 3 the day preposition and the regular past
+ * (`read`, `found`); page 4 the place preposition (`under the fern`) and a pronoun to resolve; and
+ * page 5 the restored payoff (`opened`, `planted`, `was restored`). Every name and event is invented.
+ */
+export const MOONLIT_OBSERVATORY_CHAPTER: StoryChapterDefinition = {
+    packId: MOONLIT_OBSERVATORY_STORY_PACK_ID,
+    title: 'Moonlit Botanical Observatory',
+    titleZh: '月光植物天文台',
+    subtitle: 'Chapter 2 · The Glass Key under the Fern',
+    subtitleZh: '第二章 · 蕨叶下的玻璃钥匙',
+    pages: [
+        {
+            pageNumber: 1,
+            title: 'The Glasshouse at Six O’clock',
+            titleZh: '六点钟的温室',
+            paragraph: 'At six o’clock the moon rises over the little town, and the glasshouse opens its silver doors. Nora waters the moon-blooms every evening, and they open only under the moonlight. Sam checks the star charts every Friday, because the stars tell him when the blooms will glow.',
+            paragraphZh: '六点钟，月亮爬上小镇的上空，温室打开了银色的大门。诺拉每天傍晚给月光花浇水，它们只在月光下开放。山姆每周五检查星图，因为星星会告诉他花朵什么时候发光。',
+            sceneId: 'moonlit-dome',
+            highlightWords: ['At six o’clock', 'opens', 'waters', 'every evening', 'checks', 'every Friday'],
+            objectiveIds: ['present_simple', 'preposition_place_time']
+        },
+        {
+            pageNumber: 2,
+            title: 'The Moon-Blooms',
+            titleZh: '月光花',
+            paragraph: 'The moon-blooms opened in June, and their silver petals glittered like small stars. A cold dew covered every leaf at dawn, and Nora smiled at the faint glow. “They only bloom under the moonlight,” she said gently.',
+            paragraphZh: '六月，月光花开放了，银色的花瓣像小星星一样闪闪发光。黎明时，清凉的露水覆盖了每一片叶子，诺拉对着微光微笑。“它们只在月光下开放，”她轻声说。',
+            sceneId: 'moon-blooms',
+            highlightWords: ['opened', 'in June', 'dew', 'under the moonlight', 'she'],
+            objectiveIds: ['past_tense_basic', 'preposition_place_time', 'vocab_context_meaning', 'pronoun_reference']
+        },
+        {
+            pageNumber: 3,
+            title: 'The Star Charts',
+            titleZh: '星图',
+            paragraph: 'Sam checks the star charts on Friday evenings, and one Friday the seventh star glowed green. He read the chart twice and found a tiny drawing of a fern in one corner, as if the chart were a map of the glasshouse.',
+            paragraphZh: '山姆每周五晚上检查星图，有一个星期五，第七颗星星发出了绿光。他把星图读了两遍，在一个角落发现了一幅小小的蕨叶图，仿佛这张星图就是温室的地图。',
+            sceneId: 'star-charts',
+            highlightWords: ['checks', 'on Friday', 'read', 'found', 'in one corner'],
+            objectiveIds: ['present_simple', 'preposition_place_time', 'past_tense_basic']
+        },
+        {
+            pageNumber: 4,
+            title: 'The Glass Key under the Fern',
+            titleZh: '蕨叶下的玻璃钥匙',
+            paragraph: 'At dawn Nora read the plant labels one by one, and under the fern lay a small glass key. She lifted it into the moonlight, and it gleamed like a tiny star. “The chart was right,” she whispered, smiling.',
+            paragraphZh: '黎明时，诺拉逐一读着植物标签，蕨叶下面躺着一把小小的玻璃钥匙。她把它举到月光下，它像一颗小星星一样闪闪发光。“星图是对的，”她微笑着轻声说。',
+            sceneId: 'glass-key',
+            highlightWords: ['At dawn', 'under the fern', 'She'],
+            objectiveIds: ['reading_detail', 'pronoun_reference', 'preposition_place_time']
+        },
+        {
+            pageNumber: 5,
+            title: 'The Seed Vault',
+            titleZh: '种子库',
+            paragraph: 'The glass key opened an old seed vault behind the dome, and inside were seeds from every moon-bloom that had ever grown there. Nora planted them the next morning, while Sam hung the star chart above the door. The Moonlit Botanical Observatory was restored, and the little town slept under a sky full of stars.',
+            paragraphZh: '玻璃钥匙打开了穹顶后面一座古老的种子库，里面藏着这里生长过的每一种月光花的种子。第二天早晨，诺拉把种子种下，山姆则把星图挂在门上。月光植物天文台修复好了，小镇在满天星光下安然入睡。',
+            sceneId: 'seed-vault',
+            highlightWords: ['opened', 'planted', 'behind the dome', 'above the door', 'was restored', 'under a sky full of stars'],
+            objectiveIds: ['past_tense_basic', 'preposition_place_time', 'vocab_context_meaning']
+        }
+    ]
+};
+
+/**
+ * Chapter 3 · "Harbor of Whispering Maps" (Harbor Pack: pronouns, inference & irregular past).
+ *
+ * Kai and Lin decode the whispering harbor maps. Page 1 plants the routine (`checks`) and the
+ * clock-time preposition; page 2 resolves `They` / `she` and infers a route; page 3 carries the
+ * irregular past (`found`, `took`, `gave`) with the place prepositions; page 4 infers the hurry before
+ * the mist; and page 5 is the restored payoff (`crossed`, `guided`, `was restored`). Every name and
+ * event is invented; nothing resembles a real student, sailor, or classroom.
+ */
+export const WHISPERING_HARBOR_CHAPTER: StoryChapterDefinition = {
+    packId: WHISPERING_HARBOR_STORY_PACK_ID,
+    title: 'Harbor of Whispering Maps',
+    titleZh: '低语海港地图集',
+    subtitle: 'Chapter 3 · The Brass Compass before the Mist',
+    subtitleZh: '第三章 · 雾前寻回的黄铜指南针',
+    pages: [
+        {
+            pageNumber: 1,
+            title: 'The Map Table',
+            titleZh: '地图桌',
+            paragraph: 'Every morning Lin checks the tide table, and Kai studies the harbor maps at seven o’clock. The maps whisper when the wind blows, and only careful readers hear them. On Monday the oldest map hummed the loudest, so they spread it on the table.',
+            paragraphZh: '每天早晨，琳查看潮汐表，凯在七点钟研究海港地图。刮风的时候，地图会低语，只有细心的读者才听得见。星期一，最旧的那张地图哼得最响，于是他们把它摊在桌上。',
+            sceneId: 'map-table',
+            highlightWords: ['Every morning', 'checks', 'at seven o’clock', 'On Monday', 'on the table'],
+            objectiveIds: ['present_simple', 'preposition_place_time']
+        },
+        {
+            pageNumber: 2,
+            title: 'The Whispering Route',
+            titleZh: '低语的路线',
+            paragraph: 'Kai and Lin studied the whispering map. They traced the route with their fingers until a red line glowed between the dock and the lighthouse. “It points to the dock,” said Lin, and Kai saw that she was right.',
+            paragraphZh: '凯和琳研究着低语地图。他们用手指描着路线，直到一条红线在码头和灯塔之间亮起。“它指向码头，”琳说，凯发现她说得对。',
+            sceneId: 'whisper-route',
+            highlightWords: ['They', 'between the dock and the lighthouse', 'she'],
+            objectiveIds: ['pronoun_reference', 'reading_inference']
+        },
+        {
+            pageNumber: 3,
+            title: 'The Brass Compass',
+            titleZh: '黄铜指南针',
+            paragraph: 'Yesterday Kai found the brass compass inside an old tin under the dock, and its needle pointed toward the lighthouse. He took it to Lin, and she held it up to the lamp. The old sailor gave them one warning: the ferry leaves before the mist rolls in.',
+            paragraphZh: '昨天，凯在码头下的一只旧铁盒里找到了黄铜指南针，指针指向灯塔。他把它拿给琳，琳把它举到灯前。老水手给了他们一句叮嘱：渡船在雾涌进来之前起航。',
+            sceneId: 'brass-compass',
+            highlightWords: ['Yesterday', 'found', 'under the dock', 'took', 'gave', 'before the mist'],
+            objectiveIds: ['past_tense_basic', 'preposition_place_time']
+        },
+        {
+            pageNumber: 4,
+            title: 'Mist over the Wharf',
+            titleZh: '码头上的雾',
+            paragraph: 'Grey mist rolled in from the sea, and the ferry horn sounded twice. Kai and Lin ran for the gangplank with the compass in their hands, because they knew the clues pointed across the water. They wanted to catch the ferry before the mist covered the harbor.',
+            paragraphZh: '灰色的雾从海上涌来，渡船的汽笛响了两声。凯和琳手里握着指南针，朝跳板跑去，因为他们知道线索指向海的另一边。他们想赶在雾笼罩海港之前登上渡船。',
+            sceneId: 'mist-wharf',
+            highlightWords: ['Grey mist', 'ran', 'across the water', 'before the mist'],
+            objectiveIds: ['reading_inference', 'past_tense_basic']
+        },
+        {
+            pageNumber: 5,
+            title: 'The Far Shore',
+            titleZh: '遥远的对岸',
+            paragraph: 'The ferry crossed the harbor just in time, and the mist stayed behind them like a grey curtain. On the far shore, the lighthouse lamp guided them home, and the brass compass grew warm in Kai’s pocket. The Harbor of Whispering Maps was restored, and the maps whispered their thanks.',
+            paragraphZh: '渡船及时穿过了海港，雾像一道灰色的幕帘留在了他们身后。在遥远的对岸，灯塔的灯光指引他们回家，黄铜指南针在凯的口袋里渐渐温暖起来。低语海港地图集修复好了，地图们低声道谢。',
+            sceneId: 'ferry-dawn',
+            highlightWords: ['crossed', 'On the far shore', 'guided', 'in Kai’s pocket', 'was restored'],
+            objectiveIds: ['past_tense_basic', 'preposition_place_time', 'vocab_context_meaning']
+        }
+    ]
+};
+
+export const STORY_CHAPTERS: readonly StoryChapterDefinition[] = [
+    GOLDEN_STORY_CHAPTER,
+    MOONLIT_OBSERVATORY_CHAPTER,
+    WHISPERING_HARBOR_CHAPTER
+];
 
 export function getStoryChapterForPack(packId?: string | null): StoryChapterDefinition | undefined {
     if (!packId) return undefined;

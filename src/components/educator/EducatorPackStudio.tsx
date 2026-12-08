@@ -12,12 +12,18 @@ import {
     type ReviewedUnitPack,
     type UnitPackItem
 } from '@/lib/data/unitPack';
-import { GOLDEN_UNIT_PACK } from '@/lib/data/goldenUnitPack';
+import { GOLDEN_UNIT_PACK, GOLDEN_UNIT_PACK_ID } from '@/lib/data/goldenUnitPack';
+import { STARTER_UNIT_PACKS } from '@/lib/data/starterUnitPacks';
 import { getContentReviewQueue, isMeasurementApproved } from '@/lib/data/contentReview';
 import { gremlinForObjective, gremlinName, type GremlinProfile } from '@/lib/data/gremlins';
 import { objectiveTitle } from '@/lib/data/learningObjectives';
 import type { CachedQuestion } from '@/db/db';
 
+/**
+ * `'golden'` is the built-in storybook library (Pedagogy V2 / P11): all three reviewed starter chapters,
+ * with the Golden Pack as chapter 1 selected by default so the studio's original behaviour is unchanged.
+ * `'reviews'` is the educator's own approved questions.
+ */
 type PackSource = 'golden' | 'reviews';
 
 interface EducatorPackStudioProps {
@@ -80,6 +86,11 @@ export function cachedQuestionToPackItem(question: CachedQuestion, reviewerStatu
     };
 }
 
+/** `"{count} items"` → `"18 items"`; an unknown placeholder is left as written. */
+function formatCount(template: string, count: number): string {
+    return template.replace('{count}', String(count));
+}
+
 function triggerDownload(fileName: string, json: string): boolean {
     if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function' || typeof document === 'undefined') return false;
     const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
@@ -109,6 +120,8 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
     const gradeInputId = useId();
 
     const [source, setSource] = useState<PackSource>('golden');
+    // Which built-in chapter the `'golden'` source shows; always one of STARTER_UNIT_PACKS (chapter 1 by default).
+    const [starterPack, setStarterPack] = useState<ReviewedUnitPack>(GOLDEN_UNIT_PACK);
     const [disabledKeys, setDisabledKeys] = useState<Set<string>>(() => new Set());
     const [title, setTitle] = useState(GOLDEN_UNIT_PACK.title);
     const [titleZh, setTitleZh] = useState(GOLDEN_UNIT_PACK.titleZh ?? '');
@@ -143,12 +156,22 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
         };
     }, []);
 
-    const goldenItems = useMemo<StudioItem[]>(
-        () => GOLDEN_UNIT_PACK.items.map((item) => ({ key: `golden-${item.id}`, item })),
-        []
+    const starterItems = useMemo<StudioItem[]>(
+        () => starterPack.items.map((item) => ({ key: `starter-${starterPack.packId}-${item.id}`, item })),
+        [starterPack]
     );
-    const activeItems = source === 'golden' ? goldenItems : reviewItems;
+    const activeItems = source === 'golden' ? starterItems : reviewItems;
     const enabledItems = activeItems.filter((entry) => !disabledKeys.has(entry.key));
+
+    /** Switching chapters is a fresh start: the new pack's own metadata, no stale toggles, no stale build. */
+    const selectStarterPack = (pack: ReviewedUnitPack) => {
+        setStarterPack(pack);
+        setTitle(pack.title);
+        setTitleZh(pack.titleZh ?? '');
+        setGradeBand(pack.gradeBand ?? 'upper-primary');
+        setDisabledKeys(new Set());
+        setBuild(null);
+    };
 
     const toggleKey = (key: string) => {
         setDisabledKeys((previous) => {
@@ -212,6 +235,36 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                     </button>
                 ))}
             </div>
+
+            {/* Built-in chapter pills (P11): >= 44px, wrap on a phone, and only meaningful on the library source. */}
+            {source === 'golden' && (
+                <div role="group" aria-label={copy.starterChaptersLabel} className="flex flex-wrap items-center gap-2" data-testid="studio-starter-chapters">
+                    {STARTER_UNIT_PACKS.map((meta) => {
+                        const selected = meta.pack.packId === starterPack.packId;
+                        return (
+                            <button
+                                key={meta.pack.packId}
+                                type="button"
+                                onClick={() => selectStarterPack(meta.pack)}
+                                aria-pressed={selected}
+                                data-testid={`studio-starter-${meta.pack.packId}`}
+                                className={cn(
+                                    'inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-xl border-2 px-4 py-2 text-left text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
+                                    selected ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background/70 text-foreground hover:bg-secondary'
+                                )}
+                            >
+                                <span className="shrink-0 rounded-full border border-current/40 px-2 py-0.5 text-[11px] font-black uppercase tracking-wide">
+                                    {isZh ? meta.badgeZh : meta.badge}
+                                </span>
+                                <span className="min-w-0 break-words">{isZh ? meta.shortTitleZh : meta.shortTitle}</span>
+                                <span className="shrink-0 text-[11px] font-semibold tabular-nums">
+                                    {formatCount(copy.starterChapterCount, meta.pack.items.length)}
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
 
             <div className="grid gap-3 sm:grid-cols-3">
                 <label htmlFor={titleInputId} className="text-xs font-black uppercase tracking-wide text-slate-600">
@@ -337,7 +390,7 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                         className="inline-flex min-h-[48px] items-center gap-2 rounded-xl border-2 border-border px-4 py-2 text-sm font-black text-foreground hover:bg-secondary"
                     >
                         <FileCheck2 className="h-4 w-4" aria-hidden="true" />
-                        {t.input.playGoldenPack}
+                        {source !== 'golden' ? copy.playBuiltPack : starterPack.packId === GOLDEN_UNIT_PACK_ID ? t.input.playGoldenPack : copy.playStarterPack}
                     </button>
                 )}
             </div>

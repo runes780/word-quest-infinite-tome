@@ -99,6 +99,47 @@ const BUNTING: ReadonlyArray<readonly [number, number]> = [[36, 24], [76, 28], [
 /** [x, archY]: where each lantern cord meets the hall arch. */
 const LANTERNS: ReadonlyArray<readonly [number, number]> = [[96, 38.5], [160, 30], [224, 38.5]];
 
+// --- Reusable motifs for the Chapter 2 / Chapter 3 vignettes (P11) -------------------------
+
+/** A small twinkle: a faint glow disc around a silver star, shared by every night-sky scene. */
+function Star({ cx, cy, r = 2 }: { cx: number; cy: number; r?: number }) {
+    return (
+        <g>
+            <circle cx={cx} cy={cy} r={r * 2.4} className="story-scene-glow" opacity={0.35} />
+            <circle cx={cx} cy={cy} r={r} className="story-scene-silver" />
+        </g>
+    );
+}
+
+/** A moon-bloom: an ink stem with a leaf, five petals around a gold heart. `tilt` leans the whole stem. */
+function Flower({ x, baseY = 150, height = 34, petal, tilt = 0 }: { x: number; baseY?: number; height?: number; petal: string; tilt?: number }) {
+    const cy = baseY - height;
+    return (
+        <g transform={`rotate(${tilt} ${x} ${baseY})`}>
+            <path d={`M${x} ${baseY} Q${x - 4} ${baseY - height / 2} ${x} ${cy + 4}`} fill="none" className="story-scene-stroke-ink" strokeWidth={2} strokeLinecap="round" />
+            <path d={`M${x - 1} ${baseY - height / 2 + 4} q-8 -2 -10 -8 q10 0 10 8`} className="story-scene-ink" opacity={0.7} />
+            {[0, 72, 144, 216, 288].map((angle) => (
+                <ellipse key={angle} cx={x} cy={cy - 6} rx={4} ry={7} className={petal} transform={`rotate(${angle} ${x} ${cy})`} />
+            ))}
+            <circle cx={x} cy={cy} r={3} className="story-scene-gold" />
+        </g>
+    );
+}
+
+/** A small figure standing on the ground line: ink head, coloured coat, stick legs. `scale` shrinks around the feet. */
+function Person({ x, headY = 118, coat, scale = 1 }: { x: number; headY?: number; coat: string; scale?: number }) {
+    return (
+        <g transform={`translate(${x} 150) scale(${scale}) translate(${-x} -150)`}>
+            <circle cx={x} cy={headY} r={7} className="story-scene-ink" />
+            <path d={`M${x - 9} 150 V${headY + 16} Q${x} ${headY + 9} ${x + 9} ${headY + 16} V150 Z`} className={coat} />
+            <g className="story-scene-stroke-ink" strokeWidth={3} strokeLinecap="round">
+                <line x1={x - 4} y1={150} x2={x - 8} y2={158} />
+                <line x1={x + 4} y1={150} x2={x + 8} y2={158} />
+            </g>
+        </g>
+    );
+}
+
 const SCENE_ART: Record<StorySceneId, ReactNode> = {
     'clock-gate': (
         <>
@@ -282,6 +323,307 @@ const SCENE_ART: Record<StorySceneId, ReactNode> = {
             <line x1={66} y1={112} x2={66} y2={122} className="story-scene-stroke-ink" strokeWidth={2} strokeLinecap="round" />
             <circle cx={66} cy={129} r={7} className="story-scene-ink" />
             <path d="M58 150 V139 Q66 133 74 139 V150 Z" className="story-scene-silver" />
+        </>
+    ),
+    // --- Chapter 2 · Moonlit Botanical Observatory -------------------------------------------
+    'moonlit-dome': (
+        <>
+            <BreathingGlow cx={62} cy={44} r={40} opacity={0.45} />
+            <circle cx={62} cy={44} r={20} className="story-scene-silver" />
+            <circle cx={70} cy={38} r={15} className="story-scene-sky" opacity={0.3} />
+            <Star cx={124} cy={26} />
+            <Star cx={214} cy={20} r={1.6} />
+            <Star cx={282} cy={44} r={2.4} />
+            <Star cx={246} cy={84} r={1.4} />
+            {/* Glass dome with silver panes */}
+            <path d="M108 150 V96 A52 52 0 0 1 212 96 V150 Z" className="story-scene-window" />
+            <path d="M108 150 V96 A52 52 0 0 1 212 96 V150 Z" fill="none" className="story-scene-stroke-silver" strokeWidth={3} />
+            <g fill="none" className="story-scene-stroke-silver" strokeWidth={1.5} opacity={0.8}>
+                <path d="M160 44 V150" />
+                <path d="M112 112 H208" />
+                <path d="M134 58 Q160 150 186 58" />
+            </g>
+            {/* Silver doors that open at dawn */}
+            <path d="M144 150 V118 A16 16 0 0 1 176 118 V150 Z" className="story-scene-silver story-scene-stroke-ink" strokeWidth={1.5} />
+            <line x1={160} y1={122} x2={160} y2={150} className="story-scene-stroke-ink" strokeWidth={1.5} />
+            {/* Nora watering the moon-blooms */}
+            <Person x={44} coat="story-scene-brass" />
+            <path d="M52 136 L80 128 L78 144 Z" className="story-scene-silver story-scene-stroke-ink" strokeWidth={1.5} />
+            <g className="story-scene-silver" opacity={0.8}>
+                <circle cx={88} cy={140} r={1.4} />
+                <circle cx={94} cy={146} r={1.4} />
+                <circle cx={90} cy={150} r={1.4} />
+            </g>
+            <Flower x={236} petal="story-scene-silver" />
+            <Flower x={258} height={28} petal="story-scene-gold" tilt={8} />
+            <Flower x={280} height={36} petal="story-scene-silver" tilt={-6} />
+            <Person x={304} headY={122} coat="story-scene-gold" scale={0.8} />
+        </>
+    ),
+    'moon-blooms': (
+        <>
+            <BreathingGlow cx={190} cy={70} r={58} opacity={0.4} />
+            <Star cx={40} cy={30} />
+            <Star cx={286} cy={24} r={1.6} />
+            <Star cx={304} cy={66} r={2} />
+            {/* Planting bed */}
+            <rect x={20} y={142} width={280} height={8} rx={3} className="story-scene-stone" />
+            {/* Watering can, tipped */}
+            <g transform="rotate(-18 70 128)">
+                <rect x={56} y={112} width={30} height={26} rx={4} className="story-scene-brass" />
+                <path d="M56 118 L38 126 L42 132 Z" className="story-scene-brass" />
+                <path d="M86 118 Q100 120 94 136" fill="none" className="story-scene-stroke-ink" strokeWidth={2} strokeLinecap="round" />
+            </g>
+            <Flower x={140} height={44} petal="story-scene-silver" />
+            <Flower x={176} height={58} petal="story-scene-silver" />
+            <Flower x={210} height={40} petal="story-scene-gold" tilt={10} />
+            <Flower x={244} height={52} petal="story-scene-silver" tilt={-8} />
+            <Flower x={276} height={34} petal="story-scene-gold" />
+            {/* Dew */}
+            <g className="story-scene-silver">
+                <circle cx={150} cy={124} r={1.6} />
+                <circle cx={190} cy={100} r={1.6} />
+                <circle cx={224} cy={118} r={1.6} />
+                <circle cx={262} cy={112} r={1.6} />
+            </g>
+        </>
+    ),
+    'star-charts': (
+        <>
+            <Star cx={30} cy={26} />
+            <Star cx={72} cy={48} r={1.6} />
+            <Star cx={292} cy={30} />
+            <Star cx={262} cy={66} r={1.6} />
+            {/* Chart on an easel */}
+            <rect x={96} y={36} width={128} height={86} rx={4} className="story-scene-window story-scene-stroke-ink" strokeWidth={2} />
+            <g className="story-scene-stroke-ink" strokeWidth={3} strokeLinecap="round">
+                <line x1={112} y1={122} x2={104} y2={150} />
+                <line x1={208} y1={122} x2={216} y2={150} />
+                <line x1={160} y1={122} x2={160} y2={150} />
+            </g>
+            {/* Constellation with the green seventh star */}
+            <path d="M116 60 L136 52 L154 72 L178 58 L196 80" fill="none" className="story-scene-stroke-ink" strokeWidth={1} opacity={0.7} />
+            <g className="story-scene-ink">
+                <circle cx={116} cy={60} r={2} />
+                <circle cx={136} cy={52} r={2} />
+                <circle cx={154} cy={72} r={2} />
+                <circle cx={196} cy={80} r={2} />
+            </g>
+            <BreathingGlow cx={178} cy={58} r={16} opacity={0.5} />
+            <circle cx={178} cy={58} r={4} className="story-scene-glow" />
+            {/* Tiny fern drawing in the corner */}
+            <path d="M204 110 q6 -10 2 -18 M204 110 q-6 -8 -4 -14 M204 110 q8 -4 10 -10" fill="none" className="story-scene-stroke-ink" strokeWidth={1.2} strokeLinecap="round" />
+            {/* Sam with a lantern */}
+            <Person x={254} headY={116} coat="story-scene-gold" />
+            <line x1={280} y1={116} x2={280} y2={124} className="story-scene-stroke-ink" strokeWidth={1.5} />
+            <rect x={273} y={124} width={14} height={18} rx={3} className="story-scene-gold" />
+            <BreathingGlow cx={280} cy={133} r={18} opacity={0.4} />
+        </>
+    ),
+    'glass-key': (
+        <>
+            <BreathingGlow cx={250} cy={44} r={36} opacity={0.45} />
+            <circle cx={250} cy={44} r={16} className="story-scene-silver" />
+            {/* Fern leaves */}
+            <g className="story-scene-stone">
+                <path d="M190 150 Q186 104 206 74 Q208 112 200 150 Z" />
+                <path d="M206 150 Q218 100 250 82 Q236 116 218 150 Z" />
+                <path d="M182 150 Q160 112 140 98 Q170 112 194 150 Z" />
+                <path d="M212 150 Q236 124 268 118 Q240 134 224 150 Z" />
+            </g>
+            <path d="M198 150 Q200 112 206 80" fill="none" className="story-scene-stroke-ink" strokeWidth={1.2} opacity={0.5} />
+            {/* The glass key beneath the fern */}
+            <BreathingGlow cx={212} cy={140} r={22} opacity={0.5} />
+            <g transform="rotate(-12 212 140)">
+                <circle cx={196} cy={140} r={7} fill="none" className="story-scene-silver" strokeWidth={3} />
+                <line x1={203} y1={140} x2={232} y2={140} className="story-scene-stroke-silver" strokeWidth={3} strokeLinecap="round" />
+                <line x1={226} y1={140} x2={226} y2={147} className="story-scene-stroke-silver" strokeWidth={3} strokeLinecap="round" />
+                <line x1={232} y1={140} x2={232} y2={146} className="story-scene-stroke-silver" strokeWidth={3} strokeLinecap="round" />
+            </g>
+            {/* Nora lifting a lantern at dawn */}
+            <Person x={62} coat="story-scene-brass" />
+            <line x1={74} y1={128} x2={84} y2={128} className="story-scene-stroke-ink" strokeWidth={2} />
+            <rect x={87} y={114} width={8} height={4} className="story-scene-brass" />
+            <rect x={84} y={118} width={14} height={20} rx={4} className="story-scene-gold" />
+            <BreathingGlow cx={91} cy={128} r={22} opacity={0.45} />
+        </>
+    ),
+    'seed-vault': (
+        <>
+            <Star cx={44} cy={26} />
+            <Star cx={286} cy={22} r={1.6} />
+            <Star cx={26} cy={70} r={1.6} />
+            {/* The dome behind */}
+            <path d="M196 150 V92 A48 48 0 0 1 292 92 V150 Z" className="story-scene-window story-scene-stroke-silver" strokeWidth={2} />
+            <line x1={244} y1={44} x2={244} y2={150} className="story-scene-stroke-silver" strokeWidth={1.5} />
+            {/* The vault door, ajar, with light spilling out */}
+            <path d="M58 150 V86 A44 44 0 0 1 146 86 V150 Z" className="story-scene-stone story-scene-stroke-ink" strokeWidth={2} />
+            <path d="M80 150 V96 A28 28 0 0 1 136 96 V150 Z" className="story-scene-glow" />
+            <BreathingGlow cx={108} cy={118} r={40} opacity={0.5} />
+            <g transform="rotate(-24 136 150)">
+                <path d="M136 150 V96 A28 28 0 0 0 80 96 V150 Z" className="story-scene-brass story-scene-stroke-ink" strokeWidth={2} opacity={0.9} />
+            </g>
+            {/* Seeds in jars */}
+            <rect x={164} y={128} width={12} height={22} rx={2} className="story-scene-silver" />
+            <rect x={180} y={134} width={12} height={16} rx={2} className="story-scene-gold" />
+            <circle cx={170} cy={126} r={2} className="story-scene-glow" />
+            <circle cx={186} cy={131} r={2} className="story-scene-glow" />
+            <Flower x={296} height={26} petal="story-scene-silver" />
+            <Person x={48} coat="story-scene-brass" scale={0.85} />
+        </>
+    ),
+    // --- Chapter 3 · Harbor of Whispering Maps ------------------------------------------------
+    'map-table': (
+        <>
+            <Star cx={36} cy={24} />
+            <Star cx={284} cy={30} r={1.6} />
+            {/* Table */}
+            <rect x={70} y={122} width={180} height={8} rx={2} className="story-scene-brass" />
+            <rect x={84} y={130} width={8} height={20} className="story-scene-brass" />
+            <rect x={228} y={130} width={8} height={20} className="story-scene-brass" />
+            {/* The whispering map with a dashed route and two pins */}
+            <path d="M92 112 L226 104 L230 120 L96 128 Z" className="story-scene-window story-scene-stroke-ink" strokeWidth={1.5} />
+            <path d="M110 118 Q140 104 168 116 T214 110" fill="none" className="story-scene-stroke-ink" strokeWidth={1} strokeDasharray="3 3" opacity={0.7} />
+            <circle cx={110} cy={118} r={2.5} className="story-scene-gold" />
+            <circle cx={214} cy={110} r={3} className="story-scene-glow" />
+            {/* Whisper curls */}
+            <g fill="none" className="story-scene-stroke-silver" strokeWidth={1.5} strokeLinecap="round" opacity={0.8}>
+                <path d="M150 98 q6 -8 0 -14 q-6 -6 0 -12" />
+                <path d="M166 100 q6 -8 0 -14 q-6 -6 0 -12" />
+            </g>
+            {/* Kai and Lin leaning over the map */}
+            <Person x={46} coat="story-scene-brass" />
+            <Person x={274} coat="story-scene-silver" />
+            {/* Hanging lamp */}
+            <line x1={157} y1={0} x2={157} y2={66} className="story-scene-stroke-ink" strokeWidth={1.5} />
+            <rect x={150} y={66} width={14} height={14} rx={3} className="story-scene-gold" />
+            <BreathingGlow cx={157} cy={73} r={26} opacity={0.4} />
+        </>
+    ),
+    'whisper-route': (
+        <>
+            <BreathingGlow cx={160} cy={84} r={70} opacity={0.3} />
+            {/* Big map sheet */}
+            <rect x={40} y={28} width={240} height={122} rx={6} className="story-scene-window story-scene-stroke-ink" strokeWidth={2} />
+            <g fill="none" className="story-scene-stroke-stone" strokeWidth={1} opacity={0.6}>
+                <path d="M40 70 H280 M40 110 H280 M100 28 V150 M200 28 V150" />
+            </g>
+            {/* The dock (left) and the lighthouse (right) */}
+            <g className="story-scene-brass">
+                <rect x={62} y={124} width={40} height={6} />
+                <rect x={66} y={130} width={4} height={12} />
+                <rect x={94} y={130} width={4} height={12} />
+            </g>
+            <path d="M232 122 V84 L240 70 L248 84 V122 Z" className="story-scene-stone" />
+            <BreathingGlow cx={240} cy={66} r={16} opacity={0.5} />
+            <circle cx={240} cy={66} r={4} className="story-scene-glow" />
+            {/* The glowing route between them */}
+            <path d="M104 126 C140 100, 180 140, 230 122" fill="none" className="story-scene-gold" strokeWidth={3} strokeLinecap="round" />
+            {/* Fingers tracing the route */}
+            <Person x={36} coat="story-scene-brass" scale={0.8} />
+            <line x1={44} y1={132} x2={104} y2={128} className="story-scene-stroke-ink" strokeWidth={3} strokeLinecap="round" />
+            <Person x={288} coat="story-scene-silver" scale={0.8} />
+            <line x1={280} y1={132} x2={226} y2={120} className="story-scene-stroke-ink" strokeWidth={3} strokeLinecap="round" />
+        </>
+    ),
+    'brass-compass': (
+        <>
+            {/* Dock planks over water */}
+            <rect x={0} y={140} width={320} height={10} className="story-scene-brass" />
+            <rect x={24} y={150} width={8} height={30} className="story-scene-brass" />
+            <rect x={140} y={150} width={8} height={30} className="story-scene-brass" />
+            <rect x={270} y={150} width={8} height={30} className="story-scene-brass" />
+            <g className="story-scene-stroke-ink" strokeWidth={1} opacity={0.5}>
+                <line x1={60} y1={140} x2={60} y2={150} />
+                <line x1={110} y1={140} x2={110} y2={150} />
+                <line x1={200} y1={140} x2={200} y2={150} />
+                <line x1={240} y1={140} x2={240} y2={150} />
+            </g>
+            <path d="M0 166 Q20 162 40 166 T80 166 T120 166 T160 166 T200 166 T240 166 T280 166 T320 166" fill="none" className="story-scene-stroke-silver" strokeWidth={1.5} opacity={0.5} />
+            {/* The old tin */}
+            <path d="M96 140 L104 112 H176 L184 140 Z" className="story-scene-stone story-scene-stroke-ink" strokeWidth={1.5} />
+            <ellipse cx={140} cy={112} rx={36} ry={6} className="story-scene-silver" />
+            {/* The brass compass */}
+            <BreathingGlow cx={230} cy={100} r={44} opacity={0.45} />
+            <circle cx={230} cy={100} r={36} className="story-scene-brass story-scene-stroke-ink" strokeWidth={2} />
+            <circle cx={230} cy={100} r={28} className="story-scene-silver" />
+            <g className="story-scene-ink">
+                {[0, 90, 180, 270].map((angle) => (
+                    <rect key={angle} x={229} y={74} width={2} height={6} transform={`rotate(${angle} 230 100)`} />
+                ))}
+            </g>
+            <path d="M230 82 L236 100 L230 118 L224 100 Z" className="story-scene-gold story-scene-stroke-ink" strokeWidth={1} />
+            <circle cx={230} cy={100} r={3} className="story-scene-ink" />
+            {/* Lighthouse in the distance */}
+            <path d="M296 140 V104 L302 92 L308 104 V140 Z" className="story-scene-stone" />
+            <circle cx={302} cy={89} r={3} className="story-scene-glow" />
+        </>
+    ),
+    'mist-wharf': (
+        <>
+            {/* Wharf and gangplank */}
+            <rect x={0} y={126} width={150} height={8} className="story-scene-brass" />
+            <rect x={20} y={134} width={8} height={46} className="story-scene-brass" />
+            <rect x={110} y={134} width={8} height={46} className="story-scene-brass" />
+            <path d="M150 128 L206 110 L208 116 L152 134 Z" className="story-scene-stone story-scene-stroke-ink" strokeWidth={1} />
+            {/* The ferry */}
+            <path d="M196 134 L206 150 H306 L318 120 H204 Z" className="story-scene-stone story-scene-stroke-ink" strokeWidth={1.5} />
+            <rect x={222} y={102} width={56} height={18} rx={3} className="story-scene-silver" />
+            <g className="story-scene-window">
+                <rect x={228} y={106} width={10} height={8} />
+                <rect x={244} y={106} width={10} height={8} />
+                <rect x={260} y={106} width={10} height={8} />
+            </g>
+            <rect x={278} y={88} width={10} height={14} className="story-scene-brass" />
+            <path d="M282 86 q-2 -10 -8 -14 M284 86 q2 -10 8 -14" fill="none" className="story-scene-silver" strokeWidth={2} strokeLinecap="round" opacity={0.7} />
+            {/* Horn sound arcs */}
+            <g fill="none" className="story-scene-stroke-ink" strokeWidth={1.5} strokeLinecap="round" opacity={0.7}>
+                <path d="M214 84 q-10 -10 0 -20" />
+                <path d="M208 88 q-16 -14 0 -28" />
+            </g>
+            {/* Mist rolling in */}
+            <g className="story-scene-silver" opacity={0.55}>
+                <ellipse cx={70} cy={104} rx={70} ry={9} />
+                <ellipse cx={250} cy={80} rx={80} ry={8} />
+                <ellipse cx={150} cy={62} rx={100} ry={7} />
+            </g>
+            {/* Kai and Lin running with the compass */}
+            <Person x={40} coat="story-scene-brass" />
+            <Person x={72} headY={116} coat="story-scene-silver" />
+            <line x1={82} y1={128} x2={98} y2={122} className="story-scene-stroke-ink" strokeWidth={3} strokeLinecap="round" />
+            <circle cx={102} cy={120} r={5} className="story-scene-brass story-scene-stroke-ink" strokeWidth={1} />
+        </>
+    ),
+    'ferry-dawn': (
+        <>
+            {/* Rising sun */}
+            <BreathingGlow cx={92} cy={96} r={44} opacity={0.5} />
+            <circle cx={92} cy={96} r={18} className="story-scene-gold" />
+            {/* Calm water */}
+            <rect y={118} width={320} height={32} className="story-scene-sky-2" />
+            <g fill="none" className="story-scene-stroke-silver" strokeWidth={1.5} opacity={0.6}>
+                <path d="M20 128 Q40 124 60 128 T100 128 T140 128 T180 128 T220 128 T260 128 T300 128" />
+                <path d="M40 142 Q60 138 80 142 T120 142 T160 142 T200 142 T240 142 T280 142" />
+            </g>
+            {/* Lighthouse on the far shore */}
+            <path d="M236 118 L244 50 H268 L276 118 Z" className="story-scene-silver story-scene-stroke-ink" strokeWidth={1.5} />
+            <g className="story-scene-brass">
+                <path d="M241 96 H271 L273 108 H239 Z" />
+                <path d="M245 66 H267 L268 76 H244 Z" />
+            </g>
+            <rect x={246} y={38} width={20} height={12} rx={2} className="story-scene-window story-scene-stroke-ink" strokeWidth={1.5} />
+            <BreathingGlow cx={256} cy={44} r={34} opacity={0.5} />
+            <path d="M256 44 L206 30 L206 52 Z" className="story-scene-glow" opacity={0.35} />
+            <path d="M256 44 L306 30 L306 52 Z" className="story-scene-glow" opacity={0.35} />
+            {/* The ferry, far across the water */}
+            <path d="M120 124 L126 134 H176 L184 112 H124 Z" className="story-scene-stone story-scene-stroke-ink" strokeWidth={1} />
+            <rect x={136} y={100} width={28} height={12} rx={2} className="story-scene-silver" />
+            <rect x={166} y={90} width={6} height={10} className="story-scene-brass" />
+            {/* The mist curtain left behind */}
+            <g className="story-scene-silver" opacity={0.5}>
+                <ellipse cx={30} cy={110} rx={40} ry={22} />
+                <ellipse cx={16} cy={80} rx={30} ry={18} />
+            </g>
         </>
     )
 };
