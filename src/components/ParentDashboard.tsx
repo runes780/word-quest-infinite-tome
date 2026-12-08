@@ -1,5 +1,12 @@
 'use client';
 
+/**
+ * Guardian Dashboard shell (Pedagogy V2 / P14). This module owns state, data loading, event
+ * handlers, section navigation and the panel layout. Pure helpers live in
+ * `./dashboard/dashboardFormatters.ts`, presentational widgets in `./dashboard/DashboardWidgets.tsx`
+ * and the privacy-minimised report export in `./dashboard/ReportExportView.tsx`.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -16,8 +23,6 @@ import {
     Layers,
     LineChart,
     Loader2,
-    Printer,
-    RefreshCw,
     Settings,
     ShieldCheck,
     Sparkles,
@@ -30,7 +35,7 @@ import {
 import { useSettingsStore } from '@/store/settingsStore';
 import { useGameStore } from '@/store/gameStore';
 import { translations } from '@/lib/translations';
-import type { DashboardSummary, DailyAccuracyRow, SkillAccuracyRow } from '@/lib/data/history';
+import type { DashboardSummary } from '@/lib/data/history';
 import type { DataConsistencyAuditSnapshot } from '@/lib/data/consistency';
 import type {
     MistakeRecord,
@@ -41,7 +46,7 @@ import type {
     RepeatedCauseTrend
 } from '@/lib/data/mistakes';
 import { getGuardianDashboardViewModel } from '@/lib/data/guardianDashboard';
-import type { GuardianActivityFeedItem, GuardianActivityKind } from '@/lib/data/guardianDashboard';
+import type { GuardianActivityFeedItem } from '@/lib/data/guardianDashboard';
 import { downloadNodeAsImage, openNodePrintView } from '@/lib/exportReport';
 import {
     computeStudyActionExecutionSummaryFromRows,
@@ -51,7 +56,6 @@ import {
 } from '@/db/db';
 import type {
     AIRequestMonitorSnapshot,
-    EngagementMetricRow,
     EngagementSnapshot,
     FSRSCard,
     GlobalPlayerProfile,
@@ -71,9 +75,9 @@ import type {
 import { computeStudyPlanCompletionSnapshot } from '@/lib/data/studyPlan';
 import { buildTargetedReviewPack } from '@/lib/data/targetedReview';
 import type { Monster } from '@/store/gameStore';
-import type { PracticePlan, PracticePlanEvidence } from '@/lib/data/dailyPracticePlan';
+import type { PracticePlan } from '@/lib/data/dailyPracticePlan';
 import type { DailyFlameStatus } from '@/lib/data/dailyFlame';
-import { formatLearningLabel, mapSkillTagToObjectiveId, objectiveTitle } from '@/lib/data/learningObjectives';
+import { objectiveTitle } from '@/lib/data/learningObjectives';
 import type { CalibrationSummary } from '@/lib/data/metacognitiveCalibration';
 import type { LearningProgressRewardSummary } from '@/lib/data/learningProgressRewards';
 import type { ScaffoldFadingSummary } from '@/lib/data/adaptiveScaffolding';
@@ -86,12 +90,58 @@ import { AdultThreeQuestionsCard, type NextStepRecommendation } from './educator
 import { EducatorPackStudio } from './educator/EducatorPackStudio';
 import { ClassroomSummaryPanel } from './educator/ClassroomSummaryPanel';
 import { getControlledPracticeItems } from '@/lib/data/controlledContentPack';
+import {
+    aiLatencyDetail,
+    aiLatencyValue,
+    aiRetryDetail,
+    aiRetryStatus,
+    aiRetryValue,
+    aiSuccessDetail,
+    aiSuccessValue,
+    buildTonightActions,
+    computeActivityStreak,
+    formatExportFileTimestamp,
+    formatNumber,
+    formatPercent,
+    localizeGuardianActivity,
+    practicePlanEvidenceLabel,
+    practicePlanEvidenceValue,
+    practicePlanRationaleText,
+    statusCopy,
+    statusIconClass,
+    statusPanelClass,
+    statusTextClass,
+    systemStatusDetail,
+    systemStatusLabel,
+    type RangeOption,
+    type Tone
+} from './dashboard/dashboardFormatters';
+import {
+    CalibrationEvidence,
+    ContentReviewQueue,
+    EmptyState,
+    KpiCard,
+    MetricTile,
+    MiniMetric,
+    ObjectiveEvidenceRow,
+    Panel,
+    ProgressRewardEvidence,
+    RecommendationRow,
+    ReviewQueueRow,
+    ScaffoldFadingEvidence,
+    ServiceRow,
+    SidebarItem,
+    StabilityMetric,
+    StatusPill,
+    TimelineRow,
+    WeeklyTrend,
+    activityIconForKind
+} from './dashboard/DashboardWidgets';
+import { DashboardExportBar, ExportReportSnapshot, ReportExportPrivacyDialog } from './dashboard/ReportExportView';
 
 type EducatorTab = 'overview' | 'studio' | 'classroom';
 
-const RANGE_OPTIONS = [7, 14, 30] as const;
-const MIN_AI_MONITOR_REQUESTS = 5;
-type RangeOption = typeof RANGE_OPTIONS[number];
+const RANGE_OPTIONS: readonly RangeOption[] = [7, 14, 30];
 type DashboardSectionId =
     | 'overview'
     | 'mastery'
@@ -111,23 +161,6 @@ interface DashboardNavItem {
     label: string;
     ariaLabel: string;
 }
-
-interface TonightActionItem {
-    id: string;
-    title: string;
-    description: string;
-    priority: StudyActionPriority;
-    estimatedMinutes: number;
-    evidence: string;
-    evidenceRows: Array<{ label: string; value: string; }>;
-    expectedImpact: string;
-    followUp: string;
-    resultAfterCompletion?: string;
-    ctaLabel?: string;
-    onCta?: () => void;
-}
-
-type Tone = 'blue' | 'green' | 'amber' | 'purple' | 'red' | 'slate';
 
 const FALLBACK_REPEATED_GOAL: RepeatedCauseBaselineSummary = {
     targetReduction: 0.2,
@@ -510,104 +543,38 @@ export function ParentDashboard() {
         }
     }, [loadData]);
 
-    const tonightActions: TonightActionItem[] = useMemo(() => {
-        const mistakeEvidence = primaryMistake
-            ? `${primaryMistake.questionText.slice(0, 54)} · ${primaryMistake.wrongAnswer} -> ${primaryMistake.correctAnswer}`
-            : (isZh ? '暂无错题样本' : 'No recent mistake sample');
-        const fsrsEvidence = primaryDueCard
-            ? `${formatSkillLabel(primaryDueCard.skillTag || primaryDueCard.type || 'skill', isZh)} · ${isZh ? dueStatus?.statusText.zh || '到期' : dueStatus?.statusText.en || 'due'}`
-            : (isZh ? '暂无到期复习卡' : 'No due SRS cards');
-        return [
-            {
-                id: 'targeted_pack',
-                title: isZh ? '聚焦重复错因' : 'Focus on Repeated Cause',
-                description: isZh
-                    ? `围绕 ${formatSkillLabel(repeatedAction.focusCauseTag || 'core_skills', true)} 完成 ${repeatedAction.recommendedQuestions} 题。`
-                    : `Run ${repeatedAction.recommendedQuestions} questions on ${formatSkillLabel(repeatedAction.focusCauseTag || 'core_skills')}.`,
-                priority: repeatedAction.status === 'not_met' ? 'urgent' : 'important',
-                estimatedMinutes: Math.max(8, repeatedAction.recommendedQuestions * 2),
-                evidence: isZh
-                    ? `重复错因率 ${formatPercent(repeatedCauseSnapshot?.repeatRate || 0)}`
-                    : `Repeated-cause rate ${formatPercent(repeatedCauseSnapshot?.repeatRate || 0)}`,
-                expectedImpact: isZh
-                    ? '预期降低重复错因，并把错误原因转成可迁移练习。'
-                    : 'Expected to reduce repeated causes and turn the error pattern into transfer practice.',
-                followUp: isZh
-                    ? '完成后追踪重复错因率和本轮定向正确率。'
-                    : 'After completion, track repeated-cause rate and targeted accuracy.',
-                resultAfterCompletion: actionResultAfterCompletion(actionExecutionById.targeted_pack, isZh),
-                evidenceRows: [
-                    { label: isZh ? '错题证据' : 'Mistake evidence', value: mistakeEvidence },
-                    { label: isZh ? '复习证据' : 'Review evidence', value: fsrsEvidence }
-                ],
-                ctaLabel: isZh ? '开始' : 'Start',
-                onCta: handleStartTargetedReview
-            },
-            {
-                id: 'srs_focus',
-                title: isZh ? '守住到期记忆' : 'Protect Due Memory',
-                description: isZh
-                    ? `完成 ${Math.min(8, Math.max(1, srsDueCount))} 张到期卡，优先保护遗忘风险。`
-                    : `Finish ${Math.min(8, Math.max(1, srsDueCount))} due cards to protect retention.`,
-                priority: srsDueCount >= 5 ? 'urgent' : 'important',
-                estimatedMinutes: Math.max(6, Math.min(20, srsDueCount * 2)),
-                evidence: isZh ? `当前到期 ${srsDueCount} 张` : `${srsDueCount} cards due now`,
-                expectedImpact: isZh
-                    ? '预期降低遗忘风险，保护已学知识点。'
-                    : 'Expected to lower forgetting risk and protect learned objectives.',
-                followUp: isZh
-                    ? '完成后追踪到期卡数量和下一次复习时间。'
-                    : 'After completion, track due-card count and next review dates.',
-                resultAfterCompletion: actionResultAfterCompletion(actionExecutionById.srs_focus, isZh),
-                evidenceRows: [
-                    { label: isZh ? '错题证据' : 'Mistake evidence', value: mistakeEvidence },
-                    { label: isZh ? '复习证据' : 'Review evidence', value: fsrsEvidence }
-                ],
-                ctaLabel: dueCards.length > 0 ? (isZh ? '开练' : 'Launch') : undefined,
-                onCta: dueCards.length > 0 ? handleStartSrsFocus : undefined
-            },
-            {
-                id: 'questline_push',
-                title: isZh ? '推进学习任务线' : 'Expand Questline',
-                description: isZh
-                    ? `本周任务完成 ${weeklyTaskRows.filter((task) => task.status === 'completed').length}/${Math.max(1, weeklyTaskRows.length)}。`
-                    : `Weekly quest progress is ${weeklyTaskRows.filter((task) => task.status === 'completed').length}/${Math.max(1, weeklyTaskRows.length)}.`,
-                priority: weeklyTaskRows.some((task) => task.status === 'active') ? 'important' : 'optional',
-                estimatedMinutes: 10,
-                evidence: isZh
-                    ? `任务完成率 ${formatPercent(engagementSnapshot?.weeklyTaskCompletion.currentRate || 0)}`
-                    : `Quest completion ${formatPercent(engagementSnapshot?.weeklyTaskCompletion.currentRate || 0)}`,
-                expectedImpact: isZh
-                    ? '预期提升稳定练习量，让系统获得更多诊断证据。'
-                    : 'Expected to increase steady practice volume and collect better diagnostic evidence.',
-                followUp: isZh
-                    ? '完成后追踪周任务进度和次日回访。'
-                    : 'After completion, track weekly task progress and next-day return.',
-                resultAfterCompletion: actionResultAfterCompletion(actionExecutionById.questline_push, isZh),
-                evidenceRows: [
-                    { label: isZh ? '错题证据' : 'Mistake evidence', value: mistakeEvidence },
-                    { label: isZh ? '复习证据' : 'Review evidence', value: fsrsEvidence }
-                ]
-            }
-        ];
-    }, [
-        actionExecutionById,
-        dueCards.length,
-        dueStatus?.statusText.en,
-        dueStatus?.statusText.zh,
-        engagementSnapshot?.weeklyTaskCompletion.currentRate,
-        handleStartSrsFocus,
-        handleStartTargetedReview,
-        isZh,
-        primaryDueCard,
-        primaryMistake,
-        repeatedAction.focusCauseTag,
-        repeatedAction.recommendedQuestions,
-        repeatedAction.status,
-        repeatedCauseSnapshot?.repeatRate,
-        srsDueCount,
-        weeklyTaskRows
-    ]);
+    const tonightActions = useMemo(
+        () => buildTonightActions({
+            isZh,
+            primaryMistake,
+            primaryDueCard,
+            dueStatus,
+            repeatedAction,
+            repeatedCauseSnapshot,
+            srsDueCount,
+            hasDueCards: dueCards.length > 0,
+            weeklyTaskRows,
+            engagementSnapshot,
+            actionExecutionById,
+            onStartTargetedReview: handleStartTargetedReview,
+            onStartSrsFocus: handleStartSrsFocus
+        }),
+        [
+            actionExecutionById,
+            dueCards.length,
+            dueStatus,
+            engagementSnapshot,
+            handleStartSrsFocus,
+            handleStartTargetedReview,
+            isZh,
+            primaryDueCard,
+            primaryMistake,
+            repeatedAction,
+            repeatedCauseSnapshot,
+            srsDueCount,
+            weeklyTaskRows
+        ]
+    );
 
     const planSnapshot = useMemo(() => {
         return computeStudyPlanCompletionSnapshot(
@@ -969,97 +936,13 @@ export function ParentDashboard() {
 
                                         <Panel title={isZh ? '学习事件' : 'Learning Events'} subtitle={isZh ? '近期学习证据流' : 'Recent activity feed'} icon={Activity} sectionRef={registerSection('events')}>
                                             {scaffoldFadingSummary && scaffoldFadingSummary.answerCount > 0 && (
-                                                <div className="mb-4 rounded-2xl border border-violet-200 bg-violet-50 p-3 text-left">
-                                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                                        <p className="text-sm font-black text-violet-950">
-                                                            {isZh ? '支架淡出与迁移证据' : 'Support Fading & Transfer Evidence'}
-                                                        </p>
-                                                        <span className="rounded-full bg-white px-2 py-1 text-xs font-bold text-violet-700">
-                                                            {isZh
-                                                                ? `淡出 ${scaffoldFadingSummary.fadedSteps} 次`
-                                                                : `${scaffoldFadingSummary.fadedSteps} fade step(s)`}
-                                                        </span>
-                                                    </div>
-                                                    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                                                        <MiniMetric
-                                                            label={isZh ? '带支架练习' : 'Supported'}
-                                                            value={scaffoldFadingSummary.supportedAttempts}
-                                                        />
-                                                        <MiniMetric
-                                                            label={isZh ? '提示使用' : 'Hints used'}
-                                                            value={scaffoldFadingSummary.hintUsedAnswers}
-                                                        />
-                                                        <MiniMetric
-                                                            label={isZh ? '补救安排' : 'Repair steps'}
-                                                            value={scaffoldFadingSummary.repairSteps}
-                                                        />
-                                                        <MiniMetric
-                                                            label={isZh ? '迁移证据' : 'Transfer'}
-                                                            value={`${scaffoldFadingSummary.transferCorrect}/${scaffoldFadingSummary.transferAttempts}`}
-                                                        />
-                                                    </div>
-                                                    <p className="mt-3 text-xs leading-relaxed text-violet-800">
-                                                        {isZh
-                                                            ? '正确率、提示依赖和迁移证据需要一起解读；这些数据只用于支持下一步学习，不是能力排名或最终评价。'
-                                                            : 'Accuracy, hint dependence, and transfer evidence must be read together. These signals support the next learning step; they are not rankings or final judgments.'}
-                                                    </p>
-                                                </div>
+                                                <ScaffoldFadingEvidence summary={scaffoldFadingSummary} isZh={isZh} />
                                             )}
                                             {progressRewardSummary && progressRewardSummary.countedRewards > 0 && (
-                                                <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-left">
-                                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                                        <p className="text-sm font-black text-emerald-950">
-                                                            {isZh ? '学习进步奖励证据' : 'Learning Progress Reward Evidence'}
-                                                        </p>
-                                                        <span className="rounded-full bg-white px-2 py-1 text-xs font-bold text-emerald-700">
-                                                            +{progressRewardSummary.totalXp} XP · +{progressRewardSummary.totalGold} Gold
-                                                        </span>
-                                                    </div>
-                                                    <div className="mt-3 grid grid-cols-2 gap-2">
-                                                        <MiniMetric
-                                                            label={isZh ? '强学习证据' : 'Strong evidence'}
-                                                            value={progressRewardSummary.strongEvidenceCount}
-                                                        />
-                                                        <MiniMetric
-                                                            label={isZh ? '防刷保护' : 'Protected attempts'}
-                                                            value={progressRewardSummary.protectedAttempts}
-                                                        />
-                                                    </div>
-                                                    <p className="mt-3 text-xs leading-relaxed text-emerald-800">
-                                                        {isZh
-                                                            ? '奖励只回溯到本机的复习、修复、独立提取和迁移证据；不作为掌握度、排名或最终评价。'
-                                                            : 'Rewards trace back only to local review, repair, independent-recall, and transfer evidence; they are not mastery, ranking, or final judgments.'}
-                                                    </p>
-                                                </div>
+                                                <ProgressRewardEvidence summary={progressRewardSummary} isZh={isZh} />
                                             )}
                                             {calibrationSummary && calibrationSummary.ratedAnswers > 0 && (
-                                                <div className="mb-4 rounded-2xl border border-blue-200 bg-blue-50 p-3 text-left">
-                                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                                        <p className="text-sm font-black text-blue-950">
-                                                            {isZh ? '把握度校准信号' : 'Confidence Calibration Signals'}
-                                                        </p>
-                                                        <span className="rounded-full bg-white px-2 py-1 text-xs font-bold text-blue-700">
-                                                            {isZh
-                                                                ? `${calibrationSummary.ratedAnswers} 次可选自评`
-                                                                : `${calibrationSummary.ratedAnswers} optional ratings`}
-                                                        </span>
-                                                    </div>
-                                                    <div className="mt-3 grid grid-cols-2 gap-2">
-                                                        <MiniMetric
-                                                            label={isZh ? '高把握错误' : 'High-confidence errors'}
-                                                            value={calibrationSummary.highConfidenceErrors}
-                                                        />
-                                                        <MiniMetric
-                                                            label={isZh ? '低把握正确' : 'Low-confidence correct'}
-                                                            value={calibrationSummary.lowConfidenceCorrect}
-                                                        />
-                                                    </div>
-                                                    <p className="mt-3 text-xs leading-relaxed text-blue-800">
-                                                        {isZh
-                                                            ? '仅用于选择复盘重点，不参与掌握度、排名或最终评价。'
-                                                            : 'Used only to prioritize review; it does not affect mastery, ranking, or final judgments.'}
-                                                    </p>
-                                                </div>
+                                                <CalibrationEvidence summary={calibrationSummary} isZh={isZh} />
                                             )}
                                             {learningEvents.length > 0 ? (
                                                 <div className="space-y-4">
@@ -1206,53 +1089,16 @@ export function ParentDashboard() {
                                         </Panel>
                                     </section>
 
-                                    <div className="mt-5 flex flex-wrap gap-3">
-                                        <div
-                                            id="report-export-privacy-summary"
-                                            data-export-private="true"
-                                            className="w-full rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"
-                                        >
-                                            <div className="flex items-start gap-3">
-                                                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
-                                                <div>
-                                                    <p className="font-black">
-                                                        {isZh ? '导出前请检查隐私' : 'Check privacy before exporting'}
-                                                    </p>
-                                                    <p className="mt-1 leading-relaxed text-amber-900/80">
-                                                        {isZh
-                                                            ? '导出只包含聚合指标和受控学习分类，不包含原文、题目、答案、错题文本、任务标题或 API Key。文件会离开浏览器本地存储，分享前仍需人工检查。'
-                                                            : 'Exports include aggregate metrics and controlled learning categories only. Source text, questions, answers, mistake text, mission/task titles, and API keys are excluded. The file leaves browser-local storage, so review it before sharing.'}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <button
-                                            onClick={() => setPendingExport('image')}
-                                            disabled={!hasHistory || isLoading || exporting !== null}
-                                            aria-describedby="report-export-privacy-summary"
-                                            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
-                                        >
-                                            <Download className="h-4 w-4" />
-                                            {t.dashboard.exportImage}
-                                        </button>
-                                        <button
-                                            onClick={() => setPendingExport('pdf')}
-                                            disabled={!hasHistory || isLoading || exporting !== null}
-                                            aria-describedby="report-export-privacy-summary"
-                                            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 disabled:opacity-50"
-                                        >
-                                            <Printer className="h-4 w-4" />
-                                            {t.dashboard.exportPdf}
-                                        </button>
-                                        <button
-                                            onClick={loadData}
-                                            disabled={isLoading}
-                                            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 disabled:opacity-50"
-                                        >
-                                            <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-                                            {t.dashboard.refresh}
-                                        </button>
-                                    </div>
+                                    <DashboardExportBar
+                                        t={t}
+                                        isZh={isZh}
+                                        hasHistory={hasHistory}
+                                        isLoading={isLoading}
+                                        isExporting={exporting !== null}
+                                        onExportImage={() => setPendingExport('image')}
+                                        onExportPdf={() => setPendingExport('pdf')}
+                                        onRefresh={loadData}
+                                    />
                                 </div>
                                     </div>
                             </div>
@@ -1298,1434 +1144,4 @@ export function ParentDashboard() {
             </AnimatePresence>
         </>
     );
-}
-
-function ReportExportPrivacyDialog({
-    exportType,
-    isZh,
-    onCancel,
-    onConfirm
-}: {
-    exportType: 'image' | 'pdf';
-    isZh: boolean;
-    onCancel: () => void;
-    onConfirm: () => void;
-}) {
-    const [acknowledged, setAcknowledged] = useState(false);
-    const actionLabel = exportType === 'image'
-        ? (isZh ? '创建 PNG 报告' : 'Create PNG report')
-        : (isZh ? '打开打印 / PDF' : 'Open print / PDF');
-
-    return (
-        <div
-            className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/70 p-4"
-            onClick={onCancel}
-        >
-            <div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="report-export-privacy-title"
-                className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 text-slate-950 shadow-2xl"
-                onClick={(event) => event.stopPropagation()}
-            >
-                <div className="flex items-start gap-3">
-                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-100 text-amber-700">
-                        <ShieldCheck className="h-6 w-6" />
-                    </div>
-                    <div>
-                        <h2 id="report-export-privacy-title" className="text-xl font-black">
-                            {isZh ? '确认报告导出隐私' : 'Confirm report export privacy'}
-                        </h2>
-                        <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                            {isZh
-                                ? '这不是完整学习数据备份。报告经过少披露处理，但下载或打印后的文件可以被复制、同步或公开分享。'
-                                : 'This is not a full learning-data backup. The report is privacy-minimized, but a downloaded or printed file can still be copied, synced, or shared publicly.'}
-                        </p>
-                    </div>
-                </div>
-
-                <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm">
-                        <p className="font-black text-emerald-900">{isZh ? '包含' : 'Included'}</p>
-                        <p className="mt-1 leading-relaxed text-emerald-800">
-                            {isZh ? '聚合掌握度、正确率、数量、复习状态和受控学习分类。' : 'Aggregate mastery, accuracy, counts, review status, and controlled learning categories.'}
-                        </p>
-                    </div>
-                    <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm">
-                        <p className="font-black text-blue-900">{isZh ? '已排除' : 'Excluded'}</p>
-                        <p className="mt-1 leading-relaxed text-blue-800">
-                            {isZh ? '原文、题目、答案、错题、任务标题、自由文本和凭据。' : 'Source text, questions, answers, mistakes, titles, free text, and credentials.'}
-                        </p>
-                    </div>
-                </div>
-
-                <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 p-4 text-sm font-semibold text-slate-700">
-                    <input
-                        type="checkbox"
-                        checked={acknowledged}
-                        onChange={(event) => setAcknowledged(event.target.checked)}
-                        className="mt-0.5 h-4 w-4"
-                    />
-                    <span>
-                        {isZh
-                            ? '我知道文件将离开浏览器本地存储，并会在分享前检查其中是否仍有隐私信息。'
-                            : 'I understand this file leaves browser-local storage, and I will review it for private information before sharing.'}
-                    </span>
-                </label>
-
-                <div className="mt-5 flex justify-end gap-3">
-                    <button
-                        type="button"
-                        onClick={onCancel}
-                        className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700"
-                    >
-                        {isZh ? '取消' : 'Cancel'}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={onConfirm}
-                        disabled={!acknowledged}
-                        className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                        {actionLabel}
-                    </button>
-                </div>
-            </div>
-        </div>
-    );
-}
-
-function ExportReportSnapshot({
-    reportRef,
-    isZh,
-    range,
-    generatedAt,
-    masteryAverage,
-    qualifiedAttemptCount,
-    completedMissions,
-    totalQuestions,
-    correctQuestions,
-    averageAccuracy,
-    currentStreak,
-    dailyFlameHelper,
-    skillRows,
-    dueCards,
-    srsDueCount,
-    dailyRows,
-    dailyPracticePlan,
-    tonightActions,
-    planSnapshot,
-    actionExecutionRate,
-    aiMonitor,
-    sessionRecovery
-}: {
-    reportRef: React.RefObject<HTMLDivElement | null>;
-    isZh: boolean;
-    range: RangeOption;
-    generatedAt: number;
-    masteryAverage: number;
-    qualifiedAttemptCount: number;
-    completedMissions: number;
-    totalQuestions: number;
-    correctQuestions: number;
-    averageAccuracy: number;
-    currentStreak: number;
-    dailyFlameHelper: string;
-    skillRows: SkillAccuracyRow[];
-    dueCards: FSRSCard[];
-    srsDueCount: number;
-    dailyRows: DailyAccuracyRow[];
-    dailyPracticePlan: PracticePlan | null;
-    tonightActions: TonightActionItem[];
-    planSnapshot: {
-        totalActions: number;
-        completedActions: number;
-        plannedMinutes: number;
-        completedMinutes: number;
-    };
-    actionExecutionRate: number;
-    aiMonitor: AIRequestMonitorSnapshot | null;
-    sessionRecovery: SessionRecoverySnapshot | null;
-}) {
-    const rangeLabel = isZh ? `最近 ${range} 天` : `Last ${range} days`;
-    const generatedLabel = isZh
-        ? `生成时间：${formatReportTimestamp(generatedAt, isZh)}`
-        : `Generated: ${formatReportTimestamp(generatedAt, isZh)}`;
-    const timezoneLabel = getLocalTimeZoneLabel(isZh);
-    const visibleSkills = skillRows.slice(0, 5);
-    const visibleDueCards = dueCards.slice(0, 4);
-    const visibleActions = tonightActions.slice(0, 3);
-
-    return (
-        <div
-            ref={reportRef}
-            data-testid="guardian-export-report"
-            className="w-[1180px] bg-slate-50 p-8 text-slate-950"
-        >
-            <div className="overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-sm">
-                <header className="border-b border-slate-200 bg-white p-8">
-                    <div className="flex items-start justify-between gap-8">
-                        <div>
-                            <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-black uppercase tracking-[0.18em] text-blue-700">
-                                <ShieldCheck className="h-4 w-4" />
-                                {isZh ? '学习证据报告' : 'Learning Evidence Report'}
-                            </div>
-                            <h1 className="text-4xl font-black tracking-tight text-slate-950">
-                                {isZh ? 'Word Quest 学习报告' : 'Word Quest Progress Report'}
-                            </h1>
-                            <p className="mt-3 max-w-3xl text-base leading-relaxed text-slate-600">
-                                {isZh
-                                    ? '基于本机学习记录、复习队列和任务执行情况生成，用于快速判断今天最需要关注的学习证据。'
-                                    : 'Generated from local learning records, review queue, and action follow-through so the report reflects current learner evidence.'}
-                            </p>
-                        </div>
-                        <div className="min-w-[260px] rounded-2xl border border-slate-200 bg-slate-50 p-4 text-right">
-                            <p className="text-sm font-black text-slate-900">{rangeLabel}</p>
-                            <p className="mt-2 text-xs font-semibold text-slate-600">{generatedLabel}</p>
-                            <p className="mt-1 text-xs font-semibold text-slate-600">{timezoneLabel}</p>
-                        </div>
-                    </div>
-                </header>
-
-                <main className="space-y-6 p-8">
-                    <section className="grid grid-cols-5 gap-4">
-                        <ExportStatCard
-                            label={isZh ? '目标证据分数' : 'Objective Evidence'}
-                            value={qualifiedAttemptCount >= 3 ? `${masteryAverage}%` : '--'}
-                            helper={isZh ? `${qualifiedAttemptCount} 次合格证据 · 仅作支持信息` : `${qualifiedAttemptCount} qualified attempts · support evidence only`}
-                            icon={LineChart}
-                            tone="blue"
-                        />
-                        <ExportStatCard
-                            label={isZh ? '完成任务' : 'Missions'}
-                            value={formatNumber(completedMissions)}
-                            helper={isZh ? '仅导出任务数量，不包含任务标题' : 'Mission titles are excluded from exports'}
-                            icon={Trophy}
-                            tone="amber"
-                        />
-                        <ExportStatCard
-                            label={isZh ? '已答题目' : 'Questions'}
-                            value={formatNumber(totalQuestions)}
-                            helper={isZh ? `正确 ${correctQuestions}` : `${correctQuestions} correct`}
-                            icon={HelpCircle}
-                            tone="green"
-                        />
-                        <ExportStatCard
-                            label={isZh ? '平均正确率' : 'Avg. Accuracy'}
-                            value={`${averageAccuracy}%`}
-                            helper={totalQuestions > 0 ? `${correctQuestions}/${totalQuestions}` : (isZh ? '暂无样本' : 'No samples')}
-                            icon={Target}
-                            tone="purple"
-                        />
-                        <ExportStatCard
-                            label={isZh ? '活跃学习日' : 'Active Days'}
-                            value={currentStreak}
-                            helper={dailyFlameHelper}
-                            icon={CalendarDays}
-                            tone="red"
-                        />
-                    </section>
-
-                    <section className="grid grid-cols-[1fr_1fr] gap-6">
-                        <ExportSection
-                            title={isZh ? '按技能练习正确率' : 'Practice Accuracy by Skill'}
-                            subtitle={isZh ? '仅描述练习表现，不等同于掌握结论' : 'Describes practice performance; it is not a mastery verdict'}
-                            icon={LineChart}
-                        >
-                            {visibleSkills.length > 0 ? (
-                                <div className="space-y-3">
-                                    {visibleSkills.map((skill, index) => (
-                                        <ExportSkillRow
-                                            key={`${skill.skill}-${index}`}
-                                            row={skill}
-                                            tone={progressTones[index % progressTones.length]}
-                                            isZh={isZh}
-                                        />
-                                    ))}
-                                </div>
-                            ) : (
-                                <ExportEmptyLine message={isZh ? '暂无技能数据' : 'No skill data yet'} />
-                            )}
-                        </ExportSection>
-
-                        <ExportSection
-                            title={isZh ? '复习队列' : 'Review Queue'}
-                            subtitle={isZh ? '优先复习项目' : 'Items that need attention first'}
-                            icon={ShieldCheck}
-                            badge={`${srsDueCount}`}
-                        >
-                            {visibleDueCards.length > 0 ? (
-                                <div className="space-y-3">
-                                    {visibleDueCards.map((card, index) => (
-                                        <ExportReviewRow
-                                            key={`${card.id || card.questionHash || card.question}-${index}`}
-                                            card={card}
-                                            index={index}
-                                            isZh={isZh}
-                                        />
-                                    ))}
-                                </div>
-                            ) : (
-                                <ExportEmptyLine message={isZh ? '暂无到期复习卡' : 'No due review cards'} />
-                            )}
-                        </ExportSection>
-                    </section>
-
-                    <section className="grid grid-cols-[1.05fr_0.95fr] gap-6">
-                        <ExportSection
-                            title={isZh ? '近期趋势' : 'Recent Trend'}
-                            subtitle={isZh ? '正确率与任务量' : 'Accuracy and mission volume'}
-                            icon={BarChart3}
-                        >
-                            <ExportDailyTrend rows={dailyRows} isZh={isZh} />
-                        </ExportSection>
-
-                        <ExportSection
-                            title={isZh ? '今晚建议' : 'Recommended Next Actions'}
-                            subtitle={isZh ? '基于本机聚合证据生成；原题和原文不导出' : 'Based on aggregate local evidence; source text and questions are excluded'}
-                            icon={Sparkles}
-                            badge={dailyPracticePlan ? `${dailyPracticePlan.estimatedMinutes}m` : undefined}
-                        >
-                            {dailyPracticePlan && dailyPracticePlan.evidence.length > 0 && (
-                                <div className="mb-4 flex flex-wrap gap-2">
-                                    {dailyPracticePlan.evidence.slice(0, 3).map((row, index) => (
-                                        <span key={`${row.label}-${index}`} className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
-                                            {practicePlanEvidenceLabel(row.label, isZh)}: {exportPracticeEvidenceValue(row, isZh)}
-                                        </span>
-                                    ))}
-                                </div>
-                            )}
-                            <div className="space-y-3">
-                                {visibleActions.map((action) => (
-                                    <ExportActionRow key={action.id} action={action} isZh={isZh} />
-                                ))}
-                            </div>
-                        </ExportSection>
-                    </section>
-
-                    <section className="grid grid-cols-3 gap-6">
-                        <ExportSection
-                            title={isZh ? '计划执行' : 'Plan Follow-through'}
-                            subtitle={isZh ? '建议任务完成情况' : 'Suggested action completion'}
-                            icon={CheckCircle2}
-                        >
-                            <div className="grid grid-cols-3 gap-3">
-                                <ExportMiniMetric label={isZh ? '计划' : 'Planned'} value={planSnapshot.totalActions} />
-                                <ExportMiniMetric label={isZh ? '完成' : 'Done'} value={planSnapshot.completedActions} />
-                                <ExportMiniMetric label={isZh ? '分钟' : 'Minutes'} value={`${planSnapshot.completedMinutes}/${planSnapshot.plannedMinutes}`} />
-                            </div>
-                            <p className="mt-4 text-sm font-semibold text-slate-600">
-                                {isZh ? '执行率' : 'Execution rate'}: {formatPercent(actionExecutionRate)}
-                            </p>
-                        </ExportSection>
-
-                        <ExportSection
-                            title={isZh ? 'AI 请求' : 'AI Requests'}
-                            subtitle={isZh ? '本机真实请求样本' : 'Real local request samples'}
-                            icon={Activity}
-                        >
-                            <div className="space-y-3">
-                                <ExportSignalRow label={isZh ? '成功率' : 'Success'} value={aiSuccessValue(aiMonitor)} detail={aiSuccessDetail(aiMonitor, isZh)} />
-                                <ExportSignalRow label={isZh ? '响应' : 'Latency'} value={aiLatencyValue(aiMonitor)} detail={aiLatencyDetail(aiMonitor, isZh)} />
-                            </div>
-                        </ExportSection>
-
-                        <ExportSection
-                            title={isZh ? '系统状态' : 'System Status'}
-                            subtitle={isZh ? '导出时刻的健康状态' : 'Health at export time'}
-                            icon={ShieldCheck}
-                        >
-                            <div className={`rounded-2xl p-4 ${statusPanelClass(aiMonitor?.status)}`}>
-                                <p className={`text-2xl font-black ${metricStatusClass(aiMonitor?.status)}`}>
-                                    {systemStatusLabel(aiMonitor?.status, isZh)}
-                                </p>
-                                <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                                    {systemStatusDetail(aiMonitor, isZh)}
-                                </p>
-                            </div>
-                            <p className="mt-3 text-xs font-semibold text-slate-600">
-                                {isZh ? '会话恢复' : 'Session recovery'}: {serviceStatusCopy(sessionRecovery?.status || 'insufficient', isZh)}
-                            </p>
-                        </ExportSection>
-                    </section>
-                </main>
-            </div>
-        </div>
-    );
-}
-
-function ExportStatCard({
-    label,
-    value,
-    helper,
-    icon: Icon,
-    tone
-}: {
-    label: string;
-    value: string | number;
-    helper: string;
-    icon: typeof LineChart;
-    tone: Tone;
-}) {
-    const toneClass = iconToneClass(tone);
-    return (
-        <div className="min-h-[124px] rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                    <p className="text-sm font-black text-slate-600">{label}</p>
-                    <p className="mt-3 text-3xl font-black tracking-tight text-slate-950">{value}</p>
-                </div>
-                <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${toneClass.bg} ${toneClass.text}`}>
-                    <Icon className="h-5 w-5" />
-                </span>
-            </div>
-            <p className="mt-3 line-clamp-2 text-xs font-semibold leading-snug text-slate-600">{helper}</p>
-        </div>
-    );
-}
-
-function ExportSection({
-    title,
-    subtitle,
-    icon: Icon,
-    badge,
-    children
-}: {
-    title: string;
-    subtitle: string;
-    icon: typeof LineChart;
-    badge?: string;
-    children: React.ReactNode;
-}) {
-    return (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <header className="mb-4 flex items-start justify-between gap-4">
-                <div className="flex min-w-0 items-start gap-3">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600">
-                        <Icon className="h-5 w-5" />
-                    </span>
-                    <div className="min-w-0">
-                        <h2 className="text-lg font-black leading-tight tracking-tight text-slate-950">{title}</h2>
-                        <p className="mt-1 line-clamp-2 text-sm leading-snug text-slate-600">{subtitle}</p>
-                    </div>
-                </div>
-                {badge && (
-                    <span className="shrink-0 rounded-full bg-blue-50 px-3 py-1 text-xs font-black text-blue-700">{badge}</span>
-                )}
-            </header>
-            {children}
-        </section>
-    );
-}
-
-function ExportSkillRow({ row, tone, isZh }: { row: SkillAccuracyRow; tone: Tone; isZh: boolean; }) {
-    const percentage = Math.round(row.accuracy * 100);
-    const toneClass = progressToneClass(tone);
-    return (
-        <div className="grid grid-cols-[minmax(0,1fr)_190px_48px] items-center gap-3 border-b border-slate-100 pb-3 last:border-0 last:pb-0">
-            <div className="min-w-0">
-                <p className="truncate text-sm font-black text-slate-900">{exportObjectiveLabel(row.skill, isZh)}</p>
-                <p className="text-xs font-semibold text-slate-600">{row.correct}/{row.total} {isZh ? '正确' : 'correct'}</p>
-            </div>
-            <div className="h-2.5 rounded-full bg-slate-100">
-                <div
-                    className={`h-full rounded-full ${toneClass.bar}`}
-                    style={{ width: `${percentage > 0 ? Math.max(4, percentage) : 0}%` }}
-                />
-            </div>
-            <p className="text-right text-sm font-black text-slate-700">{percentage}%</p>
-        </div>
-    );
-}
-
-function ExportReviewRow({ card, index, isZh }: { card: FSRSCard; index: number; isZh: boolean; }) {
-    const status = getMemoryStatus(card);
-    const priority = index === 0 ? 'High' : index < 3 ? 'Medium' : 'Low';
-    const tone = index === 0 ? 'red' : 'amber';
-    const toneClass = iconToneClass(tone);
-    return (
-        <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-3">
-            <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${toneClass.bg} ${toneClass.text}`}>
-                <BookOpen className="h-5 w-5" />
-            </span>
-            <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-black text-slate-900">{exportObjectiveLabel(card.skillTag || card.type || 'review', isZh)}</p>
-                <p className="truncate text-xs font-semibold text-slate-600">
-                    {isZh ? '题目原文已从导出中排除' : 'Question text excluded from export'}
-                </p>
-            </div>
-            <div className="shrink-0 text-right">
-                <span className={`rounded-full px-2.5 py-1 text-xs font-black ${priorityToneClass(priority)}`}>{priority}</span>
-                <p className="mt-1 text-xs font-semibold text-slate-600">{isZh ? status.statusText.zh : status.statusText.en}</p>
-            </div>
-        </div>
-    );
-}
-
-function ExportDailyTrend({ rows, isZh }: { rows: DailyAccuracyRow[]; isZh: boolean; }) {
-    const visibleRows = rows.slice(-7);
-    if (visibleRows.length === 0) return <ExportEmptyLine message={isZh ? '暂无趋势数据' : 'No trend data yet'} />;
-    const maxMissions = Math.max(...visibleRows.map((row) => row.missions), 1);
-    return (
-        <div>
-            <div className="grid h-40 grid-cols-7 items-end gap-3 rounded-2xl bg-slate-50 px-4 pb-4 pt-5">
-                {visibleRows.map((row) => (
-                    <div key={row.date} className="flex h-full min-w-0 flex-col justify-end gap-2">
-                        <div className="flex flex-1 items-end gap-1.5">
-                            <div
-                                className="w-full rounded-t-lg bg-blue-500"
-                                style={{ height: `${Math.max(8, row.accuracy * 100)}%` }}
-                                aria-label={`${row.label} accuracy ${formatPercent(row.accuracy)}`}
-                            />
-                            <div
-                                className="w-full rounded-t-lg bg-emerald-500"
-                                style={{ height: `${Math.max(8, (row.missions / maxMissions) * 100)}%` }}
-                                aria-label={`${row.label} missions ${row.missions}`}
-                            />
-                        </div>
-                        <p className="truncate text-center text-[11px] font-bold text-slate-600">{row.label}</p>
-                    </div>
-                ))}
-            </div>
-            <div className="mt-3 flex items-center justify-end gap-4 text-xs font-bold">
-                <span className="inline-flex items-center gap-1 text-blue-700"><span className="h-2 w-2 rounded-full bg-blue-500" />{isZh ? '正确率' : 'Accuracy'}</span>
-                <span className="inline-flex items-center gap-1 text-emerald-700"><span className="h-2 w-2 rounded-full bg-emerald-500" />{isZh ? '任务' : 'Missions'}</span>
-            </div>
-        </div>
-    );
-}
-
-function ExportActionRow({ action, isZh }: { action: TonightActionItem; isZh: boolean; }) {
-    const description = exportActionDescription(action.id, isZh);
-    return (
-        <div className="rounded-2xl border border-slate-100 bg-slate-50 p-3">
-            <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                    <p className="text-sm font-black text-slate-900">{action.title}</p>
-                    <p className="mt-1 text-xs font-semibold leading-relaxed text-slate-600">{description}</p>
-                </div>
-                <PriorityBadge priority={action.priority} />
-            </div>
-            <p className="mt-2 text-xs font-black text-slate-600">{action.evidence}</p>
-        </div>
-    );
-}
-
-function exportObjectiveLabel(value: string, isZh: boolean) {
-    const objectiveId = mapSkillTagToObjectiveId({ skillTag: value, type: value });
-    return objectiveTitle(objectiveId, isZh ? 'zh' : 'en');
-}
-
-function exportActionDescription(actionId: string, isZh: boolean) {
-    if (actionId === 'targeted_pack') {
-        return isZh ? '完成一组针对近期重复错误类型的练习。' : 'Complete a short practice set for a recent repeated error type.';
-    }
-    if (actionId === 'srs_focus') {
-        return isZh ? '优先完成到期复习，降低遗忘风险。' : 'Prioritize due reviews to reduce forgetting risk.';
-    }
-    if (actionId === 'questline_push') {
-        return isZh ? '完成一个短学习任务，保持练习节奏。' : 'Complete one short learning task to maintain practice rhythm.';
-    }
-    return isZh ? '根据聚合学习证据安排短练习。' : 'Use aggregate learning evidence to schedule a short practice.';
-}
-
-function ExportMiniMetric({ label, value }: { label: string; value: string | number; }) {
-    return (
-        <div className="rounded-xl bg-slate-50 p-3">
-            <p className="text-xs font-black text-slate-600">{label}</p>
-            <p className="mt-1 text-xl font-black text-slate-950">{value}</p>
-        </div>
-    );
-}
-
-function ExportSignalRow({ label, value, detail }: { label: string; value: string; detail: string; }) {
-    return (
-        <div className="rounded-xl bg-slate-50 p-3">
-            <div className="flex items-start justify-between gap-3">
-                <p className="text-sm font-black text-slate-700">{label}</p>
-                <p className="text-sm font-black text-slate-950">{value}</p>
-            </div>
-            <p className="mt-2 text-xs font-semibold leading-snug text-slate-600">{detail}</p>
-        </div>
-    );
-}
-
-function ExportEmptyLine({ message }: { message: string; }) {
-    return (
-        <div className="grid min-h-[92px] place-items-center rounded-2xl bg-slate-50 text-center text-sm font-bold text-slate-600">
-            {message}
-        </div>
-    );
-}
-
-function SidebarItem({
-    icon: Icon,
-    label,
-    ariaLabel,
-    active = false,
-    onClick
-}: {
-    icon: typeof Home;
-    label: string;
-    ariaLabel: string;
-    active?: boolean;
-    onClick: () => void;
-}) {
-    return (
-        <button
-            type="button"
-            onClick={onClick}
-            aria-label={ariaLabel}
-            aria-current={active ? 'true' : undefined}
-            className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold transition-colors ${active ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}
-        >
-            <Icon className="h-5 w-5 shrink-0" />
-            <span className="truncate">{label}</span>
-        </button>
-    );
-}
-
-function KpiCard({
-    title,
-    value,
-    helper,
-    icon: Icon,
-    tone,
-    ringValue,
-    ariaLabel,
-    onClick
-}: {
-    title: string;
-    value: string | number;
-    helper: string;
-    icon: typeof LineChart;
-    tone: Tone;
-    ringValue?: number;
-    ariaLabel?: string;
-    onClick?: () => void;
-}) {
-    const toneClass = iconToneClass(tone);
-    const content = (
-        <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-                <p className="text-sm font-bold text-slate-700">{title}</p>
-                <p className="mt-3 text-3xl font-black tracking-tight text-slate-950">{value}</p>
-                <p className="mt-2 text-xs font-medium leading-snug text-slate-600">{helper}</p>
-            </div>
-            {typeof ringValue === 'number' ? (
-                <MasteryRing value={ringValue} />
-            ) : (
-                <div className={`grid h-14 w-14 shrink-0 place-items-center rounded-2xl ${toneClass.bg} ${toneClass.text}`}>
-                    <Icon className="h-7 w-7" />
-                </div>
-            )}
-        </div>
-    );
-
-    if (onClick) {
-        return (
-            <button
-                type="button"
-                onClick={onClick}
-                aria-label={ariaLabel}
-                className="min-h-[124px] min-w-0 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
-            >
-                {content}
-            </button>
-        );
-    }
-
-    return (
-        <div className="min-h-[124px] min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            {content}
-        </div>
-    );
-}
-
-function ContentReviewQueue({
-    rows,
-    reviewingKey,
-    onReview,
-    isZh
-}: {
-    rows: Array<{ question: CachedQuestion; review?: ContentReviewRecord }>;
-    reviewingKey: string | null;
-    onReview: (question: CachedQuestion, decision: EducatorReviewDecision) => void;
-    isZh: boolean;
-}) {
-    const visibleRows = [...rows]
-        .sort((a, b) => Number(Boolean(a.review)) - Number(Boolean(b.review)))
-        .slice(0, 4);
-    if (visibleRows.length === 0) {
-        return <EmptyState message={isZh ? '暂无待审核的 AI 题目。受控本地题库已通过系统检查。' : 'No AI items are waiting. The controlled local pack has passed system checks.'} />;
-    }
-
-    return (
-        <div className="space-y-3">
-            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">
-                {isZh
-                    ? '请核对目标、语境、唯一答案和语言适切性。批准不代表学习者已掌握，只允许该题进入迁移/保持测量候选。'
-                    : 'Check the objective, context, single answer, and language fit. Approval does not mean mastery; it only makes the item eligible for transfer or retention measurement.'}
-            </div>
-            {visibleRows.map(({ question, review }) => {
-                const key = question.itemFamilyId || String(question.id || question.question);
-                const busy = reviewingKey === key;
-                const status = review?.status || question.reviewerStatus || 'unreviewed';
-                return (
-                    <article key={key} className="rounded-2xl border border-slate-200 bg-white p-3 text-left">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                            <p className="min-w-0 flex-1 text-sm font-bold leading-relaxed text-slate-900">{question.question}</p>
-                            <span className={`rounded-full px-2 py-1 text-[11px] font-bold ${contentReviewStatusClass(status)}`}>
-                                {contentReviewStatusLabel(status, isZh)}
-                            </span>
-                        </div>
-                        <div className="mt-2 grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
-                            <p><span className="font-bold text-slate-800">{isZh ? '目标' : 'Objective'}:</span> {objectiveTitle(question.learningObjectiveId, isZh ? 'zh' : 'en')}</p>
-                            <p><span className="font-bold text-slate-800">{isZh ? '答案' : 'Answer'}:</span> {question.options[question.correct_index] || question.correctAnswer}</p>
-                        </div>
-                        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                            <button
-                                type="button"
-                                onClick={() => onReview(question, 'educator-approved')}
-                                disabled={busy}
-                                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
-                            >
-                                {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-                                {isZh ? '批准用于测量' : 'Approve for measurement'}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => onReview(question, 'rejected')}
-                                disabled={busy}
-                                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 text-sm font-bold text-red-700 hover:bg-red-100 disabled:opacity-50"
-                            >
-                                <X className="h-4 w-4" />
-                                {isZh ? '拒绝' : 'Reject'}
-                            </button>
-                        </div>
-                    </article>
-                );
-            })}
-        </div>
-    );
-}
-
-function contentReviewStatusLabel(status: string, isZh: boolean) {
-    if (status === 'educator-approved') return isZh ? '教师已批准' : 'Educator approved';
-    if (status === 'educator-edited') return isZh ? '修改后批准' : 'Approved after edit';
-    if (status === 'rejected') return isZh ? '已拒绝' : 'Rejected';
-    if (status === 'system-reviewed') return isZh ? '系统已检查' : 'System reviewed';
-    return isZh ? '待审核' : 'Unreviewed';
-}
-
-function contentReviewStatusClass(status: string) {
-    if (status === 'educator-approved' || status === 'educator-edited' || status === 'system-reviewed') {
-        return 'bg-emerald-100 text-emerald-800';
-    }
-    if (status === 'rejected') return 'bg-red-100 text-red-800';
-    return 'bg-amber-100 text-amber-900';
-}
-
-function Panel({
-    title,
-    subtitle,
-    icon: Icon,
-    badge,
-    sectionRef,
-    children
-}: {
-    title: string;
-    subtitle: string;
-    icon: typeof LineChart;
-    badge?: string;
-    sectionRef?: (node: HTMLElement | null) => void;
-    children: React.ReactNode;
-}) {
-    return (
-        <section
-            ref={sectionRef}
-            tabIndex={sectionRef ? -1 : undefined}
-            aria-label={title}
-            className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
-        >
-            <header className="mb-4 flex items-start justify-between gap-3">
-                <div className="flex min-w-0 items-start gap-3">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600">
-                        <Icon className="h-5 w-5" />
-                    </span>
-                    <div className="min-w-0">
-                        <h3 className="break-words font-black leading-tight tracking-tight text-slate-950">{title}</h3>
-                        <p className="break-words text-sm leading-snug text-slate-600">{subtitle}</p>
-                    </div>
-                </div>
-                {badge && (
-                    <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-black text-blue-700">{badge}</span>
-                )}
-            </header>
-            {children}
-        </section>
-    );
-}
-
-const progressTones: Tone[] = ['blue', 'green', 'purple', 'amber', 'slate'];
-
-function ObjectiveEvidenceRow({
-    row,
-    isZh
-}: {
-    row: ObjectiveMasteryAggregateSnapshot['byObjective'][number];
-    isZh: boolean;
-}) {
-    const statusLabel = row.evidenceStatus === 'retained'
-        ? (isZh ? '已保持' : 'Retained')
-        : row.evidenceStatus === 'developing'
-            ? (isZh ? '证据积累中' : 'Developing')
-            : (isZh ? '样本不足' : 'Insufficient evidence');
-    const statusClass = row.evidenceStatus === 'retained'
-        ? 'bg-emerald-100 text-emerald-800'
-        : row.evidenceStatus === 'developing'
-            ? 'bg-blue-100 text-blue-800'
-            : 'bg-amber-100 text-amber-900';
-    return (
-        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-left">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                    <p className="text-sm font-black text-slate-900">{objectiveTitle(row.objectiveId, isZh ? 'zh' : 'en')}</p>
-                    <p className="mt-1 text-xs text-slate-600">
-                        {isZh ? '证据分数' : 'Evidence score'}: {row.qualifiedAttempts >= 3 ? `${row.score}%` : '--'} · {isZh ? '合格样本' : 'qualified'} {row.qualifiedAttempts}
-                    </p>
-                </div>
-                <span className={`rounded-full px-2 py-1 text-[11px] font-bold ${statusClass}`}>{statusLabel}</span>
-            </div>
-            <div className="mt-3 grid grid-cols-3 gap-2">
-                <MiniMetric label={isZh ? '独立' : 'Independent'} value={row.independentAttempts} />
-                <MiniMetric label={isZh ? '延迟' : 'Delayed'} value={row.delayedProbeAttempts} />
-                <MiniMetric label={isZh ? '迁移' : 'Transfer'} value={row.transferAttempts} />
-            </div>
-        </div>
-    );
-}
-
-function ReviewQueueRow({ card, index, isZh }: { card: FSRSCard; index: number; isZh: boolean; }) {
-    const status = getMemoryStatus(card);
-    const priority = index === 0 ? 'High' : index < 3 ? 'Medium' : 'Low';
-    const priorityLabel = isZh
-        ? (priority === 'High' ? '高' : priority === 'Medium' ? '中' : '低')
-        : priority;
-    const tone = priority === 'High' ? 'red' : priority === 'Medium' ? 'amber' : 'blue';
-    return (
-        <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50 px-3 py-3">
-            <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${iconToneClass(tone).bg} ${iconToneClass(tone).text}`}>
-                <BookOpen className="h-5 w-5" />
-            </span>
-            <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-black text-slate-900">{formatSkillLabel(card.skillTag || card.type || 'review', isZh)}</p>
-                <p className="truncate text-xs text-slate-600">{card.question}</p>
-            </div>
-            <div className="shrink-0 text-right">
-                <span className={`rounded-full px-2.5 py-1 text-xs font-black ${priorityToneClass(priority)}`}>{priorityLabel}</span>
-                <p className="mt-1 text-xs text-slate-600">{isZh ? status.statusText.zh : status.statusText.en}</p>
-            </div>
-        </div>
-    );
-}
-
-function localizeGuardianActivity(event: GuardianActivityFeedItem, isZh: boolean): GuardianActivityFeedItem {
-    if (!isZh) return event;
-    return {
-        ...event,
-        title: localizeActivityTitle(event),
-        detail: localizeActivityDetail(event.detail),
-        meta: localizeActivityMeta(event.meta)
-    };
-}
-
-function localizeActivityTitle(event: GuardianActivityFeedItem) {
-    if (event.kind === 'mission') return '任务完成';
-    if (event.kind === 'session') return '学习场次完成';
-    if (event.kind === 'hint') return '使用提示';
-    if (event.kind === 'mistake') return '发现复习信号';
-    if (event.kind === 'task') return '任务线更新';
-    if (event.kind === 'answer') {
-        if (/^Correct/i.test(event.title)) return '答对一题';
-        if (/^Wrong/i.test(event.title)) return '答错一题';
-        return '记录答题';
-    }
-    return event.title;
-}
-
-function localizeActivityDetail(value: string) {
-    const fixed: Record<string, string> = {
-        'Learning session recorded': '已记录学习场次',
-        'Hint evidence logged': '已记录提示证据',
-        'Question evidence logged': '已记录答题证据',
-        'Custom Mission': '自定义任务'
-    };
-    if (fixed[value]) return fixed[value];
-    return formatSkillLabel(value, true);
-}
-
-function localizeActivityMeta(value: string) {
-    if (value === 'Now') return '刚刚';
-    const minuteMatch = /^(\d+)m ago$/.exec(value);
-    if (minuteMatch) return `${minuteMatch[1]} 分钟前`;
-    const hourMatch = /^(\d+)h ago$/.exec(value);
-    if (hourMatch) return `${hourMatch[1]} 小时前`;
-    const dayMatch = /^(\d+)d ago$/.exec(value);
-    if (dayMatch) return `${dayMatch[1]} 天前`;
-    const accuracyMatch = /^(\d+)% accuracy$/.exec(value);
-    if (accuracyMatch) return `${accuracyMatch[1]}% 正确率`;
-    if (value === 'completed') return '已完成';
-    if (value === 'active') return '进行中';
-    if (value === 'paused') return '已暂停';
-    return value;
-}
-
-function activityIconForKind(kind: GuardianActivityKind): typeof CheckCircle2 {
-    switch (kind) {
-        case 'mission':
-            return CheckCircle2;
-        case 'answer':
-            return HelpCircle;
-        case 'session':
-            return Activity;
-        case 'hint':
-            return Sparkles;
-        case 'mistake':
-            return Target;
-        case 'task':
-            return Trophy;
-        default:
-            return CheckCircle2;
-    }
-}
-
-function TimelineRow({
-    icon: Icon,
-    tone,
-    title,
-    detail,
-    meta
-}: {
-    icon: typeof CheckCircle2;
-    tone: Tone;
-    title: string;
-    detail: string;
-    meta: string;
-}) {
-    const toneClass = iconToneClass(tone);
-    return (
-        <div className="relative flex gap-3">
-            <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${toneClass.bg} ${toneClass.text}`}>
-                <Icon className="h-5 w-5" />
-            </span>
-            <div className="min-w-0 flex-1 border-b border-slate-100 pb-3 last:border-0">
-                <div className="flex items-start justify-between gap-3">
-                    <p className="text-sm font-black text-slate-900">{title}</p>
-                    <span className="shrink-0 text-xs font-semibold text-slate-600">{meta}</span>
-                </div>
-                <p className="mt-1 truncate text-xs text-slate-600">{detail}</p>
-            </div>
-        </div>
-    );
-}
-
-function WeeklyTrend({ rows, isZh }: { rows: DailyAccuracyRow[]; isZh: boolean; }) {
-    if (rows.length === 0) return <EmptyState message={isZh ? '暂无每周趋势。' : 'No weekly trend yet.'} />;
-    const accuracyPath = buildSparkPath(rows.map((row) => row.accuracy), 320, 130);
-    const missionPath = buildSparkPath(rows.map((row) => row.missions), 320, 130);
-    const labelStep = Math.max(1, Math.ceil(rows.length / 6));
-    return (
-        <div>
-            <div className="mb-3 flex items-center justify-end gap-4 text-xs font-semibold">
-                <span className="inline-flex items-center gap-1 text-blue-700"><span className="h-2 w-2 rounded-full bg-blue-600" /> {isZh ? '正确率' : 'Accuracy'}</span>
-                <span className="inline-flex items-center gap-1 text-emerald-700"><span className="h-2 w-2 rounded-full bg-emerald-500" /> {isZh ? '任务数' : 'Missions'}</span>
-            </div>
-            <svg viewBox="0 0 360 170" className="h-48 w-full overflow-visible">
-                {[0, 1, 2, 3].map((line) => (
-                    <line key={line} x1="28" x2="344" y1={24 + line * 36} y2={24 + line * 36} stroke="#e2e8f0" strokeWidth="1" />
-                ))}
-                <path d={`${accuracyPath} L 344 148 L 28 148 Z`} fill="rgba(37, 99, 235, 0.08)" />
-                <path d={accuracyPath} fill="none" stroke="#2563eb" strokeLinecap="round" strokeLinejoin="round" strokeWidth="4" />
-                <path d={missionPath} fill="none" stroke="#10b981" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" />
-                {rows.map((row, index) => {
-                    const shouldShowLabel = index === 0 ||
-                        index === rows.length - 1 ||
-                        (index % labelStep === 0 && index < rows.length - labelStep);
-                    if (!shouldShowLabel) return null;
-                    const x = 28 + (index / Math.max(1, rows.length - 1)) * 316;
-                    return (
-                        <text key={row.date} x={x} y="166" textAnchor="middle" className="fill-slate-500 text-[10px] font-semibold">
-                            {row.label}
-                        </text>
-                    );
-                })}
-            </svg>
-        </div>
-    );
-}
-
-function RecommendationRow({
-    action,
-    status,
-    onSetStatus,
-    isZh
-}: {
-    action: TonightActionItem;
-    status: StudyActionStatus;
-    onSetStatus: (actionId: string, status: StudyActionStatus, priority: StudyActionPriority, estimatedMinutes: number) => void;
-    isZh: boolean;
-}) {
-    return (
-        <div className="rounded-2xl border border-slate-100 bg-slate-50 p-3">
-            <div className="flex items-start gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-700">
-                    <Target className="h-5 w-5" />
-                </span>
-                <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                        <p className="text-sm font-black text-slate-900">{action.title}</p>
-                        <PriorityBadge priority={action.priority} />
-                    </div>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-600">{action.description}</p>
-                    <p className="mt-2 text-xs font-semibold text-slate-600">{action.evidence}</p>
-                    <div className="mt-2 grid gap-1 rounded-xl bg-white px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-100">
-                        <p><span className="font-black text-slate-800">{isZh ? '预期效果' : 'Expected impact'}:</span> {action.expectedImpact}</p>
-                        <p><span className="font-black text-slate-800">{isZh ? '完成后追踪' : 'Follow-up'}:</span> {action.followUp}</p>
-                        {action.resultAfterCompletion && (
-                            <p><span className="font-black text-slate-800">{isZh ? '完成后结果' : 'Result after completion'}:</span> {action.resultAfterCompletion}</p>
-                        )}
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                        {action.ctaLabel && action.onCta && (
-                            <button
-                                onClick={action.onCta}
-                                aria-label={isZh ? `开始${action.title}` : `Start ${action.title}`}
-                                className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-black text-white hover:bg-blue-700"
-                            >
-                                {action.ctaLabel}
-                            </button>
-                        )}
-                        <button
-                            onClick={() => onSetStatus(action.id, 'completed', action.priority, action.estimatedMinutes)}
-                            aria-label={isZh ? `标记${action.title}完成` : `Mark ${action.title} done`}
-                            className={`rounded-lg px-3 py-1.5 text-xs font-black ${status === 'completed' ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}
-                        >
-                            {isZh ? '完成' : 'Done'}
-                        </button>
-                        <button
-                            onClick={() => onSetStatus(action.id, 'skipped', action.priority, action.estimatedMinutes)}
-                            aria-label={isZh ? `跳过${action.title}` : `Skip ${action.title}`}
-                            className={`rounded-lg px-3 py-1.5 text-xs font-black ${status === 'skipped' ? 'bg-slate-700 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}
-                        >
-                            {isZh ? '跳过' : 'Skip'}
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
-}
-
-function actionResultAfterCompletion(row: StudyActionExecution | undefined, isZh: boolean) {
-    if (!row) return undefined;
-    const minutes = Math.max(1, row.estimatedMinutes);
-    if (isZh) {
-        if (row.status === 'completed') return `今天已完成 · 已记录 ${minutes} 分钟`;
-        if (row.status === 'skipped') return `今天已跳过 · ${minutes} 分钟建议未执行`;
-        return `今天待执行 · 预计 ${minutes} 分钟`;
-    }
-    if (row.status === 'completed') return `Completed today · ${minutes} min tracked`;
-    if (row.status === 'skipped') return `Skipped today · ${minutes} min not executed`;
-    return `Pending today · ${minutes} min planned`;
-}
-
-function StabilityMetric({
-    label,
-    value,
-    detail,
-    status
-}: {
-    label: string;
-    value: string;
-    detail: string;
-    status: string;
-}) {
-    const tone = metricStatusClass(status);
-    return (
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <p className="text-xs font-bold text-slate-600">{label}</p>
-            <p className={`mt-1 text-lg font-black ${tone}`}>{value}</p>
-            <p className="mt-2 min-h-8 text-[11px] font-semibold leading-snug text-slate-600">{detail}</p>
-        </div>
-    );
-}
-
-function ServiceRow({ label, status, isZh }: { label: string; status: string; isZh: boolean; }) {
-    const healthy = status === 'healthy' || status === 'operational' || status === 'ok';
-    const collecting = status === 'insufficient';
-    const warning = status === 'warning';
-    const iconClass = healthy
-        ? 'text-emerald-600'
-        : collecting
-            ? 'text-slate-400'
-            : warning
-                ? 'text-amber-500'
-                : 'text-red-500';
-    const textClass = healthy
-        ? 'text-emerald-600'
-        : collecting
-            ? 'text-slate-600'
-            : warning
-                ? 'text-amber-600'
-                : 'text-red-600';
-    return (
-        <div className="flex items-center justify-between gap-3">
-            <span className="inline-flex items-center gap-2 font-semibold text-slate-700">
-                <CheckCircle2 className={`h-4 w-4 ${iconClass}`} />
-                {label}
-            </span>
-            <span className={`text-xs font-black ${textClass}`}>
-                {serviceStatusCopy(status, isZh)}
-            </span>
-        </div>
-    );
-}
-
-function MiniMetric({ label, value }: { label: string; value: string | number; }) {
-    return (
-        <div className="rounded-xl bg-slate-50 p-3">
-            <p className="text-xs font-bold text-slate-600">{label}</p>
-            <p className="mt-1 text-xl font-black text-slate-950">{value}</p>
-        </div>
-    );
-}
-
-function MetricTile({ metric, label, isZh }: { metric?: EngagementMetricRow; label: string; isZh: boolean; }) {
-    return (
-        <div className="mt-3 rounded-xl bg-slate-50 p-3">
-            <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-black text-slate-900">{label}</p>
-                <span className={`text-xs font-black ${metricStatusClass(metric?.status)}`}>{statusCopy(metric?.status || 'insufficient', isZh)}</span>
-            </div>
-            <p className="mt-1 text-xs text-slate-600">
-                {isZh ? '当前' : 'Current'}: {formatPercent(metric?.currentRate || 0)} · {isZh ? '上期' : 'Prev'}: {formatPercent(metric?.previousRate || 0)}
-            </p>
-        </div>
-    );
-}
-
-function EmptyState({ message }: { message: string; }) {
-    return (
-        <div className="grid min-h-[120px] place-items-center rounded-2xl bg-slate-50 text-center text-sm font-medium text-slate-600">
-            <div>
-                <LineChart className="mx-auto mb-2 h-6 w-6" />
-                <p>{message}</p>
-            </div>
-        </div>
-    );
-}
-
-function MasteryRing({ value }: { value: number; }) {
-    const safe = Math.max(0, Math.min(100, value));
-    const circumference = 2 * Math.PI * 22;
-    const offset = circumference - (safe / 100) * circumference;
-    return (
-        <div className="relative h-16 w-16 shrink-0">
-            <svg viewBox="0 0 56 56" className="h-16 w-16 rotate-[-90deg]">
-                <circle cx="28" cy="28" r="22" stroke="#dbeafe" strokeWidth="7" fill="none" />
-                <circle
-                    cx="28"
-                    cy="28"
-                    r="22"
-                    stroke="#2563eb"
-                    strokeWidth="7"
-                    strokeLinecap="round"
-                    fill="none"
-                    strokeDasharray={circumference}
-                    strokeDashoffset={offset}
-                />
-            </svg>
-            <span className="absolute inset-0 grid place-items-center text-sm font-black text-blue-700">{safe}%</span>
-        </div>
-    );
-}
-
-function PriorityBadge({ priority }: { priority: StudyActionPriority; }) {
-    const classes = priority === 'urgent'
-        ? 'bg-red-50 text-red-700'
-        : priority === 'important'
-            ? 'bg-amber-50 text-amber-700'
-            : 'bg-blue-50 text-blue-700';
-    return <span className={`rounded-full px-2 py-1 text-[11px] font-black uppercase ${classes}`}>{priority}</span>;
-}
-
-function StatusPill({ status, isZh }: { status: 'passed' | 'not_met' | 'insufficient'; isZh: boolean; }) {
-    const classes = status === 'passed'
-        ? 'bg-emerald-50 text-emerald-700'
-        : status === 'not_met'
-            ? 'bg-red-50 text-red-700'
-            : 'bg-slate-100 text-slate-600';
-    return <span className={`rounded-full px-3 py-1 text-xs font-black ${classes}`}>{statusCopy(status, isZh)}</span>;
-}
-
-function computeActivityStreak(rows: DailyAccuracyRow[]) {
-    let streak = 0;
-    for (let index = rows.length - 1; index >= 0; index--) {
-        if ((rows[index]?.missions || 0) <= 0) break;
-        streak += 1;
-    }
-    return streak;
-}
-
-function buildSparkPath(values: number[], width: number, height: number) {
-    const max = Math.max(...values, 1);
-    const min = Math.min(...values, 0);
-    const spread = Math.max(0.01, max - min);
-    const left = 28;
-    const top = 18;
-    const plotWidth = width - 4;
-    const plotHeight = height;
-    return values.map((value, index) => {
-        const x = left + (index / Math.max(1, values.length - 1)) * plotWidth;
-        const y = top + (1 - (value - min) / spread) * plotHeight;
-        return `${index === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
-    }).join(' ');
-}
-
-function formatSkillLabel(value: string, isZh = false) {
-    return formatLearningLabel(value, isZh ? 'zh' : 'en');
-}
-
-function practicePlanRationaleText(plan: PracticePlan, isZh: boolean) {
-    if (!isZh) return plan.rationale;
-    if (plan.planId.includes('starter')) return '暂无本地学习证据时，先用短路径建立词汇和阅读基线。';
-    return '综合到期复习、近期错题、掌握状态和任务线证据，安排 10-15 分钟学习路径。';
-}
-
-function practicePlanEvidenceLabel(label: string, isZh: boolean) {
-    if (!isZh) return label;
-    const normalized = label.trim().toLowerCase();
-    if (normalized === 'due review') return '到期复习';
-    if (normalized === 'recent mistake') return '近期错题';
-    if (normalized === 'mastery') return '掌握证据';
-    if (normalized === 'transfer ready') return '可迁移';
-    if (normalized === 'questline') return '任务线';
-    if (normalized === 'starter path') return '起步路径';
-    return label;
-}
-
-function practicePlanEvidenceValue(row: PracticePlanEvidence, isZh: boolean) {
-    if (!isZh) return row.value;
-    if (row.source === 'srs') return '有到期卡片需要优先复习';
-    if (row.source === 'mistake') return '近期错因需要带支架回炉';
-    if (row.source === 'mastery') return '掌握度证据提示需要短练习';
-    if (row.source === 'task') return row.value.replace(' - ', ' · ');
-    if (row.source === 'starter') return '先收集第一轮本地学习证据';
-    return row.value;
-}
-
-function exportPracticeEvidenceValue(row: PracticePlanEvidence, isZh: boolean) {
-    if (row.source === 'srs') return isZh ? '存在到期复习项目' : 'Due review items detected';
-    if (row.source === 'mistake') return isZh ? '存在近期错误信号' : 'Recent error signals detected';
-    if (row.source === 'mastery') return isZh ? '掌握状态需要短练习' : 'Mastery state needs short practice';
-    if (row.source === 'task') return isZh ? '存在进行中的学习任务' : 'An active learning task is available';
-    return isZh ? '正在建立本机学习基线' : 'Building a local learning baseline';
-}
-
-function formatPercent(value: number) {
-    return `${Math.round(value * 100)}%`;
-}
-
-function formatLatencyMs(value?: number) {
-    if (!value || value <= 0) return '--';
-    return `${Math.round(value)}ms`;
-}
-
-function formatNumber(value: number) {
-    return new Intl.NumberFormat().format(value);
-}
-
-function formatReportTimestamp(value: number, isZh: boolean) {
-    return new Intl.DateTimeFormat(isZh ? 'zh-CN' : 'en-US', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false
-    }).format(new Date(value));
-}
-
-function formatExportFileTimestamp(value: number) {
-    const date = new Date(value);
-    const pad = (part: number) => String(part).padStart(2, '0');
-    return [
-        date.getFullYear(),
-        pad(date.getMonth() + 1),
-        pad(date.getDate())
-    ].join('') + `-${pad(date.getHours())}${pad(date.getMinutes())}`;
-}
-
-function getLocalTimeZoneLabel(isZh: boolean) {
-    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || (isZh ? '本地时间' : 'Local time');
-    return isZh ? `时区：${timeZone}` : `Time zone: ${timeZone}`;
-}
-
-function statusCopy(status: string, isZh: boolean) {
-    if (status === 'met' || status === 'passed') return isZh ? '达标' : 'Met';
-    if (status === 'not_met') return isZh ? '未达标' : 'Not Met';
-    if (status === 'healthy' || status === 'ok') return isZh ? '健康' : 'Healthy';
-    if (status === 'warning') return isZh ? '预警' : 'Warning';
-    if (status === 'critical') return isZh ? '严重' : 'Critical';
-    return isZh ? '样本不足' : 'Insufficient';
-}
-
-function hasEnoughAiSamples(aiMonitor?: AIRequestMonitorSnapshot | null) {
-    return Boolean(aiMonitor && aiMonitor.totalRequests >= MIN_AI_MONITOR_REQUESTS && aiMonitor.successRate.status !== 'insufficient');
-}
-
-function aiSuccessValue(aiMonitor?: AIRequestMonitorSnapshot | null) {
-    return hasEnoughAiSamples(aiMonitor) ? formatPercent(aiMonitor!.successRate.currentRate) : '--';
-}
-
-function aiSuccessDetail(aiMonitor: AIRequestMonitorSnapshot | null, isZh: boolean) {
-    if (!aiMonitor || aiMonitor.totalRequests === 0) {
-        return isZh ? '暂无 AI 请求记录' : 'No AI requests logged';
-    }
-    if (!hasEnoughAiSamples(aiMonitor)) {
-        return isZh
-            ? `${aiMonitor.totalRequests}/${MIN_AI_MONITOR_REQUESTS} 次请求已记录`
-            : `${aiMonitor.totalRequests}/${MIN_AI_MONITOR_REQUESTS} requests collected`;
-    }
-    return isZh
-        ? `${aiMonitor.successRate.numerator}/${aiMonitor.successRate.denominator} 次成功`
-        : `${aiMonitor.successRate.numerator}/${aiMonitor.successRate.denominator} successful`;
-}
-
-function aiLatencyValue(aiMonitor?: AIRequestMonitorSnapshot | null) {
-    if (!aiMonitor || aiMonitor.totalRequests === 0) return '--';
-    return formatLatencyMs(aiMonitor.avgLatencyMs);
-}
-
-function aiLatencyDetail(aiMonitor: AIRequestMonitorSnapshot | null, isZh: boolean) {
-    if (!aiMonitor || aiMonitor.totalRequests === 0) {
-        return isZh ? '等待真实请求样本' : 'Waiting for real samples';
-    }
-    const sampleLabel = aiMonitor.totalRequests === 1 ? 'sample' : 'samples';
-    return isZh
-        ? `${aiMonitor.totalRequests} 个样本 · P95 ${formatLatencyMs(aiMonitor.p95LatencyMs)}`
-        : `${aiMonitor.totalRequests} ${sampleLabel} · p95 ${formatLatencyMs(aiMonitor.p95LatencyMs)}`;
-}
-
-function aiRetryStatus(aiMonitor?: AIRequestMonitorSnapshot | null) {
-    if (!hasEnoughAiSamples(aiMonitor)) return 'insufficient';
-    if (aiMonitor!.retryPressureRate >= 0.6) return 'critical';
-    if (aiMonitor!.retryPressureRate >= 0.35) return 'warning';
-    return 'healthy';
-}
-
-function aiRetryValue(aiMonitor?: AIRequestMonitorSnapshot | null) {
-    return hasEnoughAiSamples(aiMonitor) ? formatPercent(aiMonitor!.retryPressureRate) : '--';
-}
-
-function aiRetryDetail(aiMonitor: AIRequestMonitorSnapshot | null, isZh: boolean) {
-    if (!aiMonitor || aiMonitor.totalRequests === 0) {
-        return isZh ? '暂无重试记录' : 'No retry data yet';
-    }
-    if (!hasEnoughAiSamples(aiMonitor)) {
-        return isZh ? `满 ${MIN_AI_MONITOR_REQUESTS} 次请求后显示` : `Shown after ${MIN_AI_MONITOR_REQUESTS} requests`;
-    }
-    return isZh ? `${aiMonitor.windowDays} 天窗口` : `${aiMonitor.windowDays}d window`;
-}
-
-function systemStatusLabel(status: string | undefined, isZh = false) {
-    if (status === 'critical') return isZh ? '需要处理' : 'Needs Attention';
-    if (status === 'warning') return isZh ? '观察中' : 'Monitoring';
-    if (status === 'insufficient') return isZh ? '正在收集数据' : 'Collecting Data';
-    return isZh ? '运行稳定' : 'Stable';
-}
-
-function systemStatusDetail(aiMonitor: AIRequestMonitorSnapshot | null, isZh: boolean) {
-    if (!aiMonitor || aiMonitor.totalRequests === 0) {
-        return isZh ? '本机还没有 AI 请求记录。' : 'No AI requests have been logged on this device yet.';
-    }
-    if (aiMonitor.status === 'insufficient') {
-        return isZh
-            ? `已记录 ${aiMonitor.totalRequests}/${MIN_AI_MONITOR_REQUESTS} 次请求，样本足够后再判断可靠性。`
-            : `${aiMonitor.totalRequests}/${MIN_AI_MONITOR_REQUESTS} requests logged. Reliability will be scored after enough samples.`;
-    }
-    if (aiMonitor.status === 'critical') {
-        return isZh
-            ? `近 ${aiMonitor.windowDays} 天成功率 ${formatPercent(aiMonitor.successRate.currentRate)}，重试压力 ${formatPercent(aiMonitor.retryPressureRate)}。`
-            : `Last ${aiMonitor.windowDays} days: ${formatPercent(aiMonitor.successRate.currentRate)} success, ${formatPercent(aiMonitor.retryPressureRate)} retry pressure.`;
-    }
-    if (aiMonitor.status === 'warning') {
-        return isZh
-            ? `近 ${aiMonitor.windowDays} 天请求有波动，建议继续观察。`
-            : `Recent AI requests are uneven. Keep monitoring this window.`;
-    }
-    return isZh
-        ? `近 ${aiMonitor.windowDays} 天 ${aiMonitor.totalRequests} 次 AI 请求，未发现可靠性异常。`
-        : `${aiMonitor.totalRequests} AI requests in the last ${aiMonitor.windowDays} days with no reliability issues.`;
-}
-
-function serviceStatusCopy(status: string, isZh: boolean) {
-    if (status === 'healthy' || status === 'operational' || status === 'ok') return isZh ? '正常' : 'Operational';
-    if (status === 'insufficient') return isZh ? '收集中' : 'Collecting';
-    if (status === 'warning') return isZh ? '观察' : 'Watch';
-    return isZh ? '异常' : 'Issue';
-}
-
-function statusTextClass(status?: string) {
-    return `text-xs ${metricStatusClass(status)}`;
-}
-
-function statusPanelClass(status?: string) {
-    if (status === 'critical') return 'bg-red-50';
-    if (status === 'warning') return 'bg-amber-50';
-    if (status === 'insufficient') return 'bg-slate-50';
-    return 'bg-emerald-50';
-}
-
-function statusIconClass(status?: string) {
-    if (status === 'critical') return 'text-red-600';
-    if (status === 'warning') return 'text-amber-600';
-    if (status === 'insufficient') return 'text-slate-600';
-    return 'text-emerald-600';
-}
-
-function metricStatusClass(status?: string) {
-    if (status === 'met' || status === 'passed' || status === 'healthy' || status === 'operational' || status === 'ok') return 'text-emerald-600';
-    if (status === 'not_met' || status === 'critical') return 'text-red-600';
-    if (status === 'warning') return 'text-amber-600';
-    return 'text-slate-600';
-}
-
-function priorityToneClass(priority: string) {
-    if (priority === 'High') return 'bg-red-50 text-red-700';
-    if (priority === 'Medium') return 'bg-amber-50 text-amber-700';
-    return 'bg-blue-50 text-blue-700';
-}
-
-function iconToneClass(tone: Tone) {
-    return {
-        blue: { bg: 'bg-blue-50', text: 'text-blue-600' },
-        green: { bg: 'bg-emerald-50', text: 'text-emerald-600' },
-        amber: { bg: 'bg-amber-50', text: 'text-amber-600' },
-        purple: { bg: 'bg-violet-50', text: 'text-violet-600' },
-        red: { bg: 'bg-red-50', text: 'text-red-600' },
-        slate: { bg: 'bg-slate-100', text: 'text-slate-600' }
-    }[tone];
-}
-
-function progressToneClass(tone: Tone) {
-    return {
-        blue: { bg: 'bg-blue-50', text: 'text-blue-600', bar: 'bg-blue-600' },
-        green: { bg: 'bg-emerald-50', text: 'text-emerald-600', bar: 'bg-emerald-500' },
-        amber: { bg: 'bg-amber-50', text: 'text-amber-600', bar: 'bg-amber-500' },
-        purple: { bg: 'bg-violet-50', text: 'text-violet-600', bar: 'bg-violet-500' },
-        red: { bg: 'bg-red-50', text: 'text-red-600', bar: 'bg-red-500' },
-        slate: { bg: 'bg-slate-100', text: 'text-slate-600', bar: 'bg-slate-500' }
-    }[tone];
 }

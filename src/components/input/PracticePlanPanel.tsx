@@ -1,0 +1,168 @@
+'use client';
+
+/**
+ * "Today's Learning Path" panel (extracted from `InputSection.tsx`, Pedagogy V2 / P14): a purely
+ * presentational view of the local daily practice plan. The plan itself is computed elsewhere;
+ * this module only renders it and forwards the learner's route choices.
+ */
+
+import { motion } from 'framer-motion';
+import { Brain, Clock, PlayCircle, RefreshCw, Route, Target, Trophy } from 'lucide-react';
+import type { PracticePlan } from '@/lib/data/dailyPracticePlan';
+import {
+    objectiveTitle,
+    practicePlanStepRationale,
+    practicePlanStepTitle,
+    supportLevelLabel
+} from '@/lib/data/learningObjectives';
+
+export function PracticePlanPanel({
+    plan,
+    isLoading,
+    error,
+    language,
+    onStart,
+    onRefresh,
+    onOpenSrs,
+    onOpenDaily
+}: {
+    plan: PracticePlan | null;
+    isLoading: boolean;
+    error: string;
+    language: 'en' | 'zh';
+    onStart: () => void;
+    onRefresh: () => void;
+    onOpenSrs: () => void;
+    onOpenDaily: () => void;
+}) {
+    const primary = plan?.steps[0];
+    const isZh = language === 'zh';
+
+    return (
+        <motion.section
+            initial={{ y: 12, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            className="mb-5 rounded-3xl border border-primary/20 bg-card/70 p-5 shadow-xl backdrop-blur-sm"
+        >
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex gap-3">
+                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary/15 text-primary">
+                        <Route className="h-6 w-6" />
+                    </div>
+                    <div>
+                        <h2 className="text-xl font-black text-foreground">
+                            {isZh ? '今日学习路径' : 'Today\'s Learning Path'}
+                        </h2>
+                        <div className="mt-1 flex flex-wrap items-center gap-3 text-xs font-semibold text-muted-foreground">
+                            <span className="inline-flex items-center gap-1">
+                                <Clock className="h-3.5 w-3.5" />
+                                {plan ? `${plan.estimatedMinutes} min` : '-- min'}
+                            </span>
+                            {primary && (
+                                <span className="inline-flex items-center gap-1">
+                                    <Target className="h-3.5 w-3.5" />
+                                    {objectiveTitle(primary.objectiveId, language)}
+                                </span>
+                            )}
+                        </div>
+                    </div>
+                </div>
+
+                <div className="flex gap-2">
+                    <button
+                        type="button"
+                        onClick={onRefresh}
+                        disabled={isLoading || !plan || plan.steps.length === 0}
+                        className="grid h-11 w-11 place-items-center rounded-xl border border-border text-muted-foreground hover:bg-secondary disabled:opacity-50"
+                        aria-label={isZh ? '刷新今日计划' : 'Refresh practice plan'}
+                    >
+                        <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={onStart}
+                        disabled={isLoading}
+                        className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                    >
+                        <PlayCircle className="h-4 w-4" />
+                        {isZh ? '开始证据远征' : 'Start Evidence Expedition'}
+                    </button>
+                </div>
+            </div>
+
+            {error && (
+                <div role="alert" aria-live="assertive" className="mb-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive">
+                    {error}
+                </div>
+            )}
+
+            <div className="space-y-2" aria-live="polite" aria-busy={isLoading}>
+                {(plan?.steps || []).slice(0, 3).map((step, index) => (
+                    <div key={step.id} className="flex items-start gap-3 rounded-2xl border border-border/60 bg-background/40 p-3">
+                        <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-black text-primary">
+                            {index + 1}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-sm font-bold text-foreground">
+                                    {step.assessmentRole === 'delayed-probe'
+                                        ? (isZh ? `延迟回忆：${objectiveTitle(step.objectiveId, language)}` : `Retention check: ${objectiveTitle(step.objectiveId, language)}`)
+                                        : practicePlanStepTitle(step.type, step.objectiveId, language)}
+                                </p>
+                                <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                                    {step.assessmentRole === 'delayed-probe'
+                                        ? (step.probeStage === 'day-7' ? (isZh ? '7天保持' : '7-day retention') : (isZh ? '24小时保持' : '24-hour retention'))
+                                        : step.type === 'transfer'
+                                            ? (isZh ? '新语境迁移' : 'new-context transfer')
+                                            : supportLevelLabel(step.supportLevel, language)}
+                                </span>
+                            </div>
+                            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                                {step.assessmentRole === 'delayed-probe'
+                                    ? (isZh ? '先独立作答，提交后才显示反馈；答错会进入支架修复，并在至少一天后重测。' : 'Answer independently before feedback. A miss routes to supported repair and a retry at least one day later.')
+                                    : practicePlanStepRationale(step.type, language)}
+                            </p>
+                            {step.evidence[0] && (
+                                <p className="mt-2 text-[11px] font-semibold text-primary/80">
+                                    {step.evidence[0].label}: {step.evidence[0].value}
+                                </p>
+                            )}
+                        </div>
+                    </div>
+                ))}
+                {!plan && (
+                    <div className="rounded-2xl border border-border/60 bg-background/40 p-3 text-sm text-muted-foreground">
+                        {isLoading
+                            ? (isZh ? '正在读取本地学习证据...' : 'Reading local learning evidence...')
+                            : (isZh ? '暂无今日计划。' : 'No practice plan loaded.')}
+                    </div>
+                )}
+            </div>
+
+            <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+                {isZh
+                    ? '路径依据本机学习记录生成；你也可以改选复习卡片或每日挑战。'
+                    : 'This expedition uses evidence stored on this device. Route choices change support and encounter type, not the meaning of mastery.'}
+            </p>
+
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                <button
+                    type="button"
+                    onClick={onOpenSrs}
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-purple-500/40 bg-purple-500/10 px-3 py-2 text-sm font-bold text-purple-400 hover:bg-purple-500/20"
+                >
+                    <Brain className="h-4 w-4" />
+                    {isZh ? '复习卡片' : 'SRS Review'}
+                </button>
+                <button
+                    type="button"
+                    onClick={onOpenDaily}
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-accent/40 bg-accent/10 px-3 py-2 text-sm font-bold text-accent hover:bg-accent/20"
+                >
+                    <Trophy className="h-4 w-4" />
+                    {isZh ? '每日挑战' : 'Daily Challenge'}
+                </button>
+            </div>
+        </motion.section>
+    );
+}
