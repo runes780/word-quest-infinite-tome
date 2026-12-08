@@ -459,6 +459,11 @@ export function BattleQuestionPanel({
                         isCorrect={isCorrect}
                         eliminatedOptions={eliminatedOptions}
                         onAnswer={onTypingAnswer}
+                        // P10 evidence honesty: showing the choices from free input is a clue, exactly like the
+                        // header hint. One use per question: never toggles an open hint back off.
+                        onRevealOptions={() => {
+                            if (!showHint) onToggleHint();
+                        }}
                     />
                 ) : sentenceBuildPayload ? (
                     <SentenceBuilderQuestion

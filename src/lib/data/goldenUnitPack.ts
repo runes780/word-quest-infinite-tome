@@ -23,6 +23,12 @@ import type { DistractorFeedbackMap } from './distractorFeedback';
  * tempted the learner (overgeneralized -ed on a shape-shifter, the present habit
  * form beside a past-time cue, `in` vs `at` before a clock time), so the repair
  * drawer coaches the exact misconception instead of repeating the generic rule.
+ *
+ * Mechanic-as-scaffold ladder (P10): `past-visited-spot-fix` / `past-went-spot-fix` opt into
+ * `allowFreeInput`, so a level-0 re-serve asks the learner to type the fix from memory (the
+ * choices stay one honest, hint-counting click away); at the default level 1 nothing changes.
+ * `past-visited-build` and `prep-at-build` carry `distractorTiles`, tense and preposition traps
+ * mixed into the pool at level <= 1 and hidden at level 2 (where the prefix lock scaffolds instead).
  */
 
 export const GOLDEN_UNIT_PACK_ID = 'golden-lost-clockwork-library';
@@ -80,7 +86,9 @@ const ITEMS: GoldenItem[] = [
         contextId: 'golden_past_visited_context_1',
         equivalenceGroup: 'equiv_past_regular_ed',
         gremlinId: 'clock-thief',
-        interactionPayload: { kind: 'spot-fix', tokens: ['Yesterday', 'Mia', 'visit', 'the', 'clockwork', 'library', '.'], bugIndex: 2, correctFix: 'visited', fixOptions: ['visited', 'visits', 'visit', 'visiting'], clueIndex: 0, gremlinId: 'clock-thief' },
+        // P10 free-production ladder: only at support level 0 does Step 2 become a typing box; the
+        // default level-1 pack play and the repair round (level 2) keep the choices exactly as before.
+        interactionPayload: { kind: 'spot-fix', tokens: ['Yesterday', 'Mia', 'visit', 'the', 'clockwork', 'library', '.'], bugIndex: 2, correctFix: 'visited', fixOptions: ['visited', 'visits', 'visit', 'visiting'], clueIndex: 0, gremlinId: 'clock-thief', allowFreeInput: true },
         distractorFeedback: {
             visits: { causeTag: 'tense_confusion', tip: 'Visits is the present habit form (Mia visits every day). Yesterday points to the past, so visit needs its -ed back.', tipZh: 'visits 是表示日常习惯的现在时（Mia visits every day）。Yesterday 指向过去，所以 visit 要把 -ed 加回去。' },
             visit: { causeTag: 'tense_confusion', tip: 'Visit is the base form, used after to or with I/you/we/they. Yesterday is a past-time clue, so the verb needs -ed.', tipZh: 'visit 是动词原形，用在 to 之后或 I/you/we/they 后面。Yesterday 是过去时间线索，动词要加 -ed。' },
@@ -125,7 +133,7 @@ const ITEMS: GoldenItem[] = [
         contextId: 'golden_past_went_context_1',
         equivalenceGroup: 'equiv_past_irregular_go_went',
         gremlinId: 'clock-thief',
-        interactionPayload: { kind: 'spot-fix', tokens: ['Yesterday', 'Mia', 'goed', 'up', 'the', 'clock', 'tower', 'stairs', '.'], bugIndex: 2, correctFix: 'went', fixOptions: ['went', 'goed', 'go', 'goes'], clueIndex: 0, gremlinId: 'clock-thief' },
+        interactionPayload: { kind: 'spot-fix', tokens: ['Yesterday', 'Mia', 'goed', 'up', 'the', 'clock', 'tower', 'stairs', '.'], bugIndex: 2, correctFix: 'went', fixOptions: ['went', 'goed', 'go', 'goes'], clueIndex: 0, gremlinId: 'clock-thief', allowFreeInput: true },
         distractorFeedback: {
             // The overgeneralization trap itself: -ed slapped onto a verb that shape-shifts instead.
             goed: { causeTag: 'distractor_trap', tip: 'Goed looks logical — you used the -ed rule! But go is a shape-shifter and never takes -ed. Its past form is a whole new word. Whisper it: go, went.', tipZh: 'goed 看起来很合理——你用上了 -ed 规则！但 go 是会变形的动词，从不加 -ed。它的过去式是一个全新的词。轻声读一读：go, went。' },
@@ -393,7 +401,10 @@ const ITEMS: GoldenItem[] = [
         contextId: 'golden_past_visited_context_3',
         equivalenceGroup: 'equiv_past_regular_ed',
         gremlinId: 'clock-thief',
-        interactionPayload: { kind: 'sentence-build', tiles: ['library', 'Mia', 'visited', 'the', 'Yesterday', '.'], correctOrder: ['Yesterday', 'Mia', 'visited', 'the', 'library', '.'], lockedPrefixCount: 1 }
+        // P10 distractor tile: at support level <= 1 the base form `visit` sits in the pool as a tense
+        // trap the learner must leave out (the Clock-Thief's own disguise); at level 2 it is hidden and
+        // the `Yesterday` starter is locked instead. `tiles` itself stays a permutation of `correctOrder`.
+        interactionPayload: { kind: 'sentence-build', tiles: ['library', 'Mia', 'visited', 'the', 'Yesterday', '.'], correctOrder: ['Yesterday', 'Mia', 'visited', 'the', 'library', '.'], lockedPrefixCount: 1, distractorTiles: ['visit'] }
     },
     {
         id: 'present-walks-build',
@@ -431,7 +442,10 @@ const ITEMS: GoldenItem[] = [
         contextId: 'golden_prep_at_context_2',
         equivalenceGroup: 'equiv_at_clock_time',
         gremlinId: 'signpost',
-        interactionPayload: { kind: 'sentence-build', tiles: ['nine', 'opens', 'The', 'at', 'library', 'o’clock', '.'], correctOrder: ['The', 'library', 'opens', 'at', 'nine', 'o’clock', '.'] }
+        // P10 distractor tiles: the Signpost's `in` / `on` join the pool as preposition traps, so the
+        // learner must discriminate clock-time `at` from month / day prepositions instead of using
+        // every tile. Two traps is the authored maximum.
+        interactionPayload: { kind: 'sentence-build', tiles: ['nine', 'opens', 'The', 'at', 'library', 'o’clock', '.'], correctOrder: ['The', 'library', 'opens', 'at', 'nine', 'o’clock', '.'], distractorTiles: ['in', 'on'] }
     },
 
     // --- Reviewed probes and transfer (6) -----------------------------------

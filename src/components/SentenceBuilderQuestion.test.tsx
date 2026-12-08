@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { SentenceBuilderQuestion, joinTiles } from './SentenceBuilderQuestion';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { SentenceBuilderQuestion, buildTilePool, joinTiles } from './SentenceBuilderQuestion';
 import { translations } from '@/lib/translations';
 import type { SentenceBuildPayload } from '@/lib/data/questionInteractions';
 
@@ -219,6 +219,194 @@ describe('SentenceBuilderQuestion', () => {
         );
         expect(screen.getByRole('group', { name: 'Your sentence' })).toHaveTextContent('Tap a word tile below to start.');
         expect(screen.getAllByTestId(/^sentence-tile-/)).toHaveLength(6);
+    });
+
+    // --- Mechanic-as-scaffold ladder: distractor tiles (P10) -------------------------
+    describe('distractor tiles (P10)', () => {
+        const trapped: SentenceBuildPayload = { ...payload, distractorTiles: ['visit'] };
+        // With traps present, tile ids are final pool positions rather than authored indices, so
+        // these tests address pool tiles by their accessible name.
+        const poolOf = () => within(screen.getByTestId('sentence-pool'));
+        const poolTile = (text: string) => poolOf().getByRole('button', { name: text });
+        const tap = (...texts: string[]) => texts.forEach((text) => fireEvent.click(poolTile(text)));
+
+        test('at support level 1 the trap tile joins the pool, indistinguishable from a real tile in the DOM', () => {
+            renderComponent({ payload: trapped });
+
+            const trap = poolTile('visit');
+            expect(trap).toBeInTheDocument();
+            expect(trap).toHaveAttribute('type', 'button');
+            expect(trap).not.toBeDisabled();
+            // Same id pattern, same markup, same classes: nothing in the DOM singles the trap out.
+            expect(trap.getAttribute('data-testid')).toMatch(/^sentence-tile-\d+$/);
+            expect(trap.hasAttribute('data-distractor')).toBe(false);
+            const real = poolTile('visited');
+            expect([...trap.attributes].map((attribute) => attribute.name).sort()).toEqual(
+                [...real.attributes].map((attribute) => attribute.name).sort()
+            );
+            expect(trap.className).toBe(real.className);
+            expect(screen.getAllByTestId(/^sentence-tile-/)).toHaveLength(7);
+        });
+
+        test('warns about the trap in words and shows a placed counter instead of the use-every-tile hint', () => {
+            renderComponent({ payload: trapped });
+
+            expect(screen.getByTestId('sentence-distractor-notice')).toHaveTextContent('Watch out: 1 extra trap word does not belong.');
+            expect(screen.getByTestId('sentence-placed-counter')).toHaveTextContent('0 / 6 words placed');
+            expect(screen.getByTestId('sentence-progress-hint')).toHaveTextContent('Place every word the sentence needs, then check it.');
+            expect(screen.queryByText('Use every tile to check your sentence.')).not.toBeInTheDocument();
+
+            tap('Yesterday', 'Mia', 'visited');
+            expect(screen.getByTestId('sentence-placed-counter')).toHaveTextContent('3 / 6 words placed');
+        });
+
+        test('leaving the trap out and placing the whole sentence reports correct=true', () => {
+            const { onAnswer } = renderComponent({ payload: trapped });
+
+            tap('Yesterday', 'Mia', 'visited', 'the', 'library', '.');
+            expect(poolTile('visit')).toBeInTheDocument();
+            expect(screen.getByTestId('sentence-placed-counter')).toHaveTextContent('6 / 6 words placed');
+            fireEvent.click(screen.getByTestId('sentence-submit'));
+
+            expect(onAnswer).toHaveBeenCalledTimes(1);
+            expect(onAnswer).toHaveBeenCalledWith(true, 'Yesterday Mia visited the library.');
+        });
+
+        test('placing the trap fills the tray at the sentence length, locks the pool, and submits an honest miss', () => {
+            const { onAnswer } = renderComponent({ payload: trapped });
+
+            tap('Yesterday', 'Mia', 'visit', 'visited', 'the', 'library');
+            // Six words are placed, so the tray is full even though the trap displaced a real word.
+            expect(screen.getByTestId('sentence-placed-counter')).toHaveTextContent('6 / 6 words placed');
+            expect(screen.getByTestId('sentence-progress-hint')).toHaveTextContent('Sentence full.');
+            expect(poolTile('.')).toBeDisabled();
+            expect(poolOf().queryByRole('button', { name: 'visit' })).not.toBeInTheDocument();
+            expect(screen.getByTestId('sentence-submit')).not.toBeDisabled();
+
+            fireEvent.click(screen.getByTestId('sentence-submit'));
+            expect(onAnswer).toHaveBeenCalledTimes(1);
+            expect(onAnswer).toHaveBeenCalledWith(false, 'Yesterday Mia visit visited the library');
+        });
+
+        test('removing the trap from the tray re-opens the pool so the sentence can be completed correctly', () => {
+            const { onAnswer } = renderComponent({ payload: trapped });
+
+            tap('Yesterday', 'visit', 'Mia', 'visited', 'the', 'library');
+            expect(poolTile('.')).toBeDisabled();
+
+            fireEvent.click(screen.getByRole('button', { name: 'Remove visit' }));
+            expect(screen.getByTestId('sentence-placed-counter')).toHaveTextContent('5 / 6 words placed');
+            expect(poolTile('visit')).toBeInTheDocument();
+            fireEvent.click(poolTile('.'));
+            expect(screen.getByTestId('sentence-submit')).not.toBeDisabled();
+            fireEvent.click(screen.getByTestId('sentence-submit'));
+
+            expect(onAnswer).toHaveBeenCalledWith(true, 'Yesterday Mia visited the library.');
+        });
+
+        test('two traps are announced together and render apart from each other, neither one last', () => {
+            renderComponent({ payload: { ...payload, distractorTiles: ['visit', 'visits'] } });
+
+            expect(screen.getByTestId('sentence-distractor-notice')).toHaveTextContent('Watch out: 2 extra trap words do not belong.');
+            const texts = screen.getAllByTestId(/^sentence-tile-/).map((tile) => tile.textContent);
+            expect(texts).toHaveLength(8);
+            const visitAt = texts.indexOf('visit');
+            const visitsAt = texts.indexOf('visits');
+            expect(Math.abs(visitAt - visitsAt)).toBeGreaterThan(1);
+            expect(Math.max(visitAt, visitsAt)).toBeLessThan(texts.length - 1);
+        });
+
+        test('at support level 2 (repair) the trap is hidden and the prefix lock is active instead', () => {
+            renderComponent({ payload: { ...trapped, lockedPrefixCount: 1 }, supportLevel: 2 });
+
+            expect(screen.queryByTestId('sentence-distractor-notice')).not.toBeInTheDocument();
+            expect(screen.queryByTestId('sentence-placed-counter')).not.toBeInTheDocument();
+            expect(screen.queryByRole('button', { name: 'visit' })).not.toBeInTheDocument();
+            expect(screen.getAllByTestId(/^sentence-tile-/)).toHaveLength(5);
+            const locked = screen.getByTestId('sentence-tray-4');
+            expect(locked).toHaveTextContent('Yesterday');
+            expect(locked).toBeDisabled();
+            expect(locked).toHaveAttribute('aria-label', 'Locked starter: Yesterday');
+            expect(screen.getByText('Use every tile to check your sentence.')).toBeInTheDocument();
+        });
+
+        test('resets the tray when the trap set changes underneath the same sentence', () => {
+            const { rerender } = renderComponent({ payload: trapped });
+            tap('Yesterday', 'visit');
+            rerender(
+                <SentenceBuilderQuestion
+                    payload={{ ...trapped, lockedPrefixCount: 1 }}
+                    t={translations.en}
+                    supportLevel={2}
+                    showResult={false}
+                    isCorrect={false}
+                    onAnswer={jest.fn()}
+                />
+            );
+            expect(screen.queryByRole('button', { name: 'Remove visit' })).not.toBeInTheDocument();
+            expect(screen.getByTestId('sentence-tray-4')).toHaveTextContent('Yesterday');
+            expect(screen.getAllByTestId(/^sentence-tile-/)).toHaveLength(5);
+        });
+
+        test('a trap that merely looks like a needed word is dropped at render time as a last guard', () => {
+            renderComponent({ payload: { ...payload, distractorTiles: ['Library'] } });
+            expect(screen.queryByTestId('sentence-distractor-notice')).not.toBeInTheDocument();
+            expect(screen.getAllByTestId(/^sentence-tile-/)).toHaveLength(6);
+        });
+
+        test('renders the trap notice and counter in Chinese for zh learners', () => {
+            render(
+                <SentenceBuilderQuestion
+                    payload={trapped}
+                    t={translations.zh as unknown as (typeof translations)['en']}
+                    supportLevel={1}
+                    showResult={false}
+                    isCorrect={false}
+                    onAnswer={jest.fn()}
+                />
+            );
+            expect(screen.getByTestId('sentence-distractor-notice')).toHaveTextContent('注意：有 1 个干扰词块不需要放进去。');
+            expect(screen.getByTestId('sentence-placed-counter')).toHaveTextContent('已放置 0 / 6 个词块');
+        });
+    });
+});
+
+describe('buildTilePool', () => {
+    const tiles = ['library', 'Mia', 'visited', 'the', 'Yesterday', '.'];
+
+    test('with no traps it is exactly the authored order with authored ids', () => {
+        expect(buildTilePool(tiles, [])).toEqual(tiles.map((text, id) => ({ id, text, isDistractor: false })));
+    });
+
+    test('keeps every authored tile in order, flags exactly the traps, and is stable across calls', () => {
+        const pool = buildTilePool(tiles, ['visit', 'visits']);
+        expect(pool.filter((tile) => !tile.isDistractor).map((tile) => tile.text)).toEqual(tiles);
+        expect(pool.filter((tile) => tile.isDistractor).map((tile) => tile.text)).toEqual(['visit', 'visits']);
+        expect(pool.map((tile) => tile.id)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+        expect(buildTilePool(tiles, ['visit', 'visits'])).toEqual(pool);
+    });
+
+    test('a trap is not simply appended, two traps are never adjacent, and ids still say nothing about which tile is the trap', () => {
+        const traps = ['visit', 'visits', 'goed', 'walk', 'in', 'on', 'seed', 'readed', 'go', 'see', 'under', 'at'];
+        const lastCount = traps.filter((trap) => {
+            const pool = buildTilePool(tiles, [trap]);
+            return pool[pool.length - 1].isDistractor;
+        }).length;
+        // Some texts may legitimately hash to the final slot, but never all of them.
+        expect(lastCount).toBeLessThan(traps.length);
+        expect(lastCount).toBeGreaterThan(0);
+
+        traps.forEach((first) => {
+            traps.forEach((second) => {
+                if (first === second) return;
+                const pool = buildTilePool(tiles, [first, second]);
+                const positions = pool.map((tile, index) => (tile.isDistractor ? index : -1)).filter((index) => index >= 0);
+                expect(positions).toHaveLength(2);
+                expect(Math.abs(positions[0] - positions[1])).toBeGreaterThan(1);
+                // Ids are final positions for every tile alike, traps included.
+                pool.forEach((tile, index) => expect(tile.id).toBe(index));
+            });
+        });
     });
 });
 

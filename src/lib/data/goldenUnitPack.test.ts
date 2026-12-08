@@ -6,7 +6,7 @@ import {
     goldenUnitPackMonsters
 } from './goldenUnitPack';
 import { MAX_UNIT_PACK_JSON_CHARS, parseUnitPackJson, validateUnitPack } from './unitPack';
-import type { SpotFixPayload } from './questionInteractions';
+import type { SentenceBuildPayload, SpotFixPayload } from './questionInteractions';
 import { LEARNING_OBJECTIVES } from './learningObjectives';
 import { GRAMMAR_FORM_OBJECTIVE_IDS, questionStemLeaksAnswer } from './controlledContentPack';
 import { evaluateGeneratedQuestion } from './generatedContentEval';
@@ -403,6 +403,79 @@ describe('golden upper-primary unit pack', () => {
                 const monster = monstersById.get(item.id)!;
                 expect(evaluateGeneratedQuestion(monster, {}).automatedPass).toBe(true);
             });
+        });
+    });
+
+    // --- Mechanic-as-scaffold ladder (P10) ----------------------------------------
+    describe('mechanic-as-scaffold ladder authoring (P10)', () => {
+        const monstersById = new Map(goldenUnitPackMonsters().map((monster) => [(monster as { packItemId: string }).packItemId, monster]));
+
+        test('the regular and irregular past spot-fix items opt into L0 free input, and nothing else does', () => {
+            const spotFixIds = GOLDEN_UNIT_PACK.items
+                .filter((item) => item.interactionPayload?.kind === 'spot-fix')
+                .map((item) => item.id);
+            const freeInputIds = spotFixIds.filter((id) => (goldenItem(id).interactionPayload as SpotFixPayload).allowFreeInput === true);
+            expect(freeInputIds.sort()).toEqual(['past-visited-spot-fix', 'past-went-spot-fix']);
+
+            // The flag is inert on every path the pack actually plays at level 1 or 2: it only rides along.
+            spotFixIds.forEach((id) => {
+                const item = goldenItem(id);
+                expect(item.supportLevel).toBe(1);
+                const payload = item.interactionPayload as SpotFixPayload;
+                // A typed trap must still meet its authored coaching, so the fix options are the stem options.
+                expect([...payload.fixOptions].sort()).toEqual([...item.options].sort());
+                expect(payload.fixOptions).toContain(payload.correctFix);
+            });
+            const went = monstersById.get('past-went-spot-fix')!;
+            expect(applyLearningMetadataForSource(went, 'battle').interactionPayload).toEqual(went.interactionPayload);
+            expect((applyLearningMetadataForSource(went, 'battle').interactionPayload as SpotFixPayload).allowFreeInput).toBe(true);
+            // The immediate repair runs at support level 2, so it keeps the choices scaffold, never the typing box.
+            const repair = buildImmediateRepairQuestion(went, 'goed', 1);
+            expect(repair.supportLevel).toBeGreaterThanOrEqual(2);
+            expect(repair.interactionPayload).toEqual(went.interactionPayload);
+        });
+
+        test('two sentence builders carry 1..2 trap tiles that never collide with the words the sentence needs', () => {
+            const builds = GOLDEN_UNIT_PACK.items.filter((item) => item.interactionPayload?.kind === 'sentence-build');
+            const trapped = builds.filter((item) => (item.interactionPayload as SentenceBuildPayload).distractorTiles !== undefined);
+            expect(trapped.map((item) => item.id).sort()).toEqual(['past-visited-build', 'prep-at-build']);
+
+            builds.forEach((item) => {
+                const payload = item.interactionPayload as SentenceBuildPayload;
+                // The backwards-compatibility contract: `tiles` is still an exact permutation of `correctOrder`.
+                expect([...payload.tiles].sort()).toEqual([...payload.correctOrder].sort());
+            });
+
+            trapped.forEach((item) => {
+                const payload = item.interactionPayload as SentenceBuildPayload;
+                const traps = payload.distractorTiles ?? [];
+                expect(traps.length).toBeGreaterThanOrEqual(1);
+                expect(traps.length).toBeLessThanOrEqual(2);
+                const needed = new Set(payload.correctOrder.map((word) => word.toLowerCase()));
+                // Every trap is a reviewed distractor of the same construct: the family's Spot & Fix
+                // item offers it (and coaches it), so the trap is a real misconception, never a random word.
+                const sibling = GOLDEN_UNIT_PACK.items.find((entry) =>
+                    entry.id !== item.id
+                    && entry.equivalenceGroup === item.equivalenceGroup
+                    && entry.interactionPayload?.kind === 'spot-fix'
+                );
+                expect(sibling).toBeTruthy();
+                const reviewedDistractors = new Set(((sibling!.interactionPayload as SpotFixPayload).fixOptions).map((option) => option.toLowerCase()));
+                traps.forEach((trap) => {
+                    expect(needed.has(trap.toLowerCase())).toBe(false);
+                    expect(reviewedDistractors.has(trap.toLowerCase())).toBe(true);
+                    expect(lookupDistractorFeedback(sibling!.distractorFeedback, trap, 'en')).not.toBeNull();
+                });
+            });
+
+            expect((goldenItem('past-visited-build').interactionPayload as SentenceBuildPayload).distractorTiles).toEqual(['visit']);
+            expect((goldenItem('prep-at-build').interactionPayload as SentenceBuildPayload).distractorTiles).toEqual(['in', 'on']);
+            // Traps survive the store pipeline sanitizer and the JSON round trip verbatim.
+            const built = monstersById.get('prep-at-build')!;
+            expect(applyLearningMetadataForSource(built, 'battle').interactionPayload).toEqual(built.interactionPayload);
+            expect(parseUnitPackJson(GOLDEN_UNIT_PACK_JSON).pack?.items.find((item) => item.id === 'past-visited-build')?.interactionPayload).toEqual(
+                goldenItem('past-visited-build').interactionPayload
+            );
         });
     });
 });

@@ -2,7 +2,7 @@
 
 import { useId, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Check, Lock, Undo2, XCircle } from 'lucide-react';
+import { Check, Lock, TriangleAlert, Undo2, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { translations } from '@/lib/translations';
 import { tileSequencesMatch, type SentenceBuildPayload } from '@/lib/data/questionInteractions';
@@ -10,7 +10,12 @@ import { tileSequencesMatch, type SentenceBuildPayload } from '@/lib/data/questi
 interface SentenceBuildPayloadProps {
     payload: SentenceBuildPayload;
     t: (typeof translations)['en'];
-    /** When >= 2, the first `lockedPrefixCount ?? 1` target tiles are pre-placed and locked in the tray. */
+    /**
+     * Mechanic-as-scaffold ladder (P10). `>= 2`: the first `lockedPrefixCount ?? 1` target tiles
+     * are pre-placed and locked in the tray and any `distractorTiles` are hidden (repair keeps
+     * the prefix scaffold). `<= 1` or omitted: nothing is locked and the trap tiles join the pool,
+     * so the learner has to leave them out instead of clicking every word.
+     */
     supportLevel?: number;
     showResult: boolean;
     /** The store's verdict, so the component stays consistent with the feedback drawer. */
@@ -20,9 +25,15 @@ interface SentenceBuildPayloadProps {
 }
 
 interface TileInstance {
-    /** Index into the authored `tiles` array; keeps duplicate words distinct. */
+    /**
+     * Stable identity within the displayed pool. It equals the authored `tiles` index when no
+     * trap tile is present; otherwise it is the final pool position, so ids never tell a
+     * learner (or a tool) which tile is a trap.
+     */
     id: number;
     text: string;
+    /** Internal only. Never rendered as an attribute or class: the DOM must not give traps away. */
+    isDistractor: boolean;
 }
 
 const PUNCTUATION_LEADING_REGEX = /^[.,!?;:]/;
@@ -33,6 +44,37 @@ export function joinTiles(tiles: readonly string[]): string {
         if (!sentence) return tile;
         return PUNCTUATION_LEADING_REGEX.test(tile) ? `${sentence}${tile}` : `${sentence} ${tile}`;
     }, '');
+}
+
+/** Deterministic 32-bit FNV-1a hash of the tile text: identical on every render and machine. */
+function tileHash(text: string): number {
+    let hash = 0x811c9dc5;
+    for (let index = 0; index < text.length; index += 1) {
+        hash ^= text.charCodeAt(index);
+        hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    return hash >>> 0;
+}
+
+/**
+ * The displayed pool (P10): the authored tiles plus each active trap tile, slotted at a position
+ * derived from its own text. A trap is therefore never simply appended (position never gives it
+ * away) and yet the order is the same on every render. Two traps never sit side by side, which
+ * would read as "the two odd ones out". With no traps this is exactly the authored order with
+ * authored ids, so existing packs render precisely as before.
+ */
+export function buildTilePool(tiles: readonly string[], distractors: readonly string[]): TileInstance[] {
+    const pool: TileInstance[] = tiles.map((text) => ({ id: -1, text: text.trim(), isDistractor: false }));
+    distractors.forEach((text) => {
+        const trap: TileInstance = { id: -1, text: text.trim(), isDistractor: true };
+        let slot = tileHash(trap.text) % (pool.length + 1);
+        // Step forward (wrapping) until the trap is not next to one already placed.
+        for (let step = 0; step <= pool.length && pool.some((tile, index) => tile.isDistractor && Math.abs(index - slot) <= 1); step += 1) {
+            slot = (slot + 1) % (pool.length + 1);
+        }
+        pool.splice(slot, 0, trap);
+    });
+    return pool.map((tile, id) => ({ ...tile, id }));
 }
 
 /**
@@ -53,19 +95,28 @@ export function SentenceBuilderQuestion({
     const reduceMotion = useReducedMotion();
     const trayId = useId();
     const poolId = useId();
-    const payloadKey = `${payload.tiles.join('\u0001')}\u0002${payload.correctOrder.join('\u0001')}`;
+    const highSupport = supportLevel !== undefined && supportLevel >= 2;
+    // Trap tiles are authored to differ from every needed word (the validator enforces it); the
+    // look-alike guard only keeps a hand-edited payload from ever confusing a trap with a real tile.
+    const distractors = (highSupport ? [] : (payload.distractorTiles ?? [])).filter(
+        (trap) => !payload.correctOrder.some((word) => word.trim().toLowerCase() === trap.trim().toLowerCase())
+    );
+    const hasTraps = distractors.length > 0;
+    const payloadKey = `${payload.tiles.join('\u0001')}\u0002${payload.correctOrder.join('\u0001')}\u0002${distractors.join('\u0001')}`;
 
-    const lockedCount = supportLevel !== undefined && supportLevel >= 2 ? (payload.lockedPrefixCount ?? 1) : 0;
+    const poolTiles = buildTilePool(payload.tiles, distractors);
 
-    // Pre-place the locked starter by consuming the first matching tile instance for each prefix word.
+    const lockedCount = highSupport ? (payload.lockedPrefixCount ?? 1) : 0;
+
+    // Pre-place the locked starter by consuming the first matching real tile instance for each prefix word.
     const initialTray: TileInstance[] = [];
     const consumed = new Set<number>();
     for (let index = 0; index < lockedCount && index < payload.correctOrder.length; index += 1) {
-        const target = payload.correctOrder[index];
-        const matchAt = payload.tiles.findIndex((tile, tileIndex) => tile.trim() === target.trim() && !consumed.has(tileIndex));
-        if (matchAt === -1) break;
-        consumed.add(matchAt);
-        initialTray.push({ id: matchAt, text: payload.tiles[matchAt].trim() });
+        const target = payload.correctOrder[index].trim();
+        const match = poolTiles.find((tile) => !tile.isDistractor && !consumed.has(tile.id) && tile.text === target);
+        if (!match) break;
+        consumed.add(match.id);
+        initialTray.push(match);
     }
 
     const [tray, setTray] = useState<TileInstance[]>(initialTray);
@@ -81,17 +132,25 @@ export function SentenceBuilderQuestion({
 
     const lockedIds = new Set(initialTray.map((tile) => tile.id));
     const placedIds = new Set(tray.map((tile) => tile.id));
-    const pool: TileInstance[] = payload.tiles
-        .map((text, id) => ({ id, text: text.trim() }))
-        .filter((tile) => !placedIds.has(tile.id));
-    const complete = tray.length === payload.tiles.length;
+    const pool: TileInstance[] = poolTiles.filter((tile) => !placedIds.has(tile.id));
+    // The sentence needs exactly `correctOrder.length` words; with traps in the pool the tray is
+    // capped there, so a full tray plus leftover tiles means "one of these does not belong".
+    const capacity = payload.correctOrder.length;
+    const trayFull = tray.length >= capacity;
+    const complete = tray.length === capacity;
     const answered = submitted !== null;
     const locked = showResult || answered;
     const assembled = tray.map((tile) => tile.text);
+    const trapNotice = hasTraps
+        ? (distractors.length === 1 ? copy.distractorNoticeOne : copy.distractorNoticeMany).replace('{count}', String(distractors.length))
+        : null;
+    const placedCounter = copy.placedCounter
+        .replace('{placed}', String(tray.length))
+        .replace('{total}', String(capacity));
 
     const placeTile = (tile: TileInstance) => {
         if (locked || placedIds.has(tile.id)) return;
-        setTray((previous) => [...previous, tile]);
+        setTray((previous) => (previous.length >= capacity ? previous : [...previous, tile]));
     };
 
     const removeTile = (tile: TileInstance) => {
@@ -124,6 +183,16 @@ export function SentenceBuilderQuestion({
             <div className="rounded-2xl border-2 border-sky-500/20 bg-sky-500/5 p-4">
                 <p className="text-xs font-black uppercase tracking-wide text-sky-700 dark:text-sky-300">{copy.title}</p>
                 <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{copy.instruction}</p>
+
+                {trapNotice && (
+                    <p
+                        className="mt-2 flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-bold leading-relaxed text-amber-800 dark:text-amber-300"
+                        data-testid="sentence-distractor-notice"
+                    >
+                        <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>{trapNotice}</span>
+                    </p>
+                )}
 
                 {/* Tray */}
                 <div
@@ -161,7 +230,7 @@ export function SentenceBuilderQuestion({
                     })}
                 </div>
 
-                {/* Pool */}
+                {/* Pool: trap tiles render exactly like real tiles, with no distinguishing attribute. */}
                 <div id={poolId} role="group" aria-label={copy.poolLabel} data-testid="sentence-pool" className="mt-3 flex flex-wrap gap-2">
                     {pool.map((tile) => (
                         <button
@@ -169,8 +238,11 @@ export function SentenceBuilderQuestion({
                             type="button"
                             data-testid={`sentence-tile-${tile.id}`}
                             onClick={() => placeTile(tile)}
-                            disabled={locked}
-                            className="min-h-[44px] min-w-[44px] rounded-xl border-2 border-border bg-card px-4 py-2 text-base font-semibold transition-colors hover:border-sky-500 hover:bg-sky-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 disabled:cursor-default"
+                            disabled={locked || trayFull}
+                            className={cn(
+                                'min-h-[44px] min-w-[44px] rounded-xl border-2 border-border bg-card px-4 py-2 text-base font-semibold transition-colors hover:border-sky-500 hover:bg-sky-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 disabled:cursor-default',
+                                trayFull && !locked && 'opacity-60'
+                            )}
                         >
                             {tile.text}
                         </button>
@@ -199,7 +271,15 @@ export function SentenceBuilderQuestion({
                             <Check className="h-4 w-4" aria-hidden="true" />
                             {copy.submit}
                         </button>
-                        {!complete && <p className="text-xs text-muted-foreground">{copy.submitHint}</p>}
+                        {hasTraps ? (
+                            <p className="text-xs text-muted-foreground">
+                                <span aria-live="polite" aria-atomic="true" data-testid="sentence-placed-counter">{placedCounter}</span>
+                                {' · '}
+                                <span data-testid="sentence-progress-hint">{trayFull ? copy.trayFullHint : copy.trapSubmitHint}</span>
+                            </p>
+                        ) : (
+                            !complete && <p className="text-xs text-muted-foreground">{copy.submitHint}</p>
+                        )}
                     </div>
                 )}
             </div>

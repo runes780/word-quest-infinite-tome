@@ -2,20 +2,23 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from 'playwright/test';
 
 /**
- * Pedagogy & Joy V2 — Wave 1 end-to-end browser spec (P01–P09).
+ * Pedagogy & Joy V2 — browser spec (P01–P10).
  *
- * Two real-browser flows lock in every Wave 1 breakthrough against the production build,
- * on a phone, with NO API key and zero provider traffic:
+ * Three real-browser flows lock in the waves against the production build, on a phone,
+ * with NO API key and zero provider traffic:
  *
  *   Flow 1 · M2 Strategy Pouch honesty + the independent-strategy win + the zero-error
  *            Silver Seal (P01 fairness, P05/P06 tools, P02 irregular-verb guard).
  *   Flow 2 · Diagnostic distractor coaching + immediate repair + the Twin Verification
  *            Check + the Restored Storybook Chapter on the Mission Report (P03, P04,
  *            P07, P08), played on the built-in Golden Storybook Pack.
+ *   Flow 3 · Mechanic-as-scaffold ladder (P10): trap tiles in Sentence Builder and the
+ *            L0 free-typing Spot & Fix, at 375px in light AND dark theme.
  *
- * Evidence honesty is the spine of both flows: an answer given after opening a tool or a
- * hint is persisted as `hintUsed` + `supported`, and only an answer given with the pouch
- * shut and the hint closed on an unscaffolded item is ever `independent`.
+ * Evidence honesty is the spine of every flow: an answer given after opening a tool or a
+ * hint (including "Show choices" from free typing) is persisted as `hintUsed` + `supported`,
+ * and only an answer given with the pouch shut and the hint closed on an unscaffolded item is
+ * ever `independent`.
  */
 
 const AI_HOST_REGEX = /openrouter\.ai|api\.deepseek\.com|api\.openai\.com|anthropic\.com|generativelanguage\.googleapis|googleapis\.com\/.*\ai\b/i;
@@ -200,31 +203,149 @@ const STRATEGY_PACK_JSON = JSON.stringify({
 });
 
 // ---------------------------------------------------------------------------
+// Flow 3 pack (P10)
+// ---------------------------------------------------------------------------
+
+/**
+ * A three-item synthetic pack for the mechanic-as-scaffold ladder. Session order is the
+ * authored order (one item per family; the scarcest mechanic is drawn first):
+ *
+ *   Q1 `l1-prep-at-traps`  sentence-build, level 1, traps `in` / `on`   -> independent
+ *   Q2 `l0-went-typed`     spot-fix, level 0, typed from memory          -> independent
+ *   Q3 `l0-saw-revealed`   spot-fix, level 0, "Show choices" first      -> supported (hintUsed)
+ *
+ * Q1 sits on `preposition_place_time` so the hint-dependence step Q3 triggers on
+ * `past_tense_basic` can never raise Q1 to level 2 (where the traps would be hidden).
+ */
+const LADDER_PACK_JSON = JSON.stringify({
+    format: 'word-quest-unit-pack',
+    version: 1,
+    packId: 'p10-mechanic-ladder-pack',
+    title: 'The Clockwork Ladder',
+    description: 'Synthetic pack for the Pedagogy V2 mechanic-as-scaffold ladder browser flow.',
+    gradeBand: 'upper-primary',
+    reviewerStatus: 'system-reviewed',
+    createdAt: '2026-12-08T00:00:00.000Z',
+    items: [
+        {
+            id: 'l1-prep-at-traps',
+            type: 'grammar',
+            question: 'Choose the sentence that is built correctly. Think about clock times.',
+            options: ['The library opens at nine o’clock.', 'The library opens in nine o’clock.', 'At nine o’clock the library opens.', 'The library opens on nine o’clock.'],
+            correctIndex: 0,
+            correctAnswer: 'The library opens at nine o’clock.',
+            explanation: 'Use at before a clock time such as nine o’clock.',
+            hint: 'Think about clock times.',
+            skillTag: 'preposition_time:at',
+            difficulty: 'medium',
+            questionMode: 'typing',
+            learningObjectiveId: 'preposition_place_time',
+            assessmentRole: 'practice',
+            supportLevel: 1,
+            sourceContextSpan: 'The library opens at nine o’clock.',
+            itemFamilyId: 'family_preposition_clock_at',
+            contextId: 'p10_prep_at_context_1',
+            equivalenceGroup: 'equiv_at_clock_time',
+            gremlinId: 'signpost',
+            interactionPayload: {
+                kind: 'sentence-build',
+                tiles: ['nine', 'opens', 'The', 'at', 'library', 'o’clock', '.'],
+                correctOrder: ['The', 'library', 'opens', 'at', 'nine', 'o’clock', '.'],
+                distractorTiles: ['in', 'on']
+            }
+        },
+        {
+            id: 'l0-went-typed',
+            type: 'grammar',
+            question: 'Yesterday, Mia ___ (go) up the clock tower stairs. Choose the correct past-tense verb.',
+            options: ['went', 'go', 'goes', 'goed'],
+            correctIndex: 0,
+            correctAnswer: 'went',
+            explanation: 'Yesterday signals the past. Go is a shape-shifting irregular verb, so its past form is went, never goed.',
+            hint: 'Find the past-time word first. This verb does not take -ed.',
+            skillTag: 'past_tense:irregular_went',
+            difficulty: 'medium',
+            questionMode: 'typing',
+            learningObjectiveId: 'past_tense_basic',
+            assessmentRole: 'practice',
+            supportLevel: 0,
+            sourceContextSpan: 'Yesterday, Mia went up the clock tower stairs.',
+            itemFamilyId: 'family_past_irregular_went',
+            contextId: 'p10_went_context_1',
+            equivalenceGroup: 'equiv_past_irregular_go_went',
+            gremlinId: 'clock-thief',
+            interactionPayload: {
+                kind: 'spot-fix',
+                tokens: ['Yesterday', 'Mia', 'goed', 'up', 'the', 'clock', 'tower', 'stairs', '.'],
+                bugIndex: 2,
+                correctFix: 'went',
+                fixOptions: ['went', 'goed', 'go', 'goes'],
+                clueIndex: 0,
+                gremlinId: 'clock-thief',
+                allowFreeInput: true
+            }
+        },
+        {
+            id: 'l0-saw-revealed',
+            type: 'grammar',
+            question: 'Last night, Leo ___ (see) a glowing owl near the shelves. Choose the correct past-tense verb.',
+            options: ['saw', 'see', 'sees', 'seed'],
+            correctIndex: 0,
+            correctAnswer: 'saw',
+            explanation: 'Last night signals the past. See is a shape-shifting irregular verb, so its past form is saw, never seed.',
+            hint: 'Find the past-time word first. This verb does not take -ed.',
+            skillTag: 'past_tense:irregular_saw',
+            difficulty: 'medium',
+            questionMode: 'typing',
+            learningObjectiveId: 'past_tense_basic',
+            assessmentRole: 'practice',
+            supportLevel: 0,
+            sourceContextSpan: 'Last night, Leo saw a glowing owl near the shelves.',
+            itemFamilyId: 'family_past_irregular_saw',
+            contextId: 'p10_saw_context_1',
+            equivalenceGroup: 'equiv_past_irregular_see_saw',
+            gremlinId: 'clock-thief',
+            interactionPayload: {
+                kind: 'spot-fix',
+                tokens: ['Last', 'night', 'Leo', 'seed', 'a', 'glowing', 'owl', 'near', 'the', 'shelves', '.'],
+                bugIndex: 3,
+                correctFix: 'saw',
+                fixOptions: ['saw', 'seed', 'see', 'sees'],
+                clueIndex: 1,
+                gremlinId: 'clock-thief',
+                allowFreeInput: true
+            }
+        }
+    ]
+});
+
+// ---------------------------------------------------------------------------
 // Harness helpers (same conventions as edtech-joy-studio.spec.ts)
 // ---------------------------------------------------------------------------
 
-async function coldStartMobile(page: Page) {
+async function coldStartMobile(page: Page, options: { width?: number; theme?: 'light' | 'dark' } = {}) {
+    const { width = 390, theme = 'light' } = options;
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.addInitScript(() => {
+    await page.addInitScript((themeName) => {
         localStorage.setItem('word-quest-settings', JSON.stringify({
             state: {
                 apiKey: '',
                 apiProvider: 'deepseek',
                 model: 'deepseek-v4-flash',
                 language: 'en',
-                theme: 'light',
+                theme: themeName,
                 soundEnabled: false,
                 ttsEnabled: false
             },
             version: 1
         }));
-    });
+    }, theme);
     const aiRequests: string[] = [];
     page.on('request', (request) => {
         if (AI_HOST_REGEX.test(request.url())) aiRequests.push(request.url());
     });
     await page.route(AI_HOST_REGEX, (route) => route.abort());
-    await page.setViewportSize({ width: 390, height: 812 });
+    await page.setViewportSize({ width, height: 812 });
     await page.goto('/demo');
     await expect(page.getByRole('heading', { name: 'Local practice is ready' })).toBeVisible();
     return aiRequests;
@@ -830,4 +951,148 @@ test('Flow 2 · distractor coaching, immediate repair, the Twin Verification Che
     await expectNoSeriousAxeViolations(page, 'mission report with the fully restored storybook chapter');
 
     expect(aiRequests).toEqual([]);
+});
+
+// ---------------------------------------------------------------------------
+// Flow 3
+// ---------------------------------------------------------------------------
+
+test('Flow 3 · Mechanic-as-scaffold ladder: trap tiles in Sentence Builder and L0 free typing in Spot & Fix at 375px, light and dark (P10)', async ({ page, browser }) => {
+    test.setTimeout(180_000);
+    const aiRequests = await coldStartMobile(page, { width: 375 });
+    await page.getByRole('button', { name: 'Import Unit Pack (.wqpack.json)' }).waitFor();
+    await page.getByTestId('pack-file-input').setInputFiles({
+        name: 'ladder.wqpack.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(LADDER_PACK_JSON)
+    });
+
+    // ---- Q1 · Sentence Builder at support level 1: the Signpost's two traps sit in the pool --------
+    await expect(page.getByTestId('sentence-build')).toBeVisible();
+    await expectStorybookPackHud(page, 'The Clockwork Ladder');
+    await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 1 / 3');
+    await expect(page.getByTestId('sentence-distractor-notice')).toHaveText('Watch out: 2 extra trap words do not belong.');
+    await expect(page.getByTestId('sentence-placed-counter')).toHaveText('0 / 7 words placed');
+    // Nine tiles for a seven-word sentence, and nothing in the DOM marks which two are the traps.
+    const tiles = page.locator('[data-testid^="sentence-tile-"]');
+    await expect(tiles).toHaveCount(9);
+    await expect(page.locator('[data-distractor], [data-trap]')).toHaveCount(0);
+    await expectTouchTargetsAtLeast44(page, '[data-testid^="sentence-tile-"]');
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'Sentence Builder with two trap tiles (light, 375px)');
+
+    const pool = page.getByTestId('sentence-pool');
+    const tap = (word: string) => pool.getByRole('button', { name: word, exact: true }).click();
+    // Fall for the trap on purpose: the tray fills at seven words, the real full stop is locked out,
+    // and the hint says the sentence is full without ever saying which word is the trap.
+    for (const word of ['in', 'The', 'library', 'opens', 'at', 'nine', 'o’clock']) await tap(word);
+    await expect(page.getByTestId('sentence-placed-counter')).toHaveText('7 / 7 words placed');
+    await expect(page.getByTestId('sentence-progress-hint')).toContainText('Sentence full');
+    await expect(pool.getByRole('button', { name: '.', exact: true })).toBeDisabled();
+    await expect(pool.getByRole('button', { name: 'on', exact: true })).toBeDisabled();
+    await expect(page.getByTestId('sentence-submit')).toBeEnabled();
+    await expectNoHorizontalOverflow(page);
+    // Take the trap back out: the pool re-opens and the real word goes in.
+    await page.getByRole('button', { name: 'Remove in' }).click();
+    await expect(page.getByTestId('sentence-placed-counter')).toHaveText('6 / 7 words placed');
+    await expect(pool.getByRole('button', { name: 'in', exact: true })).toBeEnabled();
+    await tap('.');
+    await expect(page.getByTestId('sentence-submit')).toBeEnabled();
+    await expectTouchTargetsAtLeast44(page, '[data-testid="sentence-submit"], [data-testid="sentence-undo"]');
+    await page.getByTestId('sentence-submit').click();
+    await expectCorrectDrawerThenContinue(page);
+
+    // ---- Q2 · Spot & Fix at support level 0: type the fix from memory, Enter submits -----------------
+    await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 2 / 3');
+    await expect(page.getByTestId('battle-question-stem')).toContainText('Yesterday, Mia');
+    await expect(page.getByTestId('spot-fix')).toBeVisible();
+    await expect(page.getByTestId('spot-free-input')).toHaveCount(0);
+    await expectTouchTargetsAtLeast44(page, '[data-testid^="spot-token-"]');
+    await page.getByTestId('spot-token-2').click();
+    const freeInput = page.getByTestId('spot-free-input');
+    await expect(freeInput).toBeVisible();
+    await expect(freeInput).toBeFocused();
+    await expect(page.getByTestId('spot-fix-options')).toHaveCount(0);
+    await expect(page.getByTestId('spot-free-submit')).toBeDisabled();
+    await expect(page.getByTestId('spot-reveal-options')).toHaveText('Show choices (counts as a clue)');
+    await expectTouchTargetsAtLeast44(page, '[data-testid="spot-free-input"], [data-testid="spot-free-submit"], [data-testid="spot-reveal-options"]');
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'L0 free-typing Spot & Fix (light, 375px)');
+    // Nothing opened, nothing revealed: honest independent evidence at support level 0.
+    await freeInput.fill('went');
+    await freeInput.press('Enter');
+    await expect(correctDrawer(page)).toBeVisible();
+    await expect(praise(page)).toBeVisible();
+    await expectCorrectDrawerThenContinue(page);
+
+    // ---- Q3 · the same rung, but the learner asks for the choices: an honest clue -------------------
+    await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 3 / 3');
+    await expect(page.getByTestId('battle-question-stem')).toContainText('Last night, Leo');
+    await page.getByTestId('spot-token-3').click();
+    await expect(page.getByTestId('spot-free-input')).toBeVisible();
+    await page.getByTestId('spot-reveal-options').click();
+    // The choices are ordinary fix options now, the typing box and the reveal button are gone (so the
+    // clue can only ever count once), and the standard hint banner is the system's own record of it.
+    await expect(page.getByTestId('spot-fix-options')).toBeVisible();
+    await expect(page.getByTestId('spot-free-input')).toHaveCount(0);
+    await expect(page.getByTestId('spot-reveal-options')).toHaveCount(0);
+    await expect(page.getByText('This verb does not take -ed.')).toBeVisible();
+    await expect(page.getByTestId('spot-options-revealed-note')).toContainText('counts as a guided clue');
+    await expectTouchTargetsAtLeast44(page, '[data-testid^="spot-option-"]');
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'L0 Spot & Fix after revealing the choices (light, 375px)');
+    await page.getByTestId('spot-option-saw').click();
+    await expect(correctDrawer(page)).toBeVisible();
+    await expect(praise(page)).toHaveCount(0);
+    await expectCorrectDrawerThenContinue(page);
+
+    // ---- Persisted evidence: honest at every rung of the ladder --------------------------------------
+    await waitForAnswerEventCount(page, 3);
+    const answers = await readAnswerEvents(page);
+    expect(answers).toHaveLength(3);
+    expect(answers.map((row) => row.itemFamilyId)).toEqual([
+        'family_preposition_clock_at',
+        'family_past_irregular_went',
+        'family_past_irregular_saw'
+    ]);
+    expect(answers.every((row) => row.result === 'correct')).toBe(true);
+    // Leaving both traps out of a level-1 sentence is an independent win.
+    expect(answers[0]).toMatchObject({ evidenceStrength: 'independent', hintUsed: false, supportLevel: 1 });
+    // Producing the fix from memory at level 0 is independent evidence too.
+    expect(answers[1]).toMatchObject({ evidenceStrength: 'independent', hintUsed: false, supportLevel: 0 });
+    // Revealing the choices from free typing is a clue: supported, hintUsed, and no strategy involved.
+    expect(answers[2]).toMatchObject({ evidenceStrength: 'supported', hintUsed: true, supportLevel: 0 });
+    expect(answers[2].strategyUsed ?? null).toBeNull();
+    expect(JSON.stringify(answers)).not.toMatch(/apiKey|openrouter|sk-/i);
+    expect(aiRequests).toEqual([]);
+
+    // ---- Dark theme: both new surfaces pass the same WCAG AA gate --------------------------------------
+    // (axe only analyses pages that belong to an explicit browser context.)
+    const darkContext = await browser.newContext({ viewport: { width: 375, height: 812 } });
+    const dark = await darkContext.newPage();
+    const darkAiRequests = await coldStartMobile(dark, { width: 375, theme: 'dark' });
+    await expect(dark.locator('html')).toHaveClass(/dark/);
+    await dark.getByRole('button', { name: 'Import Unit Pack (.wqpack.json)' }).waitFor();
+    await dark.getByTestId('pack-file-input').setInputFiles({
+        name: 'ladder.wqpack.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(LADDER_PACK_JSON)
+    });
+    await expect(dark.getByTestId('sentence-distractor-notice')).toBeVisible();
+    await expectNoSeriousAxeViolations(dark, 'Sentence Builder with two trap tiles (dark, 375px)');
+
+    const darkPool = dark.getByTestId('sentence-pool');
+    for (const word of ['The', 'library', 'opens', 'at', 'nine', 'o’clock', '.']) {
+        await darkPool.getByRole('button', { name: word, exact: true }).click();
+    }
+    await dark.getByTestId('sentence-submit').click();
+    await expectCorrectDrawerThenContinue(dark);
+    await dark.getByTestId('spot-token-2').click();
+    await expect(dark.getByTestId('spot-free-input')).toBeVisible();
+    await expectNoSeriousAxeViolations(dark, 'L0 free-typing Spot & Fix (dark, 375px)');
+    await dark.getByTestId('spot-reveal-options').click();
+    await expect(dark.getByTestId('spot-fix-options')).toBeVisible();
+    await expectNoSeriousAxeViolations(dark, 'L0 Spot & Fix after revealing the choices (dark, 375px)');
+    expect(darkAiRequests).toEqual([]);
+    await darkContext.close();
 });

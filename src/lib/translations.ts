@@ -106,7 +106,12 @@ export const translations = {
                     fixInstruction: "Choose the word that fixes the sentence.",
                     yourFix: "Your fix",
                     correctFix: "Correct fix",
-                    fixedSentence: "Fixed sentence"
+                    fixedSentence: "Fixed sentence",
+                    freeFixTitle: "Type the fix",
+                    freeFixInstruction: "From memory, type the word that fixes the sentence.",
+                    freeSubmit: "Check fix",
+                    revealOptions: "Show choices (counts as a clue)",
+                    revealedNote: "Choices shown. You still learn from this — it just counts as a guided clue."
                 },
                 sentenceBuild: {
                     title: "Build the sentence",
@@ -118,6 +123,11 @@ export const translations = {
                     undo: "Undo",
                     submit: "Check sentence",
                     submitHint: "Use every tile to check your sentence.",
+                    distractorNoticeOne: "Watch out: {count} extra trap word does not belong.",
+                    distractorNoticeMany: "Watch out: {count} extra trap words do not belong.",
+                    placedCounter: "{placed} / {total} words placed",
+                    trapSubmitHint: "Place every word the sentence needs, then check it.",
+                    trayFullHint: "Sentence full. If a word does not belong, tap it in your sentence to remove it.",
                     removeTile: "Remove {tile}",
                     resultTitle: "Target sentence",
                     yourSentence: "Your sentence"
@@ -588,7 +598,12 @@ export const translations = {
                     fixInstruction: "选出能让句子正确的词。",
                     yourFix: "你的修复",
                     correctFix: "正确修复",
-                    fixedSentence: "修复后的句子"
+                    fixedSentence: "修复后的句子",
+                    freeFixTitle: "输入正确的词",
+                    freeFixInstruction: "凭记忆输入能让句子正确的词。",
+                    freeSubmit: "检查修复",
+                    revealOptions: "显示选项（记为线索提示）",
+                    revealedNote: "已显示选项。你照样在学习，只是这次记为有线索提示。"
                 },
                 sentenceBuild: {
                     title: "组句",
@@ -600,6 +615,11 @@ export const translations = {
                     undo: "撤回",
                     submit: "检查句子",
                     submitHint: "用完所有词块后才能检查。",
+                    distractorNoticeOne: "注意：有 {count} 个干扰词块不需要放进去。",
+                    distractorNoticeMany: "注意：有 {count} 个干扰词块不需要放进去。",
+                    placedCounter: "已放置 {placed} / {total} 个词块",
+                    trapSubmitHint: "把句子需要的所有词块都放进去，然后再检查。",
+                    trayFullHint: "句子已放满。如果有词块不属于句子，点一下你的句子里的词块把它移走。",
                     removeTile: "移除 {tile}",
                     resultTitle: "目标句子",
                     yourSentence: "你的句子"

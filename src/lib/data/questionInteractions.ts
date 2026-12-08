@@ -53,6 +53,12 @@ export interface SpotFixPayload {
     clueIndex?: number;
     /** Optional Gremlin id slug, e.g. 'clock-thief' | 'echo-skip' | 'signpost'. */
     gremlinId?: string;
+    /**
+     * Free-production ladder (P10). When `true` and `supportLevel === 0`, Step 2 opens with a
+     * clean typing box so the learner produces the fix from memory; a "Show choices" button
+     * reveals `fixOptions` and honestly counts as a hint. No effect at any other support level.
+     */
+    allowFreeInput?: boolean;
 }
 
 export interface SentenceBuildPayload {
@@ -63,6 +69,13 @@ export interface SentenceBuildPayload {
     correctOrder: string[];
     /** Tiles pre-locked in the tray when supportLevel >= 2. Defaults to 1 in the UI. */
     lockedPrefixCount?: number;
+    /**
+     * Mechanic-as-scaffold ladder (P10). 1..2 trap tiles mixed into the pool at `supportLevel <= 1`
+     * (hidden at `>= 2`, where prefix locking is the scaffold instead). Each trap must differ from
+     * every tile in `correctOrder` (case- and punctuation-insensitive), so a trap can never be
+     * confused with a word the sentence needs. `tiles` stays an exact permutation of `correctOrder`.
+     */
+    distractorTiles?: string[];
 }
 
 export interface ListenFirstPayload {
@@ -90,6 +103,8 @@ export const SENTENCE_TILE_MIN = 3;
 export const SENTENCE_TILE_MAX = 12;
 export const FIX_OPTION_MIN = 2;
 export const FIX_OPTION_MAX = 4;
+export const DISTRACTOR_TILE_MIN = 1;
+export const DISTRACTOR_TILE_MAX = 2;
 export const MAX_SEGMENT_CHARS = 240;
 export const MAX_FIX_CHARS = 40;
 export const MAX_PROMPT_CHARS = 200;
@@ -142,6 +157,18 @@ function normalizeCase(value: string): string {
     return value.trim().toLowerCase();
 }
 
+/**
+ * Identity keys a learner could read two tiles under: the trimmed lower-case text, plus the
+ * punctuation-stripped form Sentence Builder actually compares with (so `oclock` cannot sit in
+ * the pool as a "trap" for `o’clock`). Punctuation-only tiles (`.` / `!`) share no key.
+ */
+function tileIdentityKeys(value: string): string[] {
+    const keys = new Set<string>([normalizeCase(value)]);
+    const forMatch = normalizeForTileMatch(value);
+    if (forMatch) keys.add(forMatch);
+    return [...keys];
+}
+
 // --- Per-kind validators ---
 
 function validateEvidenceHighlight(raw: Record<string, unknown>): boolean {
@@ -186,6 +213,7 @@ function validateSpotFix(raw: Record<string, unknown>): boolean {
     if (raw.gremlinId !== undefined && (typeof raw.gremlinId !== 'string' || !GREMLIN_ID_REGEX.test(raw.gremlinId))) {
         return false;
     }
+    if (raw.allowFreeInput !== undefined && typeof raw.allowFreeInput !== 'boolean') return false;
     return true;
 }
 
@@ -211,6 +239,19 @@ function validateSentenceBuild(raw: Record<string, unknown>): boolean {
         const count = raw.lockedPrefixCount;
         // At least one tile must remain free for the learner to place.
         if (!isInteger(count) || count > (raw.correctOrder as string[]).length - 1) return false;
+    }
+
+    if (raw.distractorTiles !== undefined) {
+        if (!isTextArray(raw.distractorTiles, DISTRACTOR_TILE_MIN, DISTRACTOR_TILE_MAX, MAX_FIX_CHARS)) return false;
+        // A trap must be a trap: never a duplicate of another trap, never a word the sentence needs
+        // (in any casing or punctuation the learner could mistake for the real tile).
+        const needed = new Set((raw.correctOrder as string[]).flatMap(tileIdentityKeys));
+        const seenTraps = new Set<string>();
+        for (const trap of raw.distractorTiles as string[]) {
+            const keys = tileIdentityKeys(trap);
+            if (keys.some((key) => needed.has(key) || seenTraps.has(key))) return false;
+            keys.forEach((key) => seenTraps.add(key));
+        }
     }
     return true;
 }
@@ -267,6 +308,8 @@ export function sanitizeInteractionPayload(payload: unknown): QuestionInteractio
             };
             if (validated.clueIndex !== undefined) out.clueIndex = validated.clueIndex;
             if (validated.gremlinId !== undefined) out.gremlinId = validated.gremlinId;
+            // Only an explicit `true` is carried; `false` is the default, so it stays out of the payload.
+            if (validated.allowFreeInput === true) out.allowFreeInput = true;
             return out;
         }
         case 'sentence-build': {
@@ -276,6 +319,7 @@ export function sanitizeInteractionPayload(payload: unknown): QuestionInteractio
                 correctOrder: validated.correctOrder.map((tile) => tile.trim())
             };
             if (validated.lockedPrefixCount !== undefined) out.lockedPrefixCount = validated.lockedPrefixCount;
+            if (validated.distractorTiles !== undefined) out.distractorTiles = validated.distractorTiles.map((tile) => tile.trim());
             return out;
         }
         case 'listen-first':

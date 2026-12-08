@@ -577,6 +577,135 @@ describe('BattleQuestionPanel learning metadata', () => {
         });
     });
 
+    describe('L0 free-production Spot & Fix integration (P10)', () => {
+        const freeWentQuestion: Monster = {
+            ...bossQuestion,
+            id: 17,
+            isBoss: false,
+            bossStage: undefined,
+            bossTotalStages: undefined,
+            difficulty: 'medium',
+            type: 'grammar',
+            question: 'Yesterday, Mia ___ (go) up the clock tower stairs. Choose the correct past-tense verb.',
+            options: ['went', 'go', 'goes', 'goed'],
+            correct_index: 0,
+            correctAnswer: 'went',
+            explanation: 'Yesterday signals the past. Go is a shape-shifter: went, never goed.',
+            hint: 'Find the past-time word first. This verb does not take -ed.',
+            skillTag: 'past_tense:irregular_went',
+            questionMode: 'typing',
+            learningObjectiveId: 'past_tense_basic',
+            supportLevel: 0,
+            attemptKind: 'practice',
+            interactionPayload: {
+                kind: 'spot-fix',
+                tokens: ['Yesterday', 'Mia', 'goed', 'up', 'the', 'clock', 'tower', 'stairs', '.'],
+                bugIndex: 2,
+                correctFix: 'went',
+                fixOptions: ['went', 'goed', 'go', 'goes'],
+                clueIndex: 0,
+                gremlinId: 'clock-thief',
+                allowFreeInput: true
+            }
+        };
+
+        const renderPanel = (overrides: Partial<Parameters<typeof BattleQuestionPanel>[0]> = {}) => {
+            const onTypingAnswer = jest.fn();
+            const onToggleHint = jest.fn();
+            const utils = render(
+                <BattleQuestionPanel
+                    currentQuestion={freeWentQuestion}
+                    t={translations.en}
+                    language="en"
+                    ttsEnabled={false}
+                    showHint={false}
+                    showResult={false}
+                    selectedOption={null}
+                    isCorrect={false}
+                    resultMessage=""
+                    currentMonsterHp={1}
+                    bossShieldProgress={0}
+                    bossComboThreshold={2}
+                    clarityEffect={null}
+                    selfConfidence={undefined}
+                    progressReward={null}
+                    onToggleHint={onToggleHint}
+                    onConfidenceChange={jest.fn()}
+                    onChoiceSelect={jest.fn()}
+                    onTypingAnswer={onTypingAnswer}
+                    onFillBlankAnswer={jest.fn()}
+                    onVoiceAnswer={jest.fn()}
+                    onSpeakQuestion={jest.fn()}
+                    onSpeakExplanation={jest.fn()}
+                    onOpenMentor={jest.fn()}
+                    onNext={jest.fn()}
+                    {...overrides}
+                />
+            );
+            return { ...utils, onTypingAnswer, onToggleHint };
+        };
+
+        test('a typed fix at support level 0 flows through onTypingAnswer untouched, with no hint recorded', () => {
+            const { onTypingAnswer, onToggleHint } = renderPanel();
+
+            expect(screen.getByTestId('spot-fix')).toBeInTheDocument();
+            expect(screen.queryByTestId('spot-free-input')).not.toBeInTheDocument();
+            fireEvent.click(screen.getByTestId('spot-token-2'));
+
+            fireEvent.change(screen.getByTestId('spot-free-input'), { target: { value: 'went' } });
+            fireEvent.click(screen.getByTestId('spot-free-submit'));
+
+            expect(onTypingAnswer).toHaveBeenCalledTimes(1);
+            expect(onTypingAnswer).toHaveBeenCalledWith(true, 'went');
+            expect(onToggleHint).not.toHaveBeenCalled();
+        });
+
+        test('asking for the choices forwards to onToggleHint exactly once (the attempt becomes hintUsed) and never answers', () => {
+            const { onTypingAnswer, onToggleHint } = renderPanel();
+
+            fireEvent.click(screen.getByTestId('spot-token-2'));
+            fireEvent.click(screen.getByTestId('spot-reveal-options'));
+
+            expect(onToggleHint).toHaveBeenCalledTimes(1);
+            expect(screen.queryByTestId('spot-free-input')).not.toBeInTheDocument();
+            expect(screen.getByTestId('spot-option-went')).toBeInTheDocument();
+            // The reveal button is gone, so the clue can never be recorded twice.
+            expect(screen.queryByTestId('spot-reveal-options')).not.toBeInTheDocument();
+            expect(onTypingAnswer).not.toHaveBeenCalled();
+
+            fireEvent.click(screen.getByTestId('spot-option-goed'));
+            expect(onTypingAnswer).toHaveBeenCalledWith(false, 'goed');
+            expect(onToggleHint).toHaveBeenCalledTimes(1);
+        });
+
+        test('with the hint already open the reveal does not toggle it back off', () => {
+            const { onToggleHint } = renderPanel({ showHint: true });
+
+            fireEvent.click(screen.getByTestId('spot-token-2'));
+            fireEvent.click(screen.getByTestId('spot-reveal-options'));
+
+            expect(onToggleHint).not.toHaveBeenCalled();
+            expect(screen.getByTestId('spot-option-went')).toBeInTheDocument();
+        });
+
+        test('an eliminate-trap result swaps the typing box for the choices with that option struck through', () => {
+            const { onToggleHint } = renderPanel({ eliminatedOptions: ['goes'] });
+
+            fireEvent.click(screen.getByTestId('spot-token-2'));
+
+            expect(screen.queryByTestId('spot-free-input')).not.toBeInTheDocument();
+            expect(screen.getByTestId('spot-option-goes')).toHaveAttribute('data-eliminated', 'true');
+            expect(onToggleHint).not.toHaveBeenCalled();
+        });
+
+        test('the standard support-level-1 Spot & Fix item never shows the typing box', () => {
+            renderPanel({ currentQuestion: { ...freeWentQuestion, supportLevel: 1 } });
+            fireEvent.click(screen.getByTestId('spot-token-2'));
+            expect(screen.queryByTestId('spot-free-input')).not.toBeInTheDocument();
+            expect(screen.getByTestId('spot-option-went')).toBeInTheDocument();
+        });
+    });
+
     describe('sentence-build and listen-first integration', () => {
         const renderPanel = (currentQuestion: Monster, overrides: Partial<Parameters<typeof BattleQuestionPanel>[0]> = {}) => {
             const onTypingAnswer = jest.fn();

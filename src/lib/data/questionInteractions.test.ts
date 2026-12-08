@@ -1,4 +1,5 @@
 import {
+    DISTRACTOR_TILE_MAX,
     EVIDENCE_SEGMENT_MAX,
     FIX_OPTION_MAX,
     SENTENCE_TILE_MAX,
@@ -159,6 +160,15 @@ describe('validateInteractionPayload', () => {
             expect(validateInteractionPayload(spotFix({ gremlinId: 'a' }))).toBeUndefined();
             expect(validateInteractionPayload(spotFix({ gremlinId: 42 }))).toBeUndefined();
         });
+
+        test('allowFreeInput (P10) is optional and must be a boolean', () => {
+            expect(validateInteractionPayload(spotFix({ allowFreeInput: undefined }))).toBeDefined();
+            expect(validateInteractionPayload(spotFix({ allowFreeInput: true }))).toBeDefined();
+            expect(validateInteractionPayload(spotFix({ allowFreeInput: false }))).toBeDefined();
+            expect(validateInteractionPayload(spotFix({ allowFreeInput: 'true' as unknown as boolean }))).toBeUndefined();
+            expect(validateInteractionPayload(spotFix({ allowFreeInput: 1 as unknown as boolean }))).toBeUndefined();
+            expect(validateInteractionPayload(spotFix({ allowFreeInput: null as unknown as boolean }))).toBeUndefined();
+        });
     });
 
     describe('sentence-build', () => {
@@ -185,6 +195,62 @@ describe('validateInteractionPayload', () => {
             expect(validateInteractionPayload(sentenceBuild({ lockedPrefixCount: 6 }))).toBeUndefined();
             expect(validateInteractionPayload(sentenceBuild({ lockedPrefixCount: -1 }))).toBeUndefined();
             expect(validateInteractionPayload(sentenceBuild({ lockedPrefixCount: 1.5 }))).toBeUndefined();
+        });
+
+        describe('distractorTiles (P10)', () => {
+            test('accepts 1..2 bounded trap tiles that no needed word could be mistaken for', () => {
+                expect(validateInteractionPayload(sentenceBuild({ distractorTiles: undefined }))).toBeDefined();
+                expect(validateInteractionPayload(sentenceBuild({ distractorTiles: ['visit'] }))).toBeDefined();
+                expect(validateInteractionPayload(sentenceBuild({ distractorTiles: ['visit', 'visits'] }))).toBeDefined();
+                expect(validateInteractionPayload(sentenceBuild({ distractorTiles: ['  visit  ', 'Visted'] }))).toBeDefined();
+                expect(DISTRACTOR_TILE_MAX).toBe(2);
+            });
+
+            test('rejects an empty list, more than two traps, or a non-array', () => {
+                expect(validateInteractionPayload(sentenceBuild({ distractorTiles: [] }))).toBeUndefined();
+                expect(validateInteractionPayload(sentenceBuild({ distractorTiles: ['visit', 'visits', 'visiting'] }))).toBeUndefined();
+                expect(validateInteractionPayload(sentenceBuild({ distractorTiles: 'visit' as unknown as string[] }))).toBeUndefined();
+                expect(validateInteractionPayload(sentenceBuild({ distractorTiles: ['visit', 42 as unknown as string] }))).toBeUndefined();
+            });
+
+            test('rejects traps that are empty, oversized, or contain control characters', () => {
+                expect(validateInteractionPayload(sentenceBuild({ distractorTiles: ['   '] }))).toBeUndefined();
+                expect(validateInteractionPayload(sentenceBuild({ distractorTiles: ['x'.repeat(41)] }))).toBeUndefined();
+                expect(validateInteractionPayload(sentenceBuild({ distractorTiles: ['vis\u0000it'] }))).toBeUndefined();
+            });
+
+            test('rejects a trap that collides with a word the sentence needs, in any casing', () => {
+                expect(validateInteractionPayload(sentenceBuild({ distractorTiles: ['visited'] }))).toBeUndefined();
+                expect(validateInteractionPayload(sentenceBuild({ distractorTiles: ['VISITED'] }))).toBeUndefined();
+                expect(validateInteractionPayload(sentenceBuild({ distractorTiles: [' the '] }))).toBeUndefined();
+                expect(validateInteractionPayload(sentenceBuild({ distractorTiles: ['.'] }))).toBeUndefined();
+                // The pair is fine until the second entry turns out to be a needed word.
+                expect(validateInteractionPayload(sentenceBuild({ distractorTiles: ['visit', 'mia'] }))).toBeUndefined();
+            });
+
+            test('rejects a trap that only differs from a needed tile by punctuation, the way Sentence Builder matches tiles', () => {
+                const oclock = sentenceBuild({
+                    tiles: ['nine', 'oclock', 'at', 'The', 'class', 'starts', '.'],
+                    correctOrder: ['The', 'class', 'starts', 'at', 'nine', 'oclock', '.']
+                });
+                expect(validateInteractionPayload({ ...oclock, distractorTiles: ['o’clock'] })).toBeUndefined();
+                expect(validateInteractionPayload({ ...oclock, distractorTiles: ['O’Clock.'] })).toBeUndefined();
+                // Punctuation-only traps stay distinct from each other: `!` is a fair trap beside `.`.
+                expect(validateInteractionPayload({ ...oclock, distractorTiles: ['!', '?'] })).toBeDefined();
+            });
+
+            test('rejects duplicate traps (case-insensitive), but not two different spellings of the same mistake', () => {
+                expect(validateInteractionPayload(sentenceBuild({ distractorTiles: ['visit', 'visit'] }))).toBeUndefined();
+                expect(validateInteractionPayload(sentenceBuild({ distractorTiles: ['visit', ' VISIT '] }))).toBeUndefined();
+                expect(validateInteractionPayload(sentenceBuild({ distractorTiles: ['visit', 'visits'] }))).toBeDefined();
+            });
+
+            test('never widens `tiles`: it stays an exact permutation of `correctOrder` with or without traps', () => {
+                const withTraps = validateInteractionPayload(sentenceBuild({ distractorTiles: ['visit'] })) as SentenceBuildPayload;
+                expect(withTraps.tiles).toEqual(sentenceBuild().tiles);
+                expect([...withTraps.tiles].sort()).toEqual([...withTraps.correctOrder].sort());
+                expect(withTraps.distractorTiles).toEqual(['visit']);
+            });
         });
     });
 
@@ -240,12 +306,13 @@ describe('sanitizeInteractionPayload', () => {
         expect(evidence).not.toHaveProperty('scaffoldCandidateIndices');
         expect(evidence).not.toHaveProperty('followUpPrompt');
 
-        const sentence = sanitizeInteractionPayload(sentenceBuild()) as Record<string, unknown>;
-        expect(sentence).not.toHaveProperty('lockedPrefixCount');
-
         const fix = sanitizeInteractionPayload(spotFix({ clueIndex: undefined, gremlinId: undefined })) as Record<string, unknown>;
         expect(fix).not.toHaveProperty('clueIndex');
         expect(fix).not.toHaveProperty('gremlinId');
+
+        const sentence = sanitizeInteractionPayload(sentenceBuild()) as Record<string, unknown>;
+        expect(sentence).not.toHaveProperty('lockedPrefixCount');
+        expect(sentence).not.toHaveProperty('distractorTiles');
 
         const listen = sanitizeInteractionPayload(listenFirst()) as Record<string, unknown>;
         expect(listen).toEqual({
@@ -253,6 +320,39 @@ describe('sanitizeInteractionPayload', () => {
             spokenText: 'The class starts at nine o’clock.',
             transcriptHint: 'The class starts ___ nine o’clock.',
             hideTextByDefault: true
+        });
+    });
+
+    describe('P10 fields', () => {
+        test('keeps `allowFreeInput: true` and drops an explicit `false` so payloads stay clean', () => {
+            const enabled = sanitizeInteractionPayload(spotFix({ allowFreeInput: true })) as Record<string, unknown>;
+            expect(enabled).toMatchObject({ kind: 'spot-fix', allowFreeInput: true });
+
+            const disabled = sanitizeInteractionPayload(spotFix({ allowFreeInput: false })) as Record<string, unknown>;
+            expect(disabled).not.toHaveProperty('allowFreeInput');
+
+            const untouched = sanitizeInteractionPayload(spotFix()) as Record<string, unknown>;
+            expect(untouched).not.toHaveProperty('allowFreeInput');
+        });
+
+        test('keeps trimmed distractor tiles as a fresh array and nothing else', () => {
+            const authored = ['  visit ', 'visits'];
+            const output = sanitizeInteractionPayload(sentenceBuild({ distractorTiles: authored })) as Record<string, unknown>;
+            expect(output).toEqual({
+                kind: 'sentence-build',
+                tiles: sentenceBuild().tiles,
+                correctOrder: sentenceBuild().correctOrder,
+                distractorTiles: ['visit', 'visits']
+            });
+            // The sanitized copy is a fresh array; the authored one is left untouched.
+            expect(output?.distractorTiles).not.toBe(authored);
+            expect(authored).toEqual(['  visit ', 'visits']);
+        });
+
+        test('drops a whole payload whose traps collide with the sentence, instead of silently stripping them', () => {
+            expect(sanitizeInteractionPayload(sentenceBuild({ distractorTiles: ['visited'] }))).toBeUndefined();
+            expect(sanitizeInteractionPayload(sentenceBuild({ distractorTiles: [] }))).toBeUndefined();
+            expect(sanitizeInteractionPayload(spotFix({ allowFreeInput: 'yes' as unknown as boolean }))).toBeUndefined();
         });
     });
 

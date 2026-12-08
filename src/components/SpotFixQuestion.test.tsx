@@ -245,4 +245,183 @@ describe('SpotFixQuestion', () => {
         expect(screen.queryByTestId('spot-fix-options')).not.toBeInTheDocument();
         expect(screen.getByTestId('spot-token-3')).toBeInTheDocument();
     });
+
+    // --- Free-production ladder: L0 free-morphology input (P10) -----------------------
+    describe('L0 free input (P10)', () => {
+        const went: SpotFixPayload = {
+            kind: 'spot-fix',
+            tokens: ['Yesterday', 'Mia', 'goed', 'up', 'the', 'clock', 'tower', 'stairs', '.'],
+            bugIndex: 2,
+            correctFix: 'went',
+            fixOptions: ['went', 'goed', 'go', 'goes'],
+            clueIndex: 0,
+            gremlinId: 'clock-thief',
+            allowFreeInput: true
+        };
+        const catchBug = () => fireEvent.click(screen.getByTestId('spot-token-2'));
+
+        test('at support level 0 Step 2 opens a labelled typing box instead of the choices', () => {
+            renderComponent({ payload: went, supportLevel: 0 });
+            expect(screen.queryByTestId('spot-free-input')).not.toBeInTheDocument();
+
+            catchBug();
+
+            const input = screen.getByTestId('spot-free-input');
+            expect(input).toHaveAttribute('type', 'text');
+            expect(input).toHaveAttribute('autocomplete', 'off');
+            expect(input).toHaveAttribute('spellcheck', 'false');
+            expect(screen.getByText('Type the fix')).toHaveAttribute('for', input.id);
+            expect(input).toHaveAccessibleDescription('From memory, type the word that fixes the sentence.');
+            expect(screen.getByTestId('spot-free-submit')).toBeDisabled();
+            expect(screen.getByTestId('spot-free-submit')).toHaveTextContent('Check fix');
+            expect(screen.getByTestId('spot-reveal-options')).toHaveTextContent('Show choices (counts as a clue)');
+            expect(screen.queryByTestId('spot-fix-options')).not.toBeInTheDocument();
+        });
+
+        test('typing the correct form and pressing Enter reports correct=true with the typed text', () => {
+            const { onAnswer } = renderComponent({ payload: went, supportLevel: 0 });
+            catchBug();
+
+            const input = screen.getByTestId('spot-free-input');
+            fireEvent.change(input, { target: { value: '  Went  ' } });
+            expect(screen.getByTestId('spot-free-submit')).not.toBeDisabled();
+            fireEvent.submit(input.closest('form')!);
+
+            expect(onAnswer).toHaveBeenCalledTimes(1);
+            expect(onAnswer).toHaveBeenCalledWith(true, 'Went');
+        });
+
+        test('typing the overgeneralized trap reports correct=false with the typed text, so diagnostic coaching can target it', () => {
+            const { onAnswer } = renderComponent({ payload: went, supportLevel: 0 });
+            catchBug();
+
+            fireEvent.change(screen.getByTestId('spot-free-input'), { target: { value: 'goed' } });
+            fireEvent.click(screen.getByTestId('spot-free-submit'));
+
+            expect(onAnswer).toHaveBeenCalledTimes(1);
+            expect(onAnswer).toHaveBeenCalledWith(false, 'goed');
+            // Answered once: the box and both buttons lock, and a second submit never reports again.
+            expect(screen.getByTestId('spot-free-input')).toBeDisabled();
+            expect(screen.getByTestId('spot-free-submit')).toBeDisabled();
+            expect(screen.getByTestId('spot-reveal-options')).toBeDisabled();
+            fireEvent.submit(screen.getByTestId('spot-free-input').closest('form')!);
+            expect(onAnswer).toHaveBeenCalledTimes(1);
+        });
+
+        test('empty or whitespace-only input cannot be submitted', () => {
+            const { onAnswer } = renderComponent({ payload: went, supportLevel: 0 });
+            catchBug();
+
+            const input = screen.getByTestId('spot-free-input');
+            fireEvent.change(input, { target: { value: '   ' } });
+            expect(screen.getByTestId('spot-free-submit')).toBeDisabled();
+            fireEvent.submit(input.closest('form')!);
+            expect(onAnswer).not.toHaveBeenCalled();
+        });
+
+        test('asking for the choices reveals fixOptions and reports the clue exactly once', () => {
+            const onRevealOptions = jest.fn();
+            const { onAnswer } = renderComponent({ payload: went, supportLevel: 0, onRevealOptions });
+            catchBug();
+
+            fireEvent.click(screen.getByTestId('spot-reveal-options'));
+
+            expect(onRevealOptions).toHaveBeenCalledTimes(1);
+            expect(screen.queryByTestId('spot-free-input')).not.toBeInTheDocument();
+            expect(screen.queryByTestId('spot-reveal-options')).not.toBeInTheDocument();
+            expect(screen.getByTestId('spot-fix-options')).toBeInTheDocument();
+            expect(screen.getByTestId('spot-options-revealed-note')).toHaveTextContent('counts as a guided clue');
+            ['went', 'goed', 'go', 'goes'].forEach((option) => {
+                expect(screen.getByTestId(`spot-option-${option}`)).not.toBeDisabled();
+            });
+            // Revealing never answers; the learner still picks the fix.
+            expect(onAnswer).not.toHaveBeenCalled();
+            fireEvent.click(screen.getByTestId('spot-option-went'));
+            expect(onAnswer).toHaveBeenCalledWith(true, 'went');
+            expect(onRevealOptions).toHaveBeenCalledTimes(1);
+        });
+
+        test('without a reveal handler the choices still appear (the host decides what a clue means)', () => {
+            renderComponent({ payload: went, supportLevel: 0 });
+            catchBug();
+            fireEvent.click(screen.getByTestId('spot-reveal-options'));
+            expect(screen.getByTestId('spot-fix-options')).toBeInTheDocument();
+        });
+
+        test('an eliminate-trap crossed-out option switches to the choices so the strike-through is visible, without counting as a reveal', () => {
+            const onRevealOptions = jest.fn();
+            renderComponent({ payload: went, supportLevel: 0, eliminatedOptions: ['goes'], onRevealOptions });
+
+            catchBug();
+
+            expect(screen.queryByTestId('spot-free-input')).not.toBeInTheDocument();
+            const eliminated = screen.getByTestId('spot-option-goes');
+            expect(eliminated).toHaveAttribute('data-eliminated', 'true');
+            expect(eliminated).toBeDisabled();
+            expect(eliminated).toHaveTextContent('Eliminated');
+            expect(screen.queryByTestId('spot-reveal-options')).not.toBeInTheDocument();
+            expect(onRevealOptions).not.toHaveBeenCalled();
+            expect(screen.queryByTestId('spot-options-revealed-note')).not.toBeInTheDocument();
+        });
+
+        test('free input is only for support level 0: level 1 shows the choices directly even with allowFreeInput', () => {
+            renderComponent({ payload: went, supportLevel: 1 });
+            catchBug();
+            expect(screen.queryByTestId('spot-free-input')).not.toBeInTheDocument();
+            expect(screen.queryByTestId('spot-reveal-options')).not.toBeInTheDocument();
+            expect(screen.getByTestId('spot-fix-options')).toBeInTheDocument();
+        });
+
+        test('without allowFreeInput even support level 0 keeps the choices', () => {
+            renderComponent({ payload: { ...went, allowFreeInput: undefined }, supportLevel: 0 });
+            catchBug();
+            expect(screen.queryByTestId('spot-free-input')).not.toBeInTheDocument();
+            expect(screen.getByTestId('spot-option-went')).toBeInTheDocument();
+        });
+
+        test('the result state replaces the typing box and names a typed miss beside the correct fix', () => {
+            renderComponent({ payload: went, supportLevel: 0, showResult: true, isCorrect: false });
+            expect(screen.queryByTestId('spot-free-input')).not.toBeInTheDocument();
+            expect(screen.getByTestId('spot-fixed-token')).toHaveTextContent('went');
+        });
+
+        test('renders the free-input copy in Chinese for zh learners', () => {
+            render(
+                <SpotFixQuestion
+                    payload={went}
+                    t={translations.zh as unknown as (typeof translations)['en']}
+                    language="zh"
+                    supportLevel={0}
+                    showResult={false}
+                    isCorrect={false}
+                    onAnswer={jest.fn()}
+                />
+            );
+            catchBug();
+            expect(screen.getByText('输入正确的词')).toBeInTheDocument();
+            expect(screen.getByTestId('spot-free-submit')).toHaveTextContent('检查修复');
+            expect(screen.getByTestId('spot-reveal-options')).toHaveTextContent('显示选项（记为线索提示）');
+        });
+
+        test('a revealed state resets when the sentence changes', () => {
+            const { rerender } = renderComponent({ payload: went, supportLevel: 0 });
+            catchBug();
+            fireEvent.click(screen.getByTestId('spot-reveal-options'));
+            expect(screen.getByTestId('spot-fix-options')).toBeInTheDocument();
+
+            rerender(
+                <SpotFixQuestion
+                    payload={{ ...went, tokens: ['Last', 'night', 'Leo', 'seed', 'a', 'glowing', 'owl', '.'], bugIndex: 3, correctFix: 'saw', fixOptions: ['saw', 'seed', 'see'], clueIndex: 1 }}
+                    t={translations.en}
+                    supportLevel={0}
+                    showResult={false}
+                    isCorrect={false}
+                    onAnswer={jest.fn()}
+                />
+            );
+            expect(screen.queryByTestId('spot-fix-options')).not.toBeInTheDocument();
+            fireEvent.click(screen.getByTestId('spot-token-3'));
+            expect(screen.getByTestId('spot-free-input')).toBeInTheDocument();
+        });
+    });
 });

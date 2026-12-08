@@ -21,7 +21,9 @@ interface SpotFixQuestionProps {
     isCorrect: boolean;
     /**
      * Fix chosen. `correct` is decided by matching `correctFix` case-insensitively so
-     * the attempt flows through the existing typing-answer pipeline unchanged.
+     * the attempt flows through the existing typing-answer pipeline unchanged. In free-input
+     * mode the typed text is the fix, so a typed trap (`goed`) still reaches the diagnostic
+     * distractor coaching.
      */
     onAnswer: (correct: boolean, chosenFix: string) => void;
     /**
@@ -29,6 +31,12 @@ interface SpotFixQuestionProps {
      * struck through, disabled, and labelled in words; the correct fix is never among them.
      */
     eliminatedOptions?: readonly string[];
+    /**
+     * Free-production ladder (P10). Invoked exactly once when the learner asks to see the choices
+     * instead of typing the fix; the host records it as hint use so the attempt honestly becomes
+     * `supported` evidence. Never invoked by answering.
+     */
+    onRevealOptions?: () => void;
 }
 
 function normalize(value: string): string {
@@ -50,10 +58,15 @@ function gremlinDisplayName(gremlinId: string, language: UiLanguage): string {
  *
  * Step 1 – the learner taps the token they think is wrong. A miss only produces
  * warm feedback; tapping `bugIndex` opens Step 2.
- * Step 2 – the learner picks a fix from `fixOptions`; the choice is reported via
- * `onAnswer(isCorrect, chosenFix)` → `onTypingAnswer` → `answerQuestion` →
- * `learningEvents`, so evidence strength, repair, and rewards behave exactly as
- * for any other productive answer.
+ * Step 2 – the learner fixes the bug, reported via `onAnswer(isCorrect, chosenFix)` →
+ * `onTypingAnswer` → `answerQuestion` → `learningEvents`, so evidence strength, repair,
+ * and rewards behave exactly as for any other productive answer. Two rungs:
+ *   - by default the learner picks the fix from `fixOptions`;
+ *   - at `supportLevel === 0` with `allowFreeInput` (P10) Step 2 opens with a clean typing box
+ *     so the fix is produced from memory (Bjork's generation effect). A calm "Show choices"
+ *     button falls back to `fixOptions` and counts as a clue through `onRevealOptions`; a
+ *     Strategy Pouch `eliminate-trap` switches to the choices too, so the crossed-out option
+ *     is actually visible.
  * Result  – the corrected sentence is shown with the fixed token highlighted and
  * the grammar cue underlined.
  */
@@ -65,17 +78,23 @@ export function SpotFixQuestion({
     showResult,
     isCorrect,
     onAnswer,
-    eliminatedOptions = []
+    eliminatedOptions = [],
+    onRevealOptions
 }: SpotFixQuestionProps) {
     const copy = t.battle.interactions.spotFix;
     const strategyCopy = t.battle.strategyPouch;
     const reduceMotion = useReducedMotion();
     const feedbackId = useId();
-    const payloadKey = `${payload.tokens.join('\u0001')}\u0002${payload.bugIndex}\u0002${payload.correctFix}`;
+    const freeInputId = useId();
+    const freeHintId = useId();
+    const startsInFreeInput = Boolean(payload.allowFreeInput && supportLevel === 0);
+    const payloadKey = `${payload.tokens.join('\u0001')}\u0002${payload.bugIndex}\u0002${payload.correctFix}\u0002${startsInFreeInput ? 'free' : ''}`;
 
     const [phase, setPhase] = useState<'spot' | 'fix'>('spot');
     const [missIndex, setMissIndex] = useState<number | null>(null);
     const [chosenFix, setChosenFix] = useState<string | null>(null);
+    const [freeInput, setFreeInput] = useState('');
+    const [optionsRevealed, setOptionsRevealed] = useState(false);
 
     // Reset when the host reuses this instance for another sentence (previous-props pattern, no effect).
     const [seenPayloadKey, setSeenPayloadKey] = useState(payloadKey);
@@ -84,12 +103,17 @@ export function SpotFixQuestion({
         setPhase('spot');
         setMissIndex(null);
         setChosenFix(null);
+        setFreeInput('');
+        setOptionsRevealed(false);
     }
 
     const showClueBadge = supportLevel !== undefined && supportLevel >= 2 && payload.clueIndex !== undefined;
     const answered = chosenFix !== null;
     const fixedPhase = phase === 'fix' || showResult;
     const showMiss = missIndex !== null && missIndex !== payload.bugIndex && !fixedPhase;
+    // Free typing gives way to the choices once they are revealed, or as soon as `eliminate-trap`
+    // crossed one out: the tool must be visibly effective, so the struck-through option is shown.
+    const showFreeInput = startsInFreeInput && !optionsRevealed && eliminatedOptions.length === 0;
 
     const handleToken = (index: number) => {
         if (showResult || fixedPhase) return;
@@ -105,6 +129,19 @@ export function SpotFixQuestion({
         if (showResult || answered) return;
         setChosenFix(option);
         onAnswer(normalize(option) === normalize(payload.correctFix), option);
+    };
+
+    const submitFreeInput = (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const typed = freeInput.trim();
+        if (!typed) return;
+        handleFix(typed);
+    };
+
+    const revealOptions = () => {
+        if (showResult || answered || !showFreeInput) return;
+        setOptionsRevealed(true);
+        onRevealOptions?.();
     };
 
     const feedbackText = showResult
@@ -166,8 +203,61 @@ export function SpotFixQuestion({
                     </div>
                 )}
 
-                {/* Step 2: choose the fix (also kept visible, disabled, after answering for context). */}
-                {fixedPhase && !showResult && (
+                {/* Step 2 (free production): type the fix from memory; choices are one honest click away. */}
+                {fixedPhase && !showResult && showFreeInput && (
+                    <form
+                        noValidate
+                        onSubmit={submitFreeInput}
+                        className="mt-4 rounded-xl border border-border bg-background/60 p-3"
+                        data-testid="spot-free-input-form"
+                    >
+                        <label htmlFor={freeInputId} className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-primary">
+                            <Wrench className="h-4 w-4" aria-hidden="true" />
+                            {copy.freeFixTitle}
+                        </label>
+                        <p id={freeHintId} className="mt-1 text-sm text-muted-foreground">{copy.freeFixInstruction}</p>
+                        <input
+                            id={freeInputId}
+                            type="text"
+                            name="spot-fix"
+                            value={freeInput}
+                            onChange={(event) => setFreeInput(event.target.value)}
+                            autoComplete="off"
+                            autoCapitalize="off"
+                            spellCheck={false}
+                            enterKeyHint="done"
+                            aria-describedby={freeHintId}
+                            autoFocus
+                            disabled={answered}
+                            data-testid="spot-free-input"
+                            className="mt-2 min-h-[44px] w-full rounded-xl border-2 border-border bg-card px-4 py-2 text-base font-semibold text-foreground transition-colors focus:border-primary focus:bg-background focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:opacity-60"
+                        />
+                        <div className="mt-3 flex flex-wrap gap-2">
+                            <button
+                                type="submit"
+                                data-testid="spot-free-submit"
+                                disabled={!freeInput.trim() || answered}
+                                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-primary px-5 py-2 text-sm font-black uppercase tracking-wide text-primary-foreground shadow transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-50"
+                            >
+                                <Check className="h-4 w-4" aria-hidden="true" />
+                                {copy.freeSubmit}
+                            </button>
+                            <button
+                                type="button"
+                                data-testid="spot-reveal-options"
+                                onClick={revealOptions}
+                                disabled={answered}
+                                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border-2 border-amber-500/60 bg-amber-500/10 px-4 py-2 text-sm font-bold text-amber-800 transition-colors hover:bg-amber-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-60 dark:text-amber-300"
+                            >
+                                <Lightbulb className="h-4 w-4" aria-hidden="true" />
+                                {copy.revealOptions}
+                            </button>
+                        </div>
+                    </form>
+                )}
+
+                {/* Step 2 (choices): pick the fix (also kept visible, disabled, after answering for context). */}
+                {fixedPhase && !showResult && !showFreeInput && (
                     <div className="mt-4 rounded-xl border border-border bg-background/60 p-3" data-testid="spot-fix-options">
                         <p className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-primary">
                             <Wrench className="h-4 w-4" aria-hidden="true" />
@@ -202,6 +292,11 @@ export function SpotFixQuestion({
                                 );
                             })}
                         </div>
+                        {optionsRevealed && (
+                            <p className="mt-2 text-xs leading-relaxed text-muted-foreground" data-testid="spot-options-revealed-note">
+                                {copy.revealedNote}
+                            </p>
+                        )}
                     </div>
                 )}
 
