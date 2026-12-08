@@ -1,21 +1,24 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Bug, Compass, FileUp, Lightbulb, Rocket, Search } from 'lucide-react';
+import { Bug, Compass, FileUp, History, Lightbulb, Rocket, Search, Wrench } from 'lucide-react';
 import type { translations } from '@/lib/translations';
 import type { LearningEvent } from '@/db/db';
 import { objectiveTitle, type LearningObjectiveId } from '@/lib/data/learningObjectives';
 import { getGremlin, gremlinForCauseTag, gremlinForObjective, gremlinName, type GremlinId, type GremlinProfile } from '@/lib/data/gremlins';
 import { isQualifyingAnswerEvent, isRepairSuccessEvent } from '@/lib/data/storyCodex';
+import { getLinguisticStrategy, strategyName } from '@/lib/data/linguisticStrategies';
+import { deriveStrategyIndependence, type StrategyIndependenceSummary } from '@/lib/data/strategyAnalytics';
 
 /**
  * "Adult Three Questions" — a 10-second scannable summary for guardians and
  * teachers. It answers only three things, with counts and qualified objectives
  * (never XP, streaks, or ability labels):
  *   1. What did the learner do independently?
- *   2. Where did clues or repair help?
+ *   2. Where did clues or repair help (and did strategy tools and twin checks carry over)?
  *   3. What is the one useful next 10-minute step?
- * The derivation is pure so the numbers can be tested without rendering.
+ * The derivation is pure so the numbers can be tested without rendering. Everything is
+ * counts only, computed on-device from local events, and never leaves through a receipt.
  */
 
 export type NextStepKind = 'start' | 'practice' | 'review' | 'transfer';
@@ -44,6 +47,8 @@ export interface AdultThreeQuestionsSummary {
     /** 0..1 or null when hidden (fewer than 3 attempts). */
     hintRate: number | null;
     topGremlin: { profile: GremlinProfile; count: number } | null;
+    /** P12: Strategy Independence and Twin-Repair Transfer counts from the local-only P04/P06 telemetry. */
+    strategyAnalytics: StrategyIndependenceSummary;
     nextStep: NextStepRecommendation;
 }
 
@@ -122,6 +127,7 @@ export function deriveAdultThreeQuestions(
         repairCompletions,
         hintRate: answers.length >= PRIVACY_FLOOR ? hintUsed / answers.length : null,
         topGremlin,
+        strategyAnalytics: deriveStrategyIndependence(list),
         nextStep
     };
 }
@@ -188,6 +194,10 @@ export function AdultThreeQuestionsCard({
     }, [usesProvidedEvents]);
 
     const summary = deriveAdultThreeQuestions(events ?? loaded ?? [], masteryRows);
+    const { strategyAnalytics } = summary;
+    const topStrategy = strategyAnalytics.strategyUsedCount > 0 && strategyAnalytics.topStrategy
+        ? getLinguisticStrategy(strategyAnalytics.topStrategy.id)
+        : undefined;
     const objectiveLabel = (objectiveId: LearningObjectiveId) => objectiveTitle(objectiveId, language);
     const list = (objectiveIds: LearningObjectiveId[]) => (objectiveIds.length > 0
         ? objectiveIds.map(objectiveLabel).join(', ')
@@ -216,7 +226,7 @@ export function AdultThreeQuestionsCard({
             </div>
 
             {loading ? (
-                <p className="mt-3 text-sm text-slate-500" role="status">{copy.loading}</p>
+                <p className="mt-3 text-sm text-slate-600" role="status">{copy.loading}</p>
             ) : (
                 <div className="mt-4 grid gap-3 lg:grid-cols-3">
                     <article className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-3" data-testid="adult-q1">
@@ -262,6 +272,37 @@ export function AdultThreeQuestionsCard({
                                         {copy.q2Gremlin
                                             .replace('{gremlin}', gremlinName(summary.topGremlin.profile, language))
                                             .replace('{count}', String(summary.topGremlin.count))}
+                                    </p>
+                                )}
+                                {/* P12: strategy tools used, later independence on the same objective, and delayed twin re-checks. Counts only. */}
+                                {topStrategy && (
+                                    <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-slate-800" data-testid="adult-q2-strategies">
+                                        <Wrench className="h-3.5 w-3.5 text-amber-700" aria-hidden="true" />
+                                        {copy.q2Strategies
+                                            .replace('{strategy}', strategyName(topStrategy, language))
+                                            .replace('{count}', String(strategyAnalytics.strategyUsedCount))}
+                                    </p>
+                                )}
+                                {strategyAnalytics.independentAfterStrategyCount > 0 && (
+                                    <p className="mt-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold leading-relaxed text-emerald-900" data-testid="adult-q2-independence">
+                                        {copy.q2Independence
+                                            .replace('{count}', String(strategyAnalytics.independentAfterStrategyCount))
+                                            .replace('{objectives}', String(strategyAnalytics.independentAfterStrategyObjectives.length))
+                                            .replace('{list}', list(strategyAnalytics.independentAfterStrategyObjectives))}
+                                    </p>
+                                )}
+                                {strategyAnalytics.twinChecksAttempted > 0 && (
+                                    <p className="mt-1 flex items-start gap-1 text-xs font-semibold text-slate-800" data-testid="adult-q2-twin-checks">
+                                        <History className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
+                                        <span>
+                                            {copy.q2TwinChecks
+                                                .replace('{correct}', String(strategyAnalytics.twinChecksCorrect))
+                                                .replace('{attempted}', String(strategyAnalytics.twinChecksAttempted))}
+                                            {language === 'zh' ? '' : ' '}
+                                            {strategyAnalytics.twinTransferRate === null
+                                                ? copy.q2TwinLowSample
+                                                : copy.q2TwinRate.replace('{rate}', `${Math.round(strategyAnalytics.twinTransferRate * 100)}%`)}
+                                        </span>
                                     </p>
                                 )}
                             </>
