@@ -15,17 +15,9 @@
 
 ---
 
-## Wave 1 — Core Pedagogy & Joy V2 (`P01`–`P09`)
+## Wave 1 — Core Pedagogy & Joy V2 (`P01`–`P09`, Completed)
 
-- **P01** *(done)*: Fix Story Codex Silver Seal fairness (`independentCorrect >= 2` on distinct items OR `independentCorrect >= 1 && repairCompleted`) + interactive bilingual Anti-Gremlin Playbook cards in `StoryCodexModal`.
-- **P02** *(in progress)*: Irregular past verb support & anti-overgeneralization copy in `gremlins.ts` (`Clock-Thief` covers regular `-ed` + irregular shifts like `go -> went`, `see -> saw`) + 3 leak-free irregular past items in `goldenUnitPack.ts`.
-- **P03**: Diagnostic distractor feedback contract (`distractorFeedback` validated/sanitized in `unitPack.ts` & `missionSanitizer.ts`, authored on key traps in `goldenUnitPack.ts`, rendered in Lumi's amber repair drawer in `BattleQuestionPanel.tsx`).
-- **P04**: Twin-item delayed-in-session repair (`twinRepair.ts` + `gameStore.ts`): after immediate repair, schedule an unused isomorphic sibling from the same `equivalenceGroup` (distinct `contextId`) 2 steps later, capped at max 2 per session.
-- **P05**: M2 In-question Linguistic Strategy Tools pure engine (`src/lib/data/linguisticStrategies.ts`): `time-lens`, `subject-link`, `eliminate-trap`, `echo-read` with deterministic availability, effects, bilingual labels, and honest `supported` evidence contract.
-- **P06**: M2 Strategy Pouch UI (`src/components/battle/StrategyPouch.tsx`) wired into `BattleQuestionPanel`, `useBattleAnswerFlow`, and `gameStore` (local-only `strategyUsed` + `hintUsed: true` on use; independent strategy praise from Lumi when unused).
-- **P07**: Restored Storybook Chapter Reader (`src/lib/data/storyChapter.ts` + `src/components/StoryChapterCard.tsx`) mounted in `MissionReport` / `LearningRunMap` summary so learners read & listen to the rescued "Lost Clockwork Library" story pages.
-- **P08**: Dual-mode calm Learner Focus vs. Educator/AI Studio presentation polish (`InputSection.tsx`), cohesive Tome-restoration HUD in Expedition/Pack mode (`BattleInterface.tsx`), and fixing legacy WCAG contrast debt (`ParentDashboard` / home plan chips).
-- **P09**: Browser E2E tests (`tests/browser/pedagogy-joy-v2.spec.ts`), docs sync (`CHANGELOG.md`, `ROADMAP.md`, `TODO.md`), and full 6-command Wave 1 release gate.
+- **P01–P09** *(all done & gated: 115 suites / 1,051 tests, 12/12 Playwright E2E with full-page axe)*: Silver seal fairness + Anti-Gremlin Playbook, irregular past verbs, diagnostic distractor feedback, twin-item delayed repair, M2 linguistic strategy engine + StrategyPouch UI + honest telemetry, 5-page Restored Storybook Chapter reader, Kid Focus Mode + cohesive Storybook Pack HUD + full-page WCAG AA contrast, and Wave 1 E2E/docs sync.
 
 ---
 
