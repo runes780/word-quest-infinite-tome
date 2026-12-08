@@ -707,6 +707,10 @@ export function ParentDashboard() {
                         className="fixed inset-0 z-50 bg-slate-950/75 p-2 backdrop-blur-sm sm:p-4"
                         onClick={() => setIsOpen(false)}
                     >
+                        {/* WCAG AA (Pedagogy V2 / P08): secondary labels use `text-slate-600` (7.6:1 on white,
+                            7.2:1 on slate-50) instead of the old `text-slate-500` (4.5-4.8:1, borderline on tinted
+                            panels). This dashboard is a fixed light slate/white surface in BOTH themes (it has no
+                            `dark:` variants), so a `dark:text-slate-300` override would fall to ~1.5:1 here. */}
                         <motion.div
                             initial={{ scale: 0.98, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
@@ -721,7 +725,7 @@ export function ParentDashboard() {
                                     </div>
                                     <div>
                                         <h2 className="text-lg font-black tracking-tight">Guardian Dashboard</h2>
-                                        <p className="text-xs font-medium text-slate-500">AI Learning Companion</p>
+                                        <p className="text-xs font-medium text-slate-600">AI Learning Companion</p>
                                     </div>
                                 </div>
 
@@ -749,7 +753,7 @@ export function ParentDashboard() {
                                                 <p className={statusTextClass(aiMonitor?.status)}>{systemStatusLabel(aiMonitor?.status, isZh)}</p>
                                             </div>
                                         </div>
-                                        <p className="text-xs text-slate-500">
+                                        <p className="text-xs text-slate-600">
                                             {isZh ? '最近更新' : 'Last updated'}: {new Date().toLocaleTimeString()}
                                         </p>
                                     </div>
@@ -787,7 +791,7 @@ export function ParentDashboard() {
                                             <h1 className="text-2xl font-black tracking-tight md:text-3xl">
                                                 {isZh ? '早上好，守护者！' : 'Good morning, Guardian!'}
                                             </h1>
-                                            <p className="text-sm text-slate-500">
+                                            <p className="text-sm text-slate-600">
                                                 {isZh ? '这是学习者今天和近期的关键学习证据。' : "Here's what's happening with your learners today."}
                                             </p>
                                         </div>
@@ -795,7 +799,7 @@ export function ParentDashboard() {
 
                                     <div className="flex flex-wrap items-center gap-2">
                                         <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700">
-                                            <CalendarDays className="h-4 w-4 text-slate-500" />
+                                            <CalendarDays className="h-4 w-4 text-slate-600" />
                                             <span>{range}d</span>
                                             <div className="ml-2 flex gap-1">
                                                 {RANGE_OPTIONS.map((option) => (
@@ -803,7 +807,7 @@ export function ParentDashboard() {
                                                         key={option}
                                                         onClick={() => setRange(option)}
                                                         aria-label={isZh ? `显示 ${option} 天数据` : `Show ${option} day range`}
-                                                        className={`rounded-lg px-2 py-1 text-xs ${range === option ? 'bg-blue-600 text-white' : 'text-slate-500 hover:bg-slate-200'}`}
+                                                        className={`rounded-lg px-2 py-1 text-xs ${range === option ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-200'}`}
                                                     >
                                                         {option}
                                                     </button>
@@ -832,7 +836,7 @@ export function ParentDashboard() {
                                             aria-label="Close dashboard"
                                             className="grid h-10 w-10 place-items-center rounded-full border border-slate-200 bg-white hover:bg-slate-100"
                                         >
-                                            <X className="h-5 w-5 text-slate-500" />
+                                            <X className="h-5 w-5 text-slate-600" />
                                         </button>
                                     </div>
                                 </header>
@@ -1141,7 +1145,7 @@ export function ParentDashboard() {
                                                 <div className={`grid place-items-center rounded-2xl p-4 text-center ${statusPanelClass(aiMonitor?.status)}`}>
                                                     <ShieldCheck className={`mb-2 h-14 w-14 ${statusIconClass(aiMonitor?.status)}`} />
                                                     <p className="text-sm font-black text-slate-900">{systemStatusLabel(aiMonitor?.status, isZh)}</p>
-                                                    <p className="text-xs leading-relaxed text-slate-500">{systemStatusDetail(aiMonitor, isZh)}</p>
+                                                    <p className="text-xs leading-relaxed text-slate-600">{systemStatusDetail(aiMonitor, isZh)}</p>
                                                 </div>
                                             </div>
                                         </Panel>
@@ -1163,7 +1167,7 @@ export function ParentDashboard() {
                                                 <MiniMetric label={isZh ? '完成' : 'Done'} value={planSnapshot.completedActions} />
                                                 <MiniMetric label={isZh ? '分钟' : 'Minutes'} value={`${planSnapshot.completedMinutes}/${planSnapshot.plannedMinutes}`} />
                                             </div>
-                                            <p className="mt-3 text-xs text-slate-500">
+                                            <p className="mt-3 text-xs text-slate-600">
                                                 {isZh ? '建议执行率' : 'Execution rate'}: {formatPercent(actionSummary.executionRate)}
                                                 {studyActionGoal ? ` · ${statusCopy(studyActionGoal.executionRate.status, isZh)}` : ''}
                                             </p>
@@ -1173,7 +1177,7 @@ export function ParentDashboard() {
                                             <div className="flex items-center justify-between gap-4">
                                                 <div>
                                                     <p className="text-3xl font-black">{formatPercent(repeatedCauseSnapshot?.repeatRate || 0)}</p>
-                                                    <p className="text-sm text-slate-500">
+                                                    <p className="text-sm text-slate-600">
                                                         {repeatedCauseSnapshot
                                                             ? `${repeatedCauseSnapshot.repeatedMistakes}/${repeatedCauseSnapshot.taggedMistakes} tagged mistakes`
                                                             : (isZh ? '暂无样本' : 'No samples yet')}
@@ -1477,8 +1481,8 @@ function ExportReportSnapshot({
                         </div>
                         <div className="min-w-[260px] rounded-2xl border border-slate-200 bg-slate-50 p-4 text-right">
                             <p className="text-sm font-black text-slate-900">{rangeLabel}</p>
-                            <p className="mt-2 text-xs font-semibold text-slate-500">{generatedLabel}</p>
-                            <p className="mt-1 text-xs font-semibold text-slate-500">{timezoneLabel}</p>
+                            <p className="mt-2 text-xs font-semibold text-slate-600">{generatedLabel}</p>
+                            <p className="mt-1 text-xs font-semibold text-slate-600">{timezoneLabel}</p>
                         </div>
                     </div>
                 </header>
@@ -1639,7 +1643,7 @@ function ExportReportSnapshot({
                                     {systemStatusDetail(aiMonitor, isZh)}
                                 </p>
                             </div>
-                            <p className="mt-3 text-xs font-semibold text-slate-500">
+                            <p className="mt-3 text-xs font-semibold text-slate-600">
                                 {isZh ? '会话恢复' : 'Session recovery'}: {serviceStatusCopy(sessionRecovery?.status || 'insufficient', isZh)}
                             </p>
                         </ExportSection>
@@ -1675,7 +1679,7 @@ function ExportStatCard({
                     <Icon className="h-5 w-5" />
                 </span>
             </div>
-            <p className="mt-3 line-clamp-2 text-xs font-semibold leading-snug text-slate-500">{helper}</p>
+            <p className="mt-3 line-clamp-2 text-xs font-semibold leading-snug text-slate-600">{helper}</p>
         </div>
     );
 }
@@ -1702,7 +1706,7 @@ function ExportSection({
                     </span>
                     <div className="min-w-0">
                         <h2 className="text-lg font-black leading-tight tracking-tight text-slate-950">{title}</h2>
-                        <p className="mt-1 line-clamp-2 text-sm leading-snug text-slate-500">{subtitle}</p>
+                        <p className="mt-1 line-clamp-2 text-sm leading-snug text-slate-600">{subtitle}</p>
                     </div>
                 </div>
                 {badge && (
@@ -1721,7 +1725,7 @@ function ExportSkillRow({ row, tone, isZh }: { row: SkillAccuracyRow; tone: Tone
         <div className="grid grid-cols-[minmax(0,1fr)_190px_48px] items-center gap-3 border-b border-slate-100 pb-3 last:border-0 last:pb-0">
             <div className="min-w-0">
                 <p className="truncate text-sm font-black text-slate-900">{exportObjectiveLabel(row.skill, isZh)}</p>
-                <p className="text-xs font-semibold text-slate-500">{row.correct}/{row.total} {isZh ? '正确' : 'correct'}</p>
+                <p className="text-xs font-semibold text-slate-600">{row.correct}/{row.total} {isZh ? '正确' : 'correct'}</p>
             </div>
             <div className="h-2.5 rounded-full bg-slate-100">
                 <div
@@ -1746,13 +1750,13 @@ function ExportReviewRow({ card, index, isZh }: { card: FSRSCard; index: number;
             </span>
             <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-black text-slate-900">{exportObjectiveLabel(card.skillTag || card.type || 'review', isZh)}</p>
-                <p className="truncate text-xs font-semibold text-slate-500">
+                <p className="truncate text-xs font-semibold text-slate-600">
                     {isZh ? '题目原文已从导出中排除' : 'Question text excluded from export'}
                 </p>
             </div>
             <div className="shrink-0 text-right">
                 <span className={`rounded-full px-2.5 py-1 text-xs font-black ${priorityToneClass(priority)}`}>{priority}</span>
-                <p className="mt-1 text-xs font-semibold text-slate-500">{isZh ? status.statusText.zh : status.statusText.en}</p>
+                <p className="mt-1 text-xs font-semibold text-slate-600">{isZh ? status.statusText.zh : status.statusText.en}</p>
             </div>
         </div>
     );
@@ -1779,7 +1783,7 @@ function ExportDailyTrend({ rows, isZh }: { rows: DailyAccuracyRow[]; isZh: bool
                                 aria-label={`${row.label} missions ${row.missions}`}
                             />
                         </div>
-                        <p className="truncate text-center text-[11px] font-bold text-slate-500">{row.label}</p>
+                        <p className="truncate text-center text-[11px] font-bold text-slate-600">{row.label}</p>
                     </div>
                 ))}
             </div>
@@ -1798,7 +1802,7 @@ function ExportActionRow({ action, isZh }: { action: TonightActionItem; isZh: bo
             <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                     <p className="text-sm font-black text-slate-900">{action.title}</p>
-                    <p className="mt-1 text-xs font-semibold leading-relaxed text-slate-500">{description}</p>
+                    <p className="mt-1 text-xs font-semibold leading-relaxed text-slate-600">{description}</p>
                 </div>
                 <PriorityBadge priority={action.priority} />
             </div>
@@ -1828,7 +1832,7 @@ function exportActionDescription(actionId: string, isZh: boolean) {
 function ExportMiniMetric({ label, value }: { label: string; value: string | number; }) {
     return (
         <div className="rounded-xl bg-slate-50 p-3">
-            <p className="text-xs font-black text-slate-500">{label}</p>
+            <p className="text-xs font-black text-slate-600">{label}</p>
             <p className="mt-1 text-xl font-black text-slate-950">{value}</p>
         </div>
     );
@@ -1841,14 +1845,14 @@ function ExportSignalRow({ label, value, detail }: { label: string; value: strin
                 <p className="text-sm font-black text-slate-700">{label}</p>
                 <p className="text-sm font-black text-slate-950">{value}</p>
             </div>
-            <p className="mt-2 text-xs font-semibold leading-snug text-slate-500">{detail}</p>
+            <p className="mt-2 text-xs font-semibold leading-snug text-slate-600">{detail}</p>
         </div>
     );
 }
 
 function ExportEmptyLine({ message }: { message: string; }) {
     return (
-        <div className="grid min-h-[92px] place-items-center rounded-2xl bg-slate-50 text-center text-sm font-bold text-slate-500">
+        <div className="grid min-h-[92px] place-items-center rounded-2xl bg-slate-50 text-center text-sm font-bold text-slate-600">
             {message}
         </div>
     );
@@ -1906,7 +1910,7 @@ function KpiCard({
             <div className="min-w-0">
                 <p className="text-sm font-bold text-slate-700">{title}</p>
                 <p className="mt-3 text-3xl font-black tracking-tight text-slate-950">{value}</p>
-                <p className="mt-2 text-xs font-medium leading-snug text-slate-500">{helper}</p>
+                <p className="mt-2 text-xs font-medium leading-snug text-slate-600">{helper}</p>
             </div>
             {typeof ringValue === 'number' ? (
                 <MasteryRing value={ringValue} />
@@ -2051,7 +2055,7 @@ function Panel({
                     </span>
                     <div className="min-w-0">
                         <h3 className="break-words font-black leading-tight tracking-tight text-slate-950">{title}</h3>
-                        <p className="break-words text-sm leading-snug text-slate-500">{subtitle}</p>
+                        <p className="break-words text-sm leading-snug text-slate-600">{subtitle}</p>
                     </div>
                 </div>
                 {badge && (
@@ -2087,7 +2091,7 @@ function ObjectiveEvidenceRow({
             <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                     <p className="text-sm font-black text-slate-900">{objectiveTitle(row.objectiveId, isZh ? 'zh' : 'en')}</p>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-slate-600">
                         {isZh ? '证据分数' : 'Evidence score'}: {row.qualifiedAttempts >= 3 ? `${row.score}%` : '--'} · {isZh ? '合格样本' : 'qualified'} {row.qualifiedAttempts}
                     </p>
                 </div>
@@ -2116,11 +2120,11 @@ function ReviewQueueRow({ card, index, isZh }: { card: FSRSCard; index: number; 
             </span>
             <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-black text-slate-900">{formatSkillLabel(card.skillTag || card.type || 'review', isZh)}</p>
-                <p className="truncate text-xs text-slate-500">{card.question}</p>
+                <p className="truncate text-xs text-slate-600">{card.question}</p>
             </div>
             <div className="shrink-0 text-right">
                 <span className={`rounded-full px-2.5 py-1 text-xs font-black ${priorityToneClass(priority)}`}>{priorityLabel}</span>
-                <p className="mt-1 text-xs text-slate-500">{isZh ? status.statusText.zh : status.statusText.en}</p>
+                <p className="mt-1 text-xs text-slate-600">{isZh ? status.statusText.zh : status.statusText.en}</p>
             </div>
         </div>
     );
@@ -2218,9 +2222,9 @@ function TimelineRow({
             <div className="min-w-0 flex-1 border-b border-slate-100 pb-3 last:border-0">
                 <div className="flex items-start justify-between gap-3">
                     <p className="text-sm font-black text-slate-900">{title}</p>
-                    <span className="shrink-0 text-xs font-semibold text-slate-500">{meta}</span>
+                    <span className="shrink-0 text-xs font-semibold text-slate-600">{meta}</span>
                 </div>
-                <p className="mt-1 truncate text-xs text-slate-500">{detail}</p>
+                <p className="mt-1 truncate text-xs text-slate-600">{detail}</p>
             </div>
         </div>
     );
@@ -2283,7 +2287,7 @@ function RecommendationRow({
                         <p className="text-sm font-black text-slate-900">{action.title}</p>
                         <PriorityBadge priority={action.priority} />
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-500">{action.description}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600">{action.description}</p>
                     <p className="mt-2 text-xs font-semibold text-slate-600">{action.evidence}</p>
                     <div className="mt-2 grid gap-1 rounded-xl bg-white px-3 py-2 text-xs text-slate-600 ring-1 ring-slate-100">
                         <p><span className="font-black text-slate-800">{isZh ? '预期效果' : 'Expected impact'}:</span> {action.expectedImpact}</p>
@@ -2350,9 +2354,9 @@ function StabilityMetric({
     const tone = metricStatusClass(status);
     return (
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <p className="text-xs font-bold text-slate-500">{label}</p>
+            <p className="text-xs font-bold text-slate-600">{label}</p>
             <p className={`mt-1 text-lg font-black ${tone}`}>{value}</p>
-            <p className="mt-2 min-h-8 text-[11px] font-semibold leading-snug text-slate-500">{detail}</p>
+            <p className="mt-2 min-h-8 text-[11px] font-semibold leading-snug text-slate-600">{detail}</p>
         </div>
     );
 }
@@ -2371,7 +2375,7 @@ function ServiceRow({ label, status, isZh }: { label: string; status: string; is
     const textClass = healthy
         ? 'text-emerald-600'
         : collecting
-            ? 'text-slate-500'
+            ? 'text-slate-600'
             : warning
                 ? 'text-amber-600'
                 : 'text-red-600';
@@ -2391,7 +2395,7 @@ function ServiceRow({ label, status, isZh }: { label: string; status: string; is
 function MiniMetric({ label, value }: { label: string; value: string | number; }) {
     return (
         <div className="rounded-xl bg-slate-50 p-3">
-            <p className="text-xs font-bold text-slate-500">{label}</p>
+            <p className="text-xs font-bold text-slate-600">{label}</p>
             <p className="mt-1 text-xl font-black text-slate-950">{value}</p>
         </div>
     );
@@ -2404,7 +2408,7 @@ function MetricTile({ metric, label, isZh }: { metric?: EngagementMetricRow; lab
                 <p className="text-sm font-black text-slate-900">{label}</p>
                 <span className={`text-xs font-black ${metricStatusClass(metric?.status)}`}>{statusCopy(metric?.status || 'insufficient', isZh)}</span>
             </div>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-600">
                 {isZh ? '当前' : 'Current'}: {formatPercent(metric?.currentRate || 0)} · {isZh ? '上期' : 'Prev'}: {formatPercent(metric?.previousRate || 0)}
             </p>
         </div>
@@ -2413,7 +2417,7 @@ function MetricTile({ metric, label, isZh }: { metric?: EngagementMetricRow; lab
 
 function EmptyState({ message }: { message: string; }) {
     return (
-        <div className="grid min-h-[120px] place-items-center rounded-2xl bg-slate-50 text-center text-sm font-medium text-slate-500">
+        <div className="grid min-h-[120px] place-items-center rounded-2xl bg-slate-50 text-center text-sm font-medium text-slate-600">
             <div>
                 <LineChart className="mx-auto mb-2 h-6 w-6" />
                 <p>{message}</p>
@@ -2687,7 +2691,7 @@ function statusPanelClass(status?: string) {
 function statusIconClass(status?: string) {
     if (status === 'critical') return 'text-red-600';
     if (status === 'warning') return 'text-amber-600';
-    if (status === 'insufficient') return 'text-slate-500';
+    if (status === 'insufficient') return 'text-slate-600';
     return 'text-emerald-600';
 }
 
@@ -2695,7 +2699,7 @@ function metricStatusClass(status?: string) {
     if (status === 'met' || status === 'passed' || status === 'healthy' || status === 'operational' || status === 'ok') return 'text-emerald-600';
     if (status === 'not_met' || status === 'critical') return 'text-red-600';
     if (status === 'warning') return 'text-amber-600';
-    return 'text-slate-500';
+    return 'text-slate-600';
 }
 
 function priorityToneClass(priority: string) {

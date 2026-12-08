@@ -8,8 +8,18 @@ import { db } from '@/db/db';
 const startGame = jest.fn();
 const startLearningRun = jest.fn();
 const setSettingsOpen = jest.fn();
+const setLearnerFocusMode = jest.fn();
 const mockRecognizeImageText = jest.fn();
 let mockApiKey = 'test-key';
+let mockLanguage: 'en' | 'zh' = 'en';
+let mockLearnerFocusMode = false;
+// The settings store is mocked, so a focus-toggle test re-renders by hand after the mocked
+// setter flips the module-level flag (exactly what the persisted store would do).
+let rerenderForFocusMode: (() => void) | null = null;
+setLearnerFocusMode.mockImplementation((enabled: boolean) => {
+    mockLearnerFocusMode = enabled;
+    rerenderForFocusMode?.();
+});
 
 jest.mock('next/image', () => ({
     __esModule: true,
@@ -46,7 +56,9 @@ jest.mock('@/store/settingsStore', () => ({
         apiProvider: 'openrouter',
         model: 'openai/gpt-4o-mini',
         setSettingsOpen,
-        language: 'en'
+        language: mockLanguage,
+        learnerFocusMode: mockLearnerFocusMode,
+        setLearnerFocusMode
     })
 }));
 
@@ -120,7 +132,14 @@ describe('InputSection material intake', () => {
     beforeEach(() => {
         jest.useFakeTimers();
         jest.clearAllMocks();
+        setLearnerFocusMode.mockImplementation((enabled: boolean) => {
+            mockLearnerFocusMode = enabled;
+            rerenderForFocusMode?.();
+        });
         mockApiKey = 'test-key';
+        mockLanguage = 'en';
+        mockLearnerFocusMode = false;
+        rerenderForFocusMode = null;
         mockRecognizeImageText.mockResolvedValue('Mock OCR text from the textbook image.');
         global.URL.createObjectURL = jest.fn(() => 'blob:preview');
         global.URL.revokeObjectURL = jest.fn();
@@ -128,6 +147,7 @@ describe('InputSection material intake', () => {
 
     afterEach(() => {
         jest.useRealTimers();
+        rerenderForFocusMode = null;
     });
 
     test('shows one material composer for text, paste, drag, and attachments', async () => {
@@ -350,6 +370,7 @@ describe('InputSection local material quest', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         mockApiKey = 'test-key';
+        mockLearnerFocusMode = false;
     });
 
     const openBrief = async () => {
@@ -422,6 +443,7 @@ describe('InputSection unit pack import and Story Codex shortcuts', () => {
         jest.clearAllMocks();
         setActiveUnitPack(null);
         mockApiKey = '';
+        mockLearnerFocusMode = false;
     });
 
     afterEach(() => {
@@ -554,5 +576,260 @@ describe('InputSection unit pack import and Story Codex shortcuts', () => {
 
         fireEvent.keyDown(window, { key: 'Escape' });
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+});
+
+describe('InputSection Kid Focus Mode (calm learner desk)', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        setLearnerFocusMode.mockImplementation((enabled: boolean) => {
+            mockLearnerFocusMode = enabled;
+            rerenderForFocusMode?.();
+        });
+        mockApiKey = 'test-key';
+        mockLanguage = 'en';
+        mockLearnerFocusMode = false;
+        rerenderForFocusMode = null;
+    });
+
+    afterEach(() => {
+        rerenderForFocusMode = null;
+    });
+
+    test('is OFF by default: the toggle is offered and every studio control stays exactly where cold-start flows expect it', async () => {
+        render(<InputSection />);
+
+        const toggle = await screen.findByTestId('learner-focus-toggle');
+        expect(toggle).toHaveAttribute('aria-pressed', 'false');
+        expect(toggle).toHaveTextContent('Kid Focus Mode');
+        expect(screen.getByTestId('learner-focus-bar')).toHaveAttribute('data-focus-mode', 'false');
+        expect(setLearnerFocusMode).not.toHaveBeenCalled();
+
+        // Full studio desk, untouched.
+        expect(screen.getByLabelText('Learning material composer')).toBeInTheDocument();
+        expect(screen.getByPlaceholderText('Paste text, screenshots, or notes here...')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Initialize Mission' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Open review dashboard' })).toBeInTheDocument();
+        expect(screen.queryByTestId('learner-focus-desk')).not.toBeInTheDocument();
+    });
+
+    test('one tap folds the material composer, OCR/attachments, and AI controls away and leaves only the calm desk; a second tap restores them', async () => {
+        const view = render(<InputSection />);
+        rerenderForFocusMode = () => view.rerender(<InputSection />);
+        const composer = await screen.findByPlaceholderText('Paste text, screenshots, or notes here...');
+        fireEvent.change(composer, { target: { value: 'Yesterday, Mia visited the clockwork library.' } });
+
+        const toggle = screen.getByTestId('learner-focus-toggle');
+        expect(toggle).toBeVisible();
+        // jsdom has no layout engine: the 44px target is a class contract here and a measured
+        // bounding box in the Playwright gate (`expectTouchTargetsAtLeast44`).
+        expect(toggle).toHaveClass('min-h-[44px]');
+
+        fireEvent.click(toggle);
+        expect(setLearnerFocusMode).toHaveBeenCalledTimes(1);
+        expect(setLearnerFocusMode).toHaveBeenCalledWith(true);
+
+        // Studio clutter is gone from the document (not merely faded).
+        expect(screen.queryByLabelText('Learning material composer')).not.toBeInTheDocument();
+        expect(screen.queryByPlaceholderText('Paste text, screenshots, or notes here...')).not.toBeInTheDocument();
+        expect(screen.queryByText('Paste or upload material')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Upload' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Initialize Mission' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Open review dashboard' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Open daily challenge' })).not.toBeInTheDocument();
+        expect(screen.queryByText('Mission Briefing')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('studio-tools')).not.toBeInTheDocument();
+
+        // The calm storybook desk stays: Lumi, the expedition, the packs, and the codex.
+        expect(screen.getByTestId('learner-focus-desk')).toBeInTheDocument();
+        expect(screen.getByTestId('learner-focus-desk')).toHaveTextContent('Welcome to your reading desk.');
+        expect(screen.getAllByTestId('tome-companion').length).toBeGreaterThan(0);
+        expect(screen.getByTestId('learner-focus-caption')).toHaveTextContent(/hidden, not deleted/i);
+        expect(screen.getByText("Today's Learning Path")).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Start Evidence Expedition' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Import Unit Pack (.wqpack.json)' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Play the Golden Storybook Pack' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Open Story Codex' })).toBeInTheDocument();
+        expect(screen.getByTestId('pack-file-input')).toBeInTheDocument();
+        expect(screen.getByTestId('pack-shortcuts')).toBeInTheDocument();
+
+        // The toggle now offers the way back and reports its pressed state.
+        expect(toggle).toHaveAttribute('aria-pressed', 'true');
+        expect(toggle).toHaveTextContent('Show All Studio Tools');
+        expect(toggle).not.toHaveTextContent('Kid Focus Mode');
+        expect(screen.getByTestId('learner-focus-bar')).toHaveAttribute('data-focus-mode', 'true');
+
+        // Toggling back restores every studio control, including the typed material.
+        fireEvent.click(toggle);
+        expect(setLearnerFocusMode).toHaveBeenLastCalledWith(false);
+        expect(await screen.findByLabelText('Learning material composer')).toBeInTheDocument();
+        expect(screen.getByDisplayValue('Yesterday, Mia visited the clockwork library.')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Initialize Mission' })).toBeInTheDocument();
+        expect(screen.queryByTestId('learner-focus-desk')).not.toBeInTheDocument();
+        expect(screen.getByTestId('learner-focus-toggle')).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    test('a zero-key learner in Focus Mode still reaches the expedition without the local-quest or Connect AI card', async () => {
+        mockApiKey = '';
+        mockLearnerFocusMode = true;
+        render(<InputSection />);
+
+        expect(screen.getByTestId('learner-focus-desk')).toBeInTheDocument();
+        const expedition = screen.getByRole('button', { name: 'Start Evidence Expedition' });
+        expect(expedition).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Start local quest' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Connect AI' })).not.toBeInTheDocument();
+        expect(screen.queryByText('Local practice is ready')).not.toBeInTheDocument();
+
+        await waitFor(() => expect(expedition).not.toBeDisabled());
+        fireEvent.click(expedition);
+
+        await waitFor(() => expect(startLearningRun).toHaveBeenCalled());
+        expect(startGame).not.toHaveBeenCalled();
+        expect(setSettingsOpen).not.toHaveBeenCalled();
+    });
+
+    test('uses the bilingual labels the spec names', async () => {
+        mockLanguage = 'zh';
+        const view = render(<InputSection />);
+        rerenderForFocusMode = () => view.rerender(<InputSection />);
+
+        const toggle = await screen.findByTestId('learner-focus-toggle');
+        expect(toggle).toHaveTextContent('儿童专注模式');
+
+        fireEvent.click(toggle);
+
+        expect(screen.getByTestId('learner-focus-toggle')).toHaveTextContent('展开全部工具');
+        expect(screen.getByTestId('learner-focus-toggle')).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.getByTestId('learner-focus-desk')).toHaveTextContent('欢迎回到阅读桌。');
+    });
+
+    test('the toggle itself never touches the game, the AI pipeline, or settings', async () => {
+        const view = render(<InputSection />);
+        rerenderForFocusMode = () => view.rerender(<InputSection />);
+        fireEvent.click(await screen.findByTestId('learner-focus-toggle'));
+        fireEvent.click(screen.getByTestId('learner-focus-toggle'));
+
+        expect(startGame).not.toHaveBeenCalled();
+        expect(startLearningRun).not.toHaveBeenCalled();
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+        expect(setSettingsOpen).not.toHaveBeenCalled();
+    });
+});
+
+describe('InputSection Anti-Gremlin Playbook counter-attack (zero-AI targeted practice)', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        setActiveUnitPack(null);
+        mockApiKey = '';
+        mockLanguage = 'en';
+        mockLearnerFocusMode = false;
+    });
+
+    afterEach(() => {
+        setActiveUnitPack(null);
+    });
+
+    const openCodex = async () => {
+        render(<InputSection />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Open Story Codex' }));
+        return screen.findByRole('dialog');
+    };
+
+    test('"Practice beating this Gremlin" closes the codex and starts a 3-item Golden Pack session with no AI or network call', async () => {
+        // jsdom ships no `fetch`: install a spy so any network call would fail the test loudly.
+        const originalFetch = (globalThis as { fetch?: unknown }).fetch;
+        const fetchSpy = jest.fn();
+        (globalThis as { fetch?: unknown }).fetch = fetchSpy;
+        await openCodex();
+
+        fireEvent.click(screen.getByTestId('codex-gremlin-toggle-clock-thief'));
+        fireEvent.click(screen.getByTestId('codex-gremlin-practice-clock-thief'));
+
+        await waitFor(() => expect(startGame).toHaveBeenCalledTimes(1));
+        const [monsters, context, source, practicePlanRun, options] = startGame.mock.calls[0];
+        expect(monsters).toHaveLength(3);
+        expect(monsters.length).toBeLessThanOrEqual(3);
+        for (const monster of monsters) {
+            expect(monster.assessmentRole).toBe('practice');
+            expect(monster.learningObjectiveId).toBe('past_tense_basic');
+            expect(monster.packItemId).toBeTruthy();
+            expect(monster.contentPackId).toBe(GOLDEN_UNIT_PACK.packId);
+            expect(monster.interactionPayload?.kind).toBe('spot-fix');
+        }
+        expect(monsters.map((monster: { packItemId: string }) => monster.packItemId)).toEqual([
+            'past-visited-spot-fix',
+            'past-played-spot-fix',
+            'past-went-spot-fix'
+        ]);
+        expect(context).toBe('Gremlin Counter-Attack: Clock-Thief Gremlin');
+        expect(source).toBe('battle');
+        expect(practicePlanRun).toBeNull();
+        expect(options).toEqual({ includeRevengeQueue: false });
+
+        // Zero AI: no provider request, no settings prompt, no learning-run launch.
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+        expect(fetchSpy).not.toHaveBeenCalled();
+        expect(setSettingsOpen).not.toHaveBeenCalled();
+        expect(startLearningRun).not.toHaveBeenCalled();
+
+        // The Golden Pack is registered as active and the playbook gives way to a calm notice.
+        expect(getActiveUnitPack()?.packId).toBe(GOLDEN_UNIT_PACK.packId);
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(screen.getByTestId('pack-notice')).toHaveTextContent(
+            'Loaded "Gremlin Counter-Attack: Clock-Thief Gremlin" with 3 practice items. No AI request was made.'
+        );
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        (globalThis as { fetch?: unknown }).fetch = originalFetch;
+    });
+
+    test('a two-objective Gremlin (Fog-Clue) spreads its counter-attack across both objectives and tops up from reviewed content', async () => {
+        await openCodex();
+
+        fireEvent.click(screen.getByTestId('codex-gremlin-toggle-fog-clue'));
+        fireEvent.click(screen.getByTestId('codex-gremlin-practice-fog-clue'));
+
+        await waitFor(() => expect(startGame).toHaveBeenCalledTimes(1));
+        const [monsters, context] = startGame.mock.calls[0];
+        expect(monsters).toHaveLength(3);
+        expect(new Set(monsters.map((monster: { learningObjectiveId: string }) => monster.learningObjectiveId)))
+            .toEqual(new Set(['reading_detail', 'reading_inference']));
+        expect(monsters.every((monster: { assessmentRole: string }) => monster.assessmentRole === 'practice')).toBe(true);
+        expect(context).toBe('Gremlin Counter-Attack: Fog-Clue Gremlin');
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+        expect(getActiveUnitPack()?.packId).toBe(GOLDEN_UNIT_PACK.packId);
+    });
+
+    test('the counter-attack works from the calm Focus Mode desk, where the Story Codex is one of only three tools', async () => {
+        mockLearnerFocusMode = true;
+        render(<InputSection />);
+        expect(screen.getByTestId('learner-focus-desk')).toBeInTheDocument();
+        fireEvent.click(await screen.findByRole('button', { name: 'Open Story Codex' }));
+        await screen.findByRole('dialog');
+
+        fireEvent.click(screen.getByTestId('codex-gremlin-toggle-echo-skip'));
+        fireEvent.click(screen.getByTestId('codex-gremlin-practice-echo-skip'));
+
+        await waitFor(() => expect(startGame).toHaveBeenCalledTimes(1));
+        const [monsters, context, , , options] = startGame.mock.calls[0];
+        expect(monsters).toHaveLength(3);
+        expect(monsters.every((monster: { learningObjectiveId: string; assessmentRole: string }) =>
+            monster.learningObjectiveId === 'present_simple' && monster.assessmentRole === 'practice')).toBe(true);
+        expect(context).toBe('Gremlin Counter-Attack: Echo-Skip Gremlin');
+        expect(options).toEqual({ includeRevengeQueue: false });
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+        // The calm desk is still the desk the learner returns to.
+        expect(screen.getByTestId('learner-focus-desk')).toBeInTheDocument();
+        expect(screen.queryByLabelText('Learning material composer')).not.toBeInTheDocument();
+    });
+
+    test('closing the codex without practising never starts a session', async () => {
+        await openCodex();
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        expect(startGame).not.toHaveBeenCalled();
+        expect(getActiveUnitPack()).toBeNull();
     });
 });

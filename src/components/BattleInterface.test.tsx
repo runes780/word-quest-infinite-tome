@@ -1,12 +1,16 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { BattleInterface } from './BattleInterface';
 import { useGameStore } from '@/store/gameStore';
+import { GOLDEN_UNIT_PACK, goldenUnitPackMonsters } from '@/lib/data/goldenUnitPack';
+import { setActiveUnitPack } from '@/lib/data/learningRunAdapter';
+
+let mockLanguage: 'en' | 'zh' = 'en';
 
 jest.mock('@/store/settingsStore', () => ({
     useSettingsStore: () => ({
         apiKey: '',
         model: 'meta-llama/llama-3-8b-instruct:free',
-        language: 'en',
+        language: mockLanguage,
         soundEnabled: false,
         ttsEnabled: false
     })
@@ -164,5 +168,137 @@ describe('BattleInterface productive recall combat feedback', () => {
         expect(screen.getByTestId('story-page-2')).toHaveAttribute('data-state', 'current');
         expect(screen.getByTestId('story-progress-repair')).toHaveTextContent('1 Repair spark');
         expect(screen.getByTestId('story-progress-count')).toHaveTextContent('2 of 3 pages restored');
+    });
+});
+
+describe('BattleInterface Storybook Pack Restoration HUD (Pedagogy V2 / P08)', () => {
+    const goldenPractice = () => goldenUnitPackMonsters().filter((monster) => monster.assessmentRole === 'practice').slice(0, 3);
+
+    beforeEach(() => {
+        mockLanguage = 'en';
+        localStorage.clear();
+        setActiveUnitPack(GOLDEN_UNIT_PACK);
+        useGameStore.getState().resetGame();
+    });
+
+    afterEach(() => {
+        setActiveUnitPack(null);
+        mockLanguage = 'en';
+    });
+
+    test('a unit pack session gets the storybook HUD with the live progress bar and none of the RPG chrome', () => {
+        useGameStore.getState().startGame(goldenPractice(), `Unit Pack: ${GOLDEN_UNIT_PACK.title}`, 'battle', null, { includeRevengeQueue: false });
+
+        render(<BattleInterface />);
+
+        const hud = screen.getByTestId('storybook-pack-hud');
+        expect(hud).toHaveAccessibleName('Storybook restoration');
+        expect(within(hud).getByTestId('storybook-pack-chapter')).toHaveTextContent(GOLDEN_UNIT_PACK.title);
+        expect(within(hud).getByTestId('storybook-pack-counter')).toHaveTextContent('Page 1 / 3');
+        expect(within(hud).getByTestId('story-progress')).toBeInTheDocument();
+        expect(within(hud).getByTestId('story-progress-count')).toHaveTextContent('0 of 3 pages restored');
+        expect(within(hud).getByTestId('storybook-pack-reassurance')).toHaveTextContent('A miss opens a repair round — no health or gold lost.');
+        expect(within(hud).queryByTestId('story-progress-repair')).not.toBeInTheDocument();
+
+        // No hearts, level, score, merchant, inventory, or root fragments.
+        expect(screen.queryByText(/^SCORE/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/LEVEL 1/)).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /^Merchant:/ })).not.toBeInTheDocument();
+        expect(screen.queryByText('Inventory Empty')).not.toBeInTheDocument();
+        expect(screen.queryByText(/Root Fragments/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Knowledge Cards/)).not.toBeInTheDocument();
+
+        // The question itself is unchanged, so every existing answer flow keeps working.
+        expect(screen.getByTestId('battle-question-stem')).toBeInTheDocument();
+    });
+
+    test('a miss opens a repair page that lights an amber spark once it is restored, and never costs health', () => {
+        useGameStore.getState().startGame(goldenPractice(), `Unit Pack: ${GOLDEN_UNIT_PACK.title}`, 'battle', null, { includeRevengeQueue: false });
+        render(<BattleInterface />);
+
+        // Spot & Fix answers through the typing path with a wrong free-text fix.
+        act(() => {
+            useGameStore.getState().answerQuestion(-1, { userResponse: 'visits' });
+        });
+        act(() => {
+            useGameStore.getState().nextQuestion();
+        });
+
+        // The repair round is a page too, so the chapter grew by one restorable page.
+        let hud = screen.getByTestId('storybook-pack-hud');
+        expect(within(hud).getByTestId('storybook-pack-counter')).toHaveTextContent('Page 2 / 4');
+        expect(within(hud).getByTestId('story-page-0')).toHaveAttribute('data-state', 'completed');
+        expect(within(hud).getByTestId('story-page-1')).toHaveAttribute('data-state', 'current');
+        expect(within(hud).queryByTestId('story-progress-repair')).not.toBeInTheDocument();
+        expect(useGameStore.getState().health).toBe(3);
+        expect(useGameStore.getState().isGameOver).toBe(false);
+
+        // Repair the page correctly and move on: the repaired page lights its amber repair spark.
+        act(() => {
+            const repair = useGameStore.getState().questions[useGameStore.getState().currentIndex];
+            expect(repair.isImmediateRepair).toBe(true);
+            useGameStore.getState().answerQuestion(repair.correct_index);
+        });
+        act(() => {
+            useGameStore.getState().nextQuestion();
+        });
+
+        hud = screen.getByTestId('storybook-pack-hud');
+        expect(within(hud).getByTestId('story-page-0')).toHaveAttribute('data-state', 'completed');
+        expect(within(hud).getByTestId('story-page-1')).toHaveAttribute('data-state', 'repair');
+        expect(within(hud).getByTestId('story-page-2')).toHaveAttribute('data-state', 'current');
+        expect(within(hud).getByTestId('story-progress-repair')).toHaveTextContent('1 Repair spark');
+        // The successful repair also scheduled a Twin Verification Check (P04) two pages later, so the
+        // chapter now holds five restorable pages; the open page is still the third one.
+        expect(within(hud).getByTestId('story-progress-count')).toHaveTextContent('2 of 5 pages restored');
+        expect(within(hud).getByTestId('storybook-pack-counter')).toHaveTextContent('Page 3 / 5');
+        expect(useGameStore.getState().questions.some((question) => question.isTwinRepairCheck)).toBe(true);
+        expect(useGameStore.getState().health).toBe(3);
+    });
+
+    test('shows the bilingual reassurance and page counter in Chinese', () => {
+        mockLanguage = 'zh';
+        useGameStore.getState().startGame(goldenPractice(), `Unit Pack: ${GOLDEN_UNIT_PACK.title}`, 'battle', null, { includeRevengeQueue: false });
+
+        render(<BattleInterface />);
+
+        const hud = screen.getByTestId('storybook-pack-hud');
+        expect(hud).toHaveAccessibleName('故事书修复');
+        expect(within(hud).getByTestId('storybook-pack-chapter')).toHaveTextContent(GOLDEN_UNIT_PACK.titleZh!);
+        expect(within(hud).getByTestId('storybook-pack-counter')).toHaveTextContent('第 1 / 3 页');
+        expect(within(hud).getByTestId('storybook-pack-reassurance')).toHaveTextContent('答错会开启修复轮，不扣生命或金币。');
+    });
+
+    test('a pack whose title is only in the session context still gets a chapter label', () => {
+        setActiveUnitPack(null);
+        const imported = goldenPractice().map((monster) => ({ ...monster, contentPackId: 'e2e-storybook-pack' }));
+        useGameStore.getState().startGame(imported, 'Unit Pack: E2E Storybook Pack', 'battle', null, { includeRevengeQueue: false });
+
+        render(<BattleInterface />);
+
+        expect(screen.getByTestId('storybook-pack-chapter')).toHaveTextContent('E2E Storybook Pack');
+        expect(screen.getByTestId('storybook-pack-chapter')).not.toHaveTextContent('Unit Pack:');
+    });
+
+    test('a standard mission keeps the legacy BattleHud, merchant, and inventory bar', () => {
+        setActiveUnitPack(null);
+        useGameStore.getState().startGame([typingQuestion, { ...typingQuestion, id: 2 }], 'Typing Mission', 'battle', null, { includeRevengeQueue: false });
+
+        render(<BattleInterface />);
+
+        expect(screen.queryByTestId('storybook-pack-hud')).not.toBeInTheDocument();
+        expect(screen.getByTestId('story-progress')).toBeInTheDocument();
+        expect(screen.getByText(/^SCORE/)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Merchant:/ })).toBeInTheDocument();
+        expect(screen.getByText('Inventory Empty')).toBeInTheDocument();
+    });
+
+    test('a standard mission stays on the legacy HUD even when an active pack exists', () => {
+        useGameStore.getState().startGame([typingQuestion, { ...typingQuestion, id: 2 }], 'SRS Review', 'srs', null, { includeRevengeQueue: false });
+
+        render(<BattleInterface />);
+
+        expect(screen.queryByTestId('storybook-pack-hud')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Merchant:/ })).toBeInTheDocument();
     });
 });

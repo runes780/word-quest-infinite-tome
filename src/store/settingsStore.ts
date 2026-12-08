@@ -18,6 +18,13 @@ interface SettingsState {
     theme: Theme;
     soundEnabled: boolean;
     ttsEnabled: boolean;
+    /**
+     * Kid Focus Mode (儿童专注模式, Pedagogy V2 / P08): a calm learner desk that hides the
+     * researcher/educator studio tools on the home screen. Purely presentational: it never
+     * changes evidence, rewards, or the AI request boundary. Defaults to `false` so every
+     * existing cold-start flow that expects the material composer keeps working.
+     */
+    learnerFocusMode: boolean;
     isSettingsOpen: boolean;
     setApiKey: (key: string) => void;
     setApiProvider: (provider: AIProvider) => void;
@@ -26,12 +33,13 @@ interface SettingsState {
     setTheme: (theme: Theme) => void;
     setSoundEnabled: (enabled: boolean) => void;
     setTtsEnabled: (enabled: boolean) => void;
+    setLearnerFocusMode: (enabled: boolean) => void;
     setSettingsOpen: (isOpen: boolean) => void;
 }
 
 type PersistedSettingsState = Pick<
     SettingsState,
-    'apiKey' | 'apiProvider' | 'model' | 'language' | 'theme' | 'soundEnabled' | 'ttsEnabled'
+    'apiKey' | 'apiProvider' | 'model' | 'language' | 'theme' | 'soundEnabled' | 'ttsEnabled' | 'learnerFocusMode'
 >;
 
 // Apply theme to document
@@ -67,6 +75,7 @@ export const useSettingsStore = create<SettingsState>()(
             theme: 'light',
             soundEnabled: true,
             ttsEnabled: false,
+            learnerFocusMode: false,
             isSettingsOpen: false,
             setApiKey: (apiKey) => set({ apiKey }),
             setApiProvider: (apiProvider) => set((state) => ({
@@ -84,6 +93,7 @@ export const useSettingsStore = create<SettingsState>()(
             },
             setSoundEnabled: (soundEnabled) => set({ soundEnabled }),
             setTtsEnabled: (ttsEnabled) => set({ ttsEnabled }),
+            setLearnerFocusMode: (learnerFocusMode) => set({ learnerFocusMode: Boolean(learnerFocusMode) }),
             setSettingsOpen: (isSettingsOpen) => set({ isSettingsOpen }),
         }),
         {
@@ -102,7 +112,9 @@ export const useSettingsStore = create<SettingsState>()(
                     language: state.language || detectPreferredLanguage(),
                     theme: state.theme || 'light',
                     soundEnabled: state.soundEnabled ?? true,
-                    ttsEnabled: state.ttsEnabled ?? false
+                    ttsEnabled: state.ttsEnabled ?? false,
+                    // Older saved settings predate the focus toggle; they resume on the full studio desk.
+                    learnerFocusMode: state.learnerFocusMode === true
                 };
             },
             partialize: (state) => ({
@@ -112,7 +124,8 @@ export const useSettingsStore = create<SettingsState>()(
                 language: state.language,
                 theme: state.theme,
                 soundEnabled: state.soundEnabled,
-                ttsEnabled: state.ttsEnabled
+                ttsEnabled: state.ttsEnabled,
+                learnerFocusMode: state.learnerFocusMode
             }),
             onRehydrateStorage: () => (state) => {
                 // Apply saved theme on hydration

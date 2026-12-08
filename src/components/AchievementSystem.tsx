@@ -422,6 +422,9 @@ export function AchievementToast({ achievement, onClose }: AchievementToastProps
         return () => clearTimeout(timer);
     }, [onClose, soundEnabled]);
 
+    // The toast is a fixed light, rarity-tinted card in BOTH themes, so it uses explicit slate ink
+    // instead of the theme tokens (WCAG AA, Pedagogy V2 / P08): the dark-theme tokens are tuned for
+    // dark surfaces and fell to 2.5:1 here, and the gold reward line needed yellow-700 to clear 4.5:1.
     const rarityColors = {
         bronze: 'border-amber-600 bg-amber-50',
         silver: 'border-slate-400 bg-slate-50',
@@ -454,13 +457,13 @@ export function AchievementToast({ achievement, onClose }: AchievementToastProps
                     {achievement.icon}
                 </div>
                 <div className="flex-1">
-                    <p className="text-xs font-medium text-muted-foreground">
+                    <p className="text-xs font-medium text-slate-600">
                         {isZh ? '成就解锁' : 'Achievement Unlocked'}
                     </p>
-                    <p className="font-bold text-foreground">
+                    <p className="font-bold text-slate-950">
                         {isZh ? achievement.nameZh : achievement.name}
                     </p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-xs text-slate-600">
                         {isZh ? achievement.descriptionZh : achievement.description}
                     </p>
                 </div>
@@ -475,9 +478,9 @@ export function AchievementToast({ achievement, onClose }: AchievementToastProps
                 </span>
             </div>
             {achievement.reward && (
-                <div className="mt-2 pt-2 border-t border-border flex gap-3 text-xs">
+                <div className="mt-2 pt-2 border-t border-slate-200 flex gap-3 text-xs">
                     {achievement.reward.gold && (
-                        <span className="flex items-center gap-1 text-yellow-600">
+                        <span className="flex items-center gap-1 text-yellow-700">
                             <Coins className="w-3 h-3" /> +{achievement.reward.gold}
                         </span>
                     )}

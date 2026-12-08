@@ -172,6 +172,13 @@ export const translations = {
                 current: "Current page",
                 upcoming: "Upcoming",
                 repair: "Repair spark"
+            },
+            storybookHud: {
+                label: "Storybook restoration",
+                chapterLabel: "Chapter",
+                defaultChapter: "Storybook Pack",
+                pageCounter: "Page {current} / {total}",
+                reassurance: "A miss opens a repair round — no health or gold lost."
             }
         },
         shop: {
@@ -322,6 +329,14 @@ export const translations = {
             packImportInvalid: "That file is not a valid unit pack ({reason}). Nothing was loaded.",
             packImportUnreadable: "The file could not be read. Export it again from the Pack Studio and retry.",
             packImportPrivacy: "Unit packs are static files with no names, accounts, or keys. They are checked before anything loads.",
+            learnerFocusToggleOn: "Kid Focus Mode",
+            learnerFocusToggleOff: "Show All Studio Tools",
+            learnerFocusHint: "Switch to a calm desk that keeps only the storybook tools: the expedition, storybook packs, and the Story Codex.",
+            learnerFocusShowAllHint: "Bring back the material composer, the AI mission controls, and the sample missions.",
+            learnerFocusCaption: "Kid Focus Mode is on: a calm desk with the expedition, storybook packs, and the Story Codex. Your material and studio tools are hidden, not deleted.",
+            learnerFocusGreeting: "Welcome to your reading desk. Start an expedition, open a storybook pack, or visit the Story Codex.",
+            gremlinPracticeTitle: "Gremlin Counter-Attack: {gremlin}",
+            gremlinPracticeUnavailable: "No reviewed practice item targets this Gremlin yet, so no session was started.",
             aiOptionalHint: "AI mission is an optional enhancement. The local quest above needs no key.",
             analyzing: "Analyzing Intel...",
             initialize: "Initialize Mission",
@@ -639,6 +654,13 @@ export const translations = {
                 current: "当前页",
                 upcoming: "待修复",
                 repair: "修复火花"
+            },
+            storybookHud: {
+                label: "故事书修复",
+                chapterLabel: "章节",
+                defaultChapter: "故事包",
+                pageCounter: "第 {current} / {total} 页",
+                reassurance: "答错会开启修复轮，不扣生命或金币。"
             }
         },
         shop: {
@@ -789,6 +811,14 @@ export const translations = {
             packImportInvalid: "这个文件不是有效的单元包（{reason}），没有载入任何内容。",
             packImportUnreadable: "文件无法读取，请在造包工坊重新导出后再试。",
             packImportPrivacy: "单元包是静态文件，不含姓名、账号或密钥；载入前会先做校验。",
+            learnerFocusToggleOn: "儿童专注模式",
+            learnerFocusToggleOff: "展开全部工具",
+            learnerFocusHint: "切换到只保留故事书工具的安静桌面：证据远征、故事包与故事图鉴。",
+            learnerFocusShowAllHint: "重新显示材料输入器、AI 任务控制与示例任务。",
+            learnerFocusCaption: "儿童专注模式已开启：桌面上只保留证据远征、故事包与故事图鉴。材料与工作室工具只是隐藏，并未删除。",
+            learnerFocusGreeting: "欢迎回到阅读桌。开始一次远征、翻开故事包，或去看看故事图鉴。",
+            gremlinPracticeTitle: "反击捣蛋鬼：{gremlin}",
+            gremlinPracticeUnavailable: "暂时没有已审核的练习题针对这只捣蛋鬼，因此没有开始新的练习。",
             aiOptionalHint: "AI 任务是可选增强；上方的本地任务无需密钥。",
             analyzing: "正在分析情报...",
             initialize: "初始化任务",

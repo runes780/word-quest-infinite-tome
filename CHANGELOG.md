@@ -2,6 +2,24 @@
 
 All notable public-facing changes are tracked here. The project is early-stage; releases may still be marked alpha until the maintainer declares a stable school or production deployment path.
 
+## Unreleased - 2026-12-08 — Pedagogy & Joy V2, P08 (`feat/pedagogy-joy-v2`, stacked on #39)
+
+### Added
+
+- Anti-Gremlin counter-attack: "Practice beating this Gremlin" in the Story Codex playbook now launches a real, zero-AI session of up to three reviewed `practice` items for that Gremlin's objectives (Golden Pack first; reviewed controlled content tops it up; no stem or context repeats). `gremlinPractice.ts` is pure and deterministic.
+- Kid Focus Mode (儿童专注模式): a one-tap, ≥ 44px toggle on the home screen folds the material composer, OCR/attachments, AI mission controls, and sample missions away and leaves a calm storybook desk (Lumi, Today's Evidence Expedition, Golden Storybook Pack, Import Unit Pack, Story Codex). Presentation only, defaults to OFF, persisted with the other settings.
+- Storybook Pack Restoration HUD: free-play `.wqpack.json` / Golden Pack sessions (outside an Evidence Expedition) show one calm header — chapter title, live story-page bar with amber repair sparks, `Page X / N`, and a standing reassurance — instead of hearts, level, score, merchant, inventory, and root fragments, which stay hidden for these sessions.
+
+### Changed
+
+- Unit Pack sessions are zero-punishment, like Evidence Expeditions: a miss opens a repair round and never costs health, gold, or the streak, so a pack session can no longer be lost. A session is classified by its authored items' pack provenance; a Twin Verification Check scheduled from an active pack mid-mission never re-classifies a standard mission.
+- The browser accessibility gate now scans whole pages (home studio desk, Kid Focus desk, battle HUDs and feedback drawers, mission report, Story Codex, every guardian tab) instead of branch-owned selectors, and waits for entrance animations to settle before measuring.
+
+### Fixed
+
+- Legacy WCAG AA contrast debt: light-theme `--muted-foreground` is now 7.5:1 on white and 6.5:1 on `bg-secondary` (was 4.2:1 / 3.7:1); guardian dashboard labels use `text-slate-600`; the Continue button caption lost its `opacity-80` (3.7:1 in dark mode). Always-dark RPG surfaces (shop, rewards, inventory bar) and the always-light achievement toast use explicit slate ink instead of theme tokens, and the Story Codex Gremlin glyph uses theme ink. A token-level contrast test pins the arithmetic in both themes.
+- The page no longer jumps to the top when a repair or Twin Verification Check is inserted right after an answer, which used to hide the feedback drawer the learner was reading.
+
 ## Unreleased - 2026-12-02 — EdTech Joy Studio follow-ups (`feat/edtech-joy-studio-followups`, stacked on #37)
 
 ### Added
@@ -25,6 +43,7 @@ All notable public-facing changes are tracked here. The project is early-stage; 
 ### Known pre-existing debt (not introduced here, tracked for a follow-up)
 
 - WCAG contrast debt on the legacy home Practice Plan step chips (`text-muted-foreground` on `bg-secondary`) and several `text-slate-500` labels in the guardian dashboard header. The new gate is scoped to branch-owned surfaces so this debt stays visible rather than hidden; a separate PR should fix the legacy styles and then widen the gate.
+  - _Resolved in Pedagogy & Joy V2 / P08 (see above): the legacy styles are fixed and the gate now scans full pages._
 
 ## Unreleased - 2026-12-02 — EdTech Joy Studio cleanup (`feat/edtech-joy-studio-cleanup`, stacked on #38)
 

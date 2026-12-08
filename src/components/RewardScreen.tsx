@@ -56,7 +56,8 @@ export function RewardScreen() {
                         {/* Rewards Grid */}
                         <div className="min-h-0 flex-1 overflow-y-auto p-8 grid gap-4">
                             {pendingRewards.length === 0 ? (
-                                <div className="text-center text-muted-foreground py-8">
+                                // Always-dark slate panel in both themes: explicit light slate beats the theme-muted token here.
+                                <div className="text-center text-slate-300 py-8">
                                     {t.battle.inventoryEmpty}
                                 </div>
                             ) : (
@@ -80,7 +81,7 @@ export function RewardScreen() {
                                                 {rewardLabel(reward, language)}
                                             </h3>
                                             {reward.description && (
-                                                <p className="text-sm text-muted-foreground group-hover:text-white/70 transition-colors text-balance">
+                                                <p className="text-sm text-slate-300 group-hover:text-white/70 transition-colors text-balance">
                                                     {rewardDescription(reward, language)}
                                                 </p>
                                             )}

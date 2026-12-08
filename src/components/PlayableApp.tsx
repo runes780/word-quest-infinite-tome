@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { motion, MotionConfig } from 'framer-motion';
 import { BattleInterface } from '@/components/BattleInterface';
 import { InputSection } from '@/components/InputSection';
@@ -20,9 +20,24 @@ export function PlayableApp() {
   } = useGameStore();
   const { language } = useSettingsStore();
 
+  // Scroll to the top when the screen changes (home desk <-> a session, or a different session),
+  // but NOT when the session queue merely grows: an immediate repair or a Twin Verification Check is
+  // inserted right after an answer, and that parent effect used to run after the feedback drawer's
+  // own scrollIntoView and yank the page back to the top, hiding the drawer the learner is reading
+  // (surfaced by the P08 Gremlin counter-attack browser flow).
+  const firstQuestionId = questions[0]?.id;
+  const previousScreenRef = useRef<{ length: number; firstQuestionId: number | undefined } | null>(null);
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-  }, [questions.length]);
+    const previous = previousScreenRef.current;
+    previousScreenRef.current = { length: questions.length, firstQuestionId };
+    const screenChanged = previous === null
+      || previous.length === 0
+      || questions.length === 0
+      || previous.firstQuestionId !== firstQuestionId;
+    if (screenChanged) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    }
+  }, [questions.length, firstQuestionId]);
 
   useEffect(() => {
     hydrateLearningRun();

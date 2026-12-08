@@ -1,7 +1,10 @@
-import { useGameStore } from './gameStore';
+import { useGameStore, type Monster } from './gameStore';
 import { goldenUnitPackMonsters } from '@/lib/data/goldenUnitPack';
+import { setActiveUnitPack } from '@/lib/data/learningRunAdapter';
 import { logLearningEvent } from '@/db/db';
+import { getCurrentBlessingEffect } from '@/components/InputSection';
 
+// The blessing accessor is mocked so a test can dial in a punishing blessing for the zero-penalty checks.
 jest.mock('@/components/InputSection', () => ({
     getCurrentBlessingEffect: jest.fn(() => null)
 }));
@@ -125,3 +128,134 @@ describe('mechanic items through the live store (typing answer -> repair round)'
         expect(repair.interactionPayload?.kind).toBe('spot-fix');
     });
 });
+
+describe('unit pack sessions are zero-penalty (Pedagogy V2 / P08)', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        localStorage.clear();
+        setActiveUnitPack(null);
+        jest.mocked(getCurrentBlessingEffect).mockReturnValue(null);
+        useGameStore.getState().resetGame();
+    });
+
+    afterEach(() => {
+        setActiveUnitPack(null);
+        jest.mocked(getCurrentBlessingEffect).mockReturnValue(null);
+    });
+
+    const goldenPractice = () => goldenUnitPackMonsters().filter((monster) => monster.assessmentRole === 'practice');
+    const wrongIndexFor = () => {
+        const question = useGameStore.getState().questions[useGameStore.getState().currentIndex];
+        return question.options.findIndex((_, index) => index !== question.correct_index);
+    };
+
+    test('a wrong answer in a Golden Pack session costs no health, no gold, and no streak, and still opens a repair round', async () => {
+        useGameStore.getState().startGame([mechanic('infer-passage-evidence'), mechanic('past-visited-spot-fix')], 'Unit Pack: golden', 'battle', null, { includeRevengeQueue: false });
+        useGameStore.setState({
+            playerStats: { ...useGameStore.getState().playerStats, gold: 25, streak: 2 }
+        });
+        const before = useGameStore.getState();
+
+        const result = useGameStore.getState().answerQuestion(1);
+        await flush();
+
+        expect(result.correct).toBe(false);
+        expect(result.repairQueued).toBe(true);
+        const after = useGameStore.getState();
+        expect(after.health).toBe(before.health);
+        expect(after.isGameOver).toBe(false);
+        expect(after.playerStats.gold).toBe(25);
+        expect(after.playerStats.streak).toBe(2);
+        expect(after.questions[after.currentIndex + 1].isImmediateRepair).toBe(true);
+        // The miss is still recorded honestly as a wrong answer.
+        expect(logLearningEvent).toHaveBeenCalledWith(expect.objectContaining({ eventType: 'answer', result: 'wrong' }));
+    });
+
+    test('even a punishing blessing cannot take health or gold in a pack session', async () => {
+        jest.mocked(getCurrentBlessingEffect).mockReturnValue({ damageTaken: 5, goldPenalty: 20 });
+        useGameStore.getState().startGame(goldenPractice().slice(0, 3), 'Unit Pack: golden', 'battle', null, { includeRevengeQueue: false });
+        useGameStore.setState({
+            playerStats: { ...useGameStore.getState().playerStats, gold: 25, streak: 2 }
+        });
+
+        useGameStore.getState().answerQuestion(wrongIndexFor());
+        await flush();
+
+        const after = useGameStore.getState();
+        expect(after.health).toBe(3);
+        expect(after.isGameOver).toBe(false);
+        expect(after.playerStats.gold).toBe(25);
+        expect(after.playerStats.streak).toBe(2);
+    });
+
+    test('three misses in a row never end a pack session', async () => {
+        useGameStore.getState().startGame(goldenPractice().slice(0, 3), 'Unit Pack: golden', 'battle', null, { includeRevengeQueue: false });
+
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+            useGameStore.getState().answerQuestion(wrongIndexFor());
+            await flush();
+            useGameStore.getState().nextQuestion();
+        }
+
+        const after = useGameStore.getState();
+        expect(after.health).toBe(3);
+        expect(after.isGameOver).toBe(false);
+        expect(after.playerStats.streak).toBe(0);
+    });
+
+    test('a standard mission with the same content keeps the legacy penalty rule', async () => {
+        jest.mocked(getCurrentBlessingEffect).mockReturnValue({ damageTaken: 1, goldPenalty: 10 });
+        useGameStore.getState().startGame(
+            goldenPractice().slice(0, 3).map(stripPackProvenance),
+            'Custom Mission',
+            'battle',
+            null,
+            { includeRevengeQueue: false }
+        );
+        useGameStore.setState({
+            playerStats: { ...useGameStore.getState().playerStats, gold: 25, streak: 2 }
+        });
+
+        useGameStore.getState().answerQuestion(wrongIndexFor());
+        await flush();
+
+        const after = useGameStore.getState();
+        expect(after.health).toBe(2);
+        expect(after.playerStats.gold).toBe(15);
+        expect(after.playerStats.streak).toBe(0);
+    });
+
+    test('a Twin Verification Check drawn from an active pack does not switch a standard mission to zero penalty', async () => {
+        const [first, second, sibling] = goldenPractice();
+        useGameStore.getState().startGame(
+            [stripPackProvenance(first), stripPackProvenance(second)],
+            'Custom Mission',
+            'battle',
+            null,
+            { includeRevengeQueue: false }
+        );
+        // After a successful repair the store schedules a twin from the active pack; such a twin
+        // carries pack provenance but must not re-classify the mission halfway through.
+        const twin = { ...sibling, id: 2_000_001, isTwinRepairCheck: true, isImmediateRepair: false };
+        useGameStore.setState({ questions: [...useGameStore.getState().questions, twin] });
+        useGameStore.setState({
+            playerStats: { ...useGameStore.getState().playerStats, gold: 25, streak: 2 }
+        });
+
+        useGameStore.getState().answerQuestion(wrongIndexFor());
+        await flush();
+
+        const after = useGameStore.getState();
+        expect(after.health).toBe(2);
+        expect(after.playerStats.streak).toBe(0);
+    });
+});
+
+/** The same reviewed content without its pack provenance, i.e. what a standard mission would hold. */
+function stripPackProvenance<T extends Monster>(monster: T): Monster {
+    const copy: Monster = { ...monster };
+    delete (copy as { packItemId?: string }).packItemId;
+    delete (copy as { contentPackId?: string }).contentPackId;
+    delete (copy as { contentPackVersion?: number }).contentPackVersion;
+    return copy;
+}

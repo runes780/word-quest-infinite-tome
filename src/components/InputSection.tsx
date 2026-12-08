@@ -27,7 +27,8 @@ import {
     X,
     FileUp,
     BookMarked,
-    Package
+    Package,
+    Wrench
 } from 'lucide-react';
 import { SAMPLE_LEVELS, SampleLevel } from '@/lib/sampleLevels';
 import { BlessingSelection, Blessing, BlessingEffect } from './BlessingSelection';
@@ -40,13 +41,18 @@ import { setActiveUnitPack } from '@/lib/data/learningRunAdapter';
 import { GOLDEN_UNIT_PACK } from '@/lib/data/goldenUnitPack';
 import { deriveStoryCodex, type StoryCodexSummary } from '@/lib/data/storyCodex';
 import { StoryCodexModal } from './StoryCodexModal';
+import { getGremlin, gremlinName, type GremlinId } from '@/lib/data/gremlins';
+import { selectGremlinPracticeItems } from '@/lib/data/gremlinPractice';
+import { TomeCompanion } from './TomeCompanion';
+import { cn } from '@/lib/utils';
 import { getDailyPracticePlan, PracticePlan, PracticePlanStep } from '@/lib/data/dailyPracticePlan';
 import { buildDailyFlameStatus, DailyFlameStatus } from '@/lib/data/dailyFlame';
 import {
     objectiveTitle,
     practicePlanStepRationale,
     practicePlanStepTitle,
-    supportLevelLabel
+    supportLevelLabel,
+    type LearningObjectiveId
 } from '@/lib/data/learningObjectives';
 import { DailyFlameCard } from './DailyFlameCard';
 import type { AIProvider } from '@/lib/ai/modelOptions';
@@ -229,7 +235,7 @@ export function InputSection() {
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const previewUrlsRef = useRef<Set<string>>(new Set());
     const { startGame, startLearningRun } = useGameStore();
-    const { apiKey, apiProvider, model, setSettingsOpen, language } = useSettingsStore();
+    const { apiKey, apiProvider, model, setSettingsOpen, language, learnerFocusMode, setLearnerFocusMode } = useSettingsStore();
     const t = translations[language];
 
     const refreshPracticePlan = useCallback(async () => {
@@ -420,6 +426,31 @@ export function InputSection() {
         setCodex(deriveStoryCodex({ events, mastery, now: Date.now() }));
         setShowCodex(true);
     }, []);
+
+    // Anti-Gremlin Playbook (P01 -> P08): "Counter-attack this Gremlin" launches a short,
+    // targeted, zero-AI practice session for that Gremlin's objectives. Only reviewed
+    // `practice` items are ever drawn, so no measurement context is ever spent here.
+    const handlePracticeGremlin = useCallback((gremlinId: GremlinId, objectiveIds: LearningObjectiveId[]) => {
+        // Close the playbook first: the session (or the calm notice) replaces it either way.
+        setShowCodex(false);
+        const selection = selectGremlinPracticeItems(objectiveIds);
+        const gremlin = getGremlin(gremlinId);
+        if (selection.monsters.length === 0 || !gremlin) {
+            setPackNotice('');
+            setPackError(t.input.gremlinPracticeUnavailable);
+            return;
+        }
+        if (selection.goldenPackCount > 0) {
+            // The session restores Golden Pack pages, so expedition nodes and repair siblings keep drawing from it.
+            setActiveUnitPack(GOLDEN_UNIT_PACK);
+        }
+        currentBlessingEffect = null;
+        const title = t.input.gremlinPracticeTitle.replace('{gremlin}', gremlinName(gremlin, language));
+        // No revenge-queue merge: the counter-attack holds only its targeted items.
+        startGame(selection.monsters, title, 'battle', null, { includeRevengeQueue: false });
+        setPackError('');
+        setPackNotice(t.input.packImported.replace('{title}', title).replace('{count}', String(selection.monsters.length)));
+    }, [language, startGame, t]);
 
     const handleStartMaterialQuest = (selectedTargetIds: string[]) => {
         if (!materialAnalysis) return;
@@ -642,6 +673,20 @@ export function InputSection() {
             />
 
             <div className="w-full max-w-2xl mx-auto p-6">
+                {/*
+                 * Kid Focus Mode (Pedagogy V2 / P08): one tap folds the researcher/educator studio
+                 * (material composer, OCR/attachments, AI mission controls, sample missions) away
+                 * and leaves a calm storybook desk. It is presentation only: nothing is deleted,
+                 * no evidence or AI boundary changes, and the default stays OFF so every existing
+                 * cold-start flow that expects the material composer keeps working.
+                 */}
+                <LearnerFocusToggle
+                    enabled={learnerFocusMode}
+                    onToggle={() => setLearnerFocusMode(!learnerFocusMode)}
+                    t={t}
+                    language={language}
+                />
+
                 {dailyFlameStatus && (
                     <DailyFlameCard status={dailyFlameStatus} language={language} />
                 )}
@@ -711,10 +756,25 @@ export function InputSection() {
                     {packError && <p role="alert" className="mt-2 text-sm font-semibold text-amber-700 dark:text-amber-300" data-testid="pack-error">{packError}</p>}
                 </section>
 
+                {/* Kid Focus Mode swaps the whole studio card for a calm Lumi greeting; both are presentation only. */}
+                {learnerFocusMode && (
+                    <section
+                        className="rounded-3xl border border-primary/20 bg-card/70 p-5 shadow-xl backdrop-blur-sm"
+                        aria-label={t.input.learnerFocusToggleOn}
+                        data-testid="learner-focus-desk"
+                    >
+                        <TomeCompanion mood="curious" message={t.input.learnerFocusGreeting} t={t} language={language} />
+                        <p className="mt-3 text-xs leading-relaxed text-muted-foreground" data-testid="learner-focus-caption">
+                            {t.input.learnerFocusCaption}
+                        </p>
+                    </section>
+                )}
+                {!learnerFocusMode && (
                 <motion.div
                     initial={{ y: 20, opacity: 0 }}
                     animate={{ y: 0, opacity: 1 }}
                     className="bg-card/50 backdrop-blur-sm border border-border rounded-3xl p-8 shadow-2xl"
+                    data-testid="studio-tools"
                 >
                     <div className="flex items-center gap-3 mb-6">
                         <div className="p-3 bg-primary/20 rounded-xl">
@@ -966,6 +1026,7 @@ export function InputSection() {
                         </p>
                     )}
                 </motion.div>
+                )}
             </div>
 
             {showCodex && codex && (
@@ -975,9 +1036,57 @@ export function InputSection() {
                     codex={codex}
                     t={t}
                     language={language}
+                    onPracticeGremlin={handlePracticeGremlin}
                 />
             )}
         </>
+    );
+}
+
+/**
+ * The 1-click Kid Focus Mode toggle. A >= 44px toggle button with `aria-pressed`; its label
+ * names the action it performs (enter the calm desk, or bring the studio tools back), and the
+ * hint explains what will be hidden or restored. Nothing else on the desk moves.
+ */
+function LearnerFocusToggle({
+    enabled,
+    onToggle,
+    t,
+    language
+}: {
+    enabled: boolean;
+    onToggle: () => void;
+    t: (typeof translations)['en'];
+    language: 'en' | 'zh';
+}) {
+    return (
+        <div
+            className="mb-4 flex flex-wrap items-center justify-between gap-3"
+            data-testid="learner-focus-bar"
+            data-focus-mode={enabled ? 'true' : 'false'}
+        >
+            <p className="text-xs font-black uppercase tracking-wide text-muted-foreground">
+                {language === 'zh' ? '学习桌面' : 'Learner desk'}
+            </p>
+            <button
+                type="button"
+                onClick={onToggle}
+                aria-pressed={enabled}
+                data-testid="learner-focus-toggle"
+                title={enabled ? t.input.learnerFocusShowAllHint : t.input.learnerFocusHint}
+                className={cn(
+                    'inline-flex min-h-[44px] items-center gap-2 rounded-full border-2 px-4 py-2 text-sm font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
+                    enabled
+                        ? 'border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/25 hover:bg-primary/90'
+                        : 'border-border bg-background/70 text-foreground hover:bg-secondary'
+                )}
+            >
+                {enabled
+                    ? <Wrench className="h-4 w-4" aria-hidden="true" />
+                    : <Sparkles className="h-4 w-4" aria-hidden="true" />}
+                <span>{enabled ? t.input.learnerFocusToggleOff : t.input.learnerFocusToggleOn}</span>
+            </button>
+        </div>
     );
 }
 

@@ -149,7 +149,16 @@ describe('MissionReport · restored storybook chapter (P07)', () => {
     });
 
     test('restores pages from correct answers only, even on a lost run, and never hides the story as a penalty', async () => {
-        await playSession(syntheticPackQuestions(6), 4);
+        // Since Pedagogy V2 / P08 a free-play pack session is zero-penalty and cannot be lost, so the
+        // lost run is a standard mission that merely has the Golden pack active: the chapter still
+        // shows, with pages lit by correct answers only.
+        setActiveUnitPack(GOLDEN_UNIT_PACK);
+        const mission = syntheticPackQuestions(6).map((question) => ({
+            ...question,
+            contentPackId: undefined,
+            packItemId: undefined
+        } as unknown as Monster));
+        await playSession(mission, 4);
         const { userAnswers, isGameOver } = useGameStore.getState();
         expect(userAnswers.filter((answer) => answer.isCorrect)).toHaveLength(4);
         expect(isGameOver).toBe(true);
@@ -162,6 +171,22 @@ describe('MissionReport · restored storybook chapter (P07)', () => {
         expect(screen.getByTestId('story-page-tab-4')).toHaveAttribute('data-restored', 'false');
         expect(screen.getByText(/Each correct answer helps light another page/)).toBeInTheDocument();
         expect(screen.queryByTestId('story-chapter-listen')).not.toBeInTheDocument();
+    });
+
+    test('a pack session can no longer be lost (P08 zero penalty): misses only open repairs and the run ends in victory', async () => {
+        const final = await playSession(syntheticPackQuestions(6), 4);
+
+        expect(final.isGameOver).toBe(false);
+        expect(final.isVictory).toBe(true);
+        expect(final.health).toBe(3);
+        expect(final.userAnswers.filter((answer) => !answer.isCorrect).length).toBeGreaterThanOrEqual(2);
+        expect(final.questions.some((question) => question.isImmediateRepair)).toBe(true);
+
+        render(<MissionReport />);
+
+        expect(screen.getByText('MISSION ACCOMPLISHED')).toBeInTheDocument();
+        expect(screen.queryByText('MISSION FAILED')).not.toBeInTheDocument();
+        expect(screen.getByTestId('story-chapter-progress')).toHaveTextContent('3/5 pages restored');
     });
 
     test('keeps every page fogged when a pack session has zero correct answers', async () => {

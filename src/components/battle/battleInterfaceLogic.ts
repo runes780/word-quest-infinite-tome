@@ -1,5 +1,5 @@
 import type { MasteryState } from '@/db/db';
-import type { MonsterDifficulty } from '@/store/gameStore';
+import type { Monster, MonsterDifficulty } from '@/store/gameStore';
 import type { Language } from '@/store/settingsStore';
 
 export interface MentorTriggerInput {
@@ -80,4 +80,44 @@ export function resolveVoiceAnswerIndex({
     });
 
     return matchedIndex >= 0 ? matchedIndex : 0;
+}
+
+export interface StorybookPackChapterTitleInput {
+    /** The session context passed to `startGame` (e.g. `Unit Pack: Lost Clockwork Library…`). */
+    context: string;
+    /**
+     * Session questions. Pack provenance (`packId` / `contentPackId`) rides on pack monsters at
+     * runtime but is not part of the base `Monster` type, so it is read defensively here.
+     */
+    questions: ReadonlyArray<Monster>;
+    /** The pack currently registered as active, when its items are the ones on screen. */
+    activePack: { packId: string; title: string; titleZh?: string } | null;
+    language: Language;
+    /** Shown when neither the active pack nor the context names a chapter. */
+    fallbackTitle: string;
+}
+
+/**
+ * The chapter label for the Storybook Pack Restoration HUD. The active pack's bilingual
+ * title wins when its items are actually in the session; otherwise the first line of the
+ * session context is used without its `Unit Pack:` prefix. Never returns an empty string.
+ */
+export function storybookPackChapterTitle({
+    context,
+    questions,
+    activePack,
+    language,
+    fallbackTitle
+}: StorybookPackChapterTitleInput): string {
+    const packIdsInSession = new Set<string>();
+    for (const question of questions) {
+        const provenance = question as Monster & { packId?: string; contentPackId?: string };
+        if (provenance.packId) packIdsInSession.add(provenance.packId);
+        if (provenance.contentPackId) packIdsInSession.add(provenance.contentPackId);
+    }
+    if (activePack && packIdsInSession.has(activePack.packId)) {
+        return language === 'zh' && activePack.titleZh?.trim() ? activePack.titleZh.trim() : activePack.title.trim();
+    }
+    const firstLine = (context ?? '').split('\n')[0].trim().replace(/^Unit Pack:\s*/i, '');
+    return firstLine || fallbackTitle;
 }

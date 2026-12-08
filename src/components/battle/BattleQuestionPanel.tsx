@@ -651,7 +651,10 @@ export function BattleQuestionPanel({
                                     className="min-h-[48px] w-full rounded-lg bg-primary px-6 py-2 font-black uppercase tracking-wide text-primary-foreground shadow-lg transition-all hover:bg-primary/90 hover:shadow-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:w-auto"
                                 >
                                     {t.battle.nextLevel}
-                                    <span className="block text-[11px] font-bold normal-case tracking-normal opacity-80" data-testid="feedback-continue-caption">
+                                    {/* WCAG AA (Pedagogy V2 / P08): `opacity-80` blended the white caption into the
+                                        primary button and failed AA in dark mode (3.7:1). Full `text-primary-foreground`
+                                        inherits from the button: 7.1:1 light, 4.9:1 dark. */}
+                                    <span className="block text-[11px] font-bold normal-case tracking-normal" data-testid="feedback-continue-caption">
                                         {continueCaption}
                                     </span>
                                 </button>

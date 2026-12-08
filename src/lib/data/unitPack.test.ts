@@ -7,6 +7,8 @@ import {
     UNIT_PACK_VERSION,
     UnitPackValidationError,
     buildReviewedUnitPack,
+    hasUnitPackProvenance,
+    isUnitPackSession,
     parseUnitPackJson,
     serializeUnitPack,
     selectSessionItems,
@@ -15,10 +17,11 @@ import {
     validateUnitPack,
     type BuildReviewedUnitPackInput
 } from './unitPack';
-import { questionStemLeaksAnswer } from './controlledContentPack';
+import { getControlledPracticePool, questionStemLeaksAnswer } from './controlledContentPack';
 import { GOLDEN_UNIT_PACK } from './goldenUnitPack';
 import { canonicalizeObjectiveForQuestion, isObjectiveAlignedTask, validateLearningTaskContract } from './learningTaskContract';
 import { applyLearningMetadataForSource } from '@/store/modules/questionFlow';
+import type { Monster } from '@/store/gameStore';
 
 function item(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     return {
@@ -560,5 +563,45 @@ describe('grammar stem leakage guard reuses the T01 detector', () => {
     test('flags a stem that prints the inflected answer and passes a base-form stem', () => {
         expect(questionStemLeaksAnswer('Read: "Yesterday, Mia visited the library." Complete: Mia ___ the library.', 'visited')).toBe(true);
         expect(questionStemLeaksAnswer('Yesterday, Mia ___ (visit) the library.', 'visited')).toBe(false);
+    });
+});
+
+describe('unit pack session classification (Pedagogy V2 / P08)', () => {
+    const packMonsters = unitPackToMonsters(GOLDEN_UNIT_PACK);
+
+    test('hasUnitPackProvenance is true only for questions born from a Reviewed Unit Pack', () => {
+        expect(hasUnitPackProvenance(packMonsters[0])).toBe(true);
+        expect(hasUnitPackProvenance({ ...packMonsters[0], packItemId: undefined } as Monster)).toBe(false);
+        // An explicit packId (teacher pack launch path) counts as provenance too.
+        expect(hasUnitPackProvenance({ ...packMonsters[0], packItemId: undefined, packId: 'teacher-pack' } as Monster)).toBe(true);
+        expect(hasUnitPackProvenance(applyLearningMetadataForSource({ ...packMonsters[0], packItemId: undefined } as Monster, 'battle'))).toBe(false);
+    });
+
+    test('classifies a free-play pack session and keeps it a pack session after repairs are queued', () => {
+        const session = packMonsters.slice(0, 3);
+        expect(isUnitPackSession(session, false)).toBe(true);
+        // Immediate repairs are rebuilt without pack fields; the authored items keep the session classified.
+        const repair = applyLearningMetadataForSource({ ...session[0], packItemId: undefined, id: 1_000_001, isImmediateRepair: true } as Monster, 'battle');
+        expect(isUnitPackSession([session[0], repair, ...session.slice(1)], false)).toBe(true);
+    });
+
+    test('never classifies an Evidence Expedition node, even when its items come from a pack', () => {
+        expect(isUnitPackSession(packMonsters, true)).toBe(false);
+    });
+
+    test('a standard mission stays standard when a Twin Verification Check from an active pack is scheduled mid-session', () => {
+        const standard = [
+            applyLearningMetadataForSource({ ...packMonsters[0], packItemId: undefined, contentPackId: undefined, contentPackVersion: undefined } as Monster, 'battle'),
+            applyLearningMetadataForSource({ ...packMonsters[1], packItemId: undefined, contentPackId: undefined, contentPackVersion: undefined } as Monster, 'battle')
+        ];
+        expect(isUnitPackSession(standard, false)).toBe(false);
+
+        const twin = { ...packMonsters[2], id: 2_000_001, isTwinRepairCheck: true, isImmediateRepair: false };
+        expect(hasUnitPackProvenance(twin)).toBe(true);
+        expect(isUnitPackSession([...standard, twin], false)).toBe(false);
+    });
+
+    test('controlled practice content alone is not a pack session', () => {
+        expect(isUnitPackSession(getControlledPracticePool(), false)).toBe(false);
     });
 });

@@ -157,7 +157,13 @@ export function StoryCodexModal({ open, onClose, codex, t, language = 'en', onPr
                                         <Bug className="mt-0.5 h-4 w-4 shrink-0" style={{ color: gremlin.accent.hex }} aria-hidden="true" />
                                         <div className="min-w-0 flex-1">
                                             <p className="text-sm font-black leading-tight text-foreground">{gremlinName(gremlin, language)}</p>
-                                            <p className="text-[11px] font-bold leading-relaxed" style={{ color: gremlin.accent.hex }}>{gremlin.glyph}</p>
+                                            {/* WCAG AA (Pedagogy V2 / P08): the glyph is real text, so it uses the theme ink. The
+                                            colour-blind-safe Okabe-Ito accents stay on the Bug icon above it; as 11px text they
+                                            measured only 2.2-3.5:1 on the light card (and the Word-Swap blue cannot reach 4.5:1
+                                            as text on any background). */}
+                                        <p className="text-[11px] font-black leading-relaxed text-foreground" data-testid={`codex-gremlin-glyph-${gremlin.id}`}>
+                                            {gremlin.glyph}
+                                        </p>
                                             <p className={cn('mt-1 text-xs font-bold', caught > 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-muted-foreground')}>
                                                 {caught > 0 ? copy.catches.replace('{count}', String(caught)) : copy.noneCaught}
                                             </p>

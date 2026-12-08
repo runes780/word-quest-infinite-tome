@@ -82,12 +82,14 @@ export function ShopModal({ isOpen, onClose }: ShopModalProps) {
                                     onClick={onClose}
                                     aria-label={language === 'zh' ? '关闭商店' : 'Close shop'}
                                 >
-                                    <X className="w-6 h-6 text-muted-foreground hover:text-foreground" />
+                                    <X className="w-6 h-6 text-slate-300 hover:text-white" />
                                 </button>
                             </div>
 
+                            {/* The shop is always a dark slate panel (both themes), so its copy uses explicit
+                                light slate instead of the theme-muted token, which is tuned for light surfaces. */}
                             <div className="bg-black/40 rounded-xl p-4 mb-6 flex justify-between items-center border border-white/10">
-                                <span className="text-muted-foreground font-medium">{t.shop.yourGold}</span>
+                                <span className="text-slate-300 font-medium">{t.shop.yourGold}</span>
                                 <div className="flex items-center gap-2 text-yellow-500 font-bold text-xl">
                                     <Coins className="w-5 h-5" />
                                     {playerStats.gold}
@@ -125,7 +127,7 @@ export function ShopModal({ isOpen, onClose }: ShopModalProps) {
                                             </div>
                                             <div>
                                                 <h3 className="font-bold text-white">{item.name}</h3>
-                                                <p className="text-xs text-muted-foreground">{item.description}</p>
+                                                <p className="text-xs text-slate-300">{item.description}</p>
                                             </div>
                                         </div>
                                         <button
@@ -147,7 +149,7 @@ export function ShopModal({ isOpen, onClose }: ShopModalProps) {
                         </div>
 
                         {/* Footer */}
-                        <div className="shrink-0 p-4 bg-slate-950/30 text-center text-xs text-muted-foreground border-t border-white/5">
+                        <div className="shrink-0 p-4 bg-slate-950/30 text-center text-xs text-slate-300 border-t border-white/5">
                             {t.shop.footer}
                         </div>
                     </motion.div>

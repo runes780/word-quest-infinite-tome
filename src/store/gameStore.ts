@@ -102,7 +102,7 @@ import {
     selectTwinRepairCandidate
 } from '@/lib/data/twinRepair';
 import { getActiveUnitPack } from '@/lib/data/learningRunAdapter';
-import { unitPackToMonsters } from '@/lib/data/unitPack';
+import { isUnitPackSession, unitPackToMonsters } from '@/lib/data/unitPack';
 import { getControlledPracticePool } from '@/lib/data/controlledContentPack';
 import { createCombatSlice } from '@/store/slices/combatSlice';
 import { createLearningSlice } from '@/store/slices/learningSlice';
@@ -607,6 +607,10 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
         // everywhere it is consulted so no derivation can ever report independent evidence.
         const effectiveHintUsed = Boolean(meta?.hintUsed || meta?.strategyUsed);
         const strategyUsed = meta?.strategyUsed;
+        // Zero-penalty sessions (Pedagogy V2 / P08, "Zero Dark Patterns"): Evidence Expedition nodes and
+        // free-play Unit Pack sessions (.wqpack.json / Golden Pack) never take health or gold for a
+        // miss and never reset the streak. A miss only opens a repair round.
+        const isZeroPenaltySession = Boolean(activeLearningRun) || isUnitPackSession(questions, Boolean(activeLearningRun));
 
         // Get active blessing effect
         const blessing = normalizeBlessingModifiers(activeLearningRun ? null : getCurrentBlessingEffect());
@@ -813,8 +817,8 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
                 health,
                 playerGold: playerStats.gold,
                 playerXp: playerStats.xp,
-                damageTakenMultiplier: activeLearningRun ? 0 : blessing.damageTakenMultiplier,
-                goldPenalty: activeLearningRun ? 0 : blessing.goldPenalty,
+                damageTakenMultiplier: isZeroPenaltySession ? 0 : blessing.damageTakenMultiplier,
+                goldPenalty: isZeroPenaltySession ? 0 : blessing.goldPenalty,
                 isBoss: Boolean(currentQuestion.isBoss),
                 bossShieldProgress
             });
@@ -839,7 +843,7 @@ export const useGameStore = create<GameState>()((set, get, store) => ({
                 isGameOver: wrongOutcome.isGameOver,
                 playerStats: {
                     ...playerStats,
-                    streak: activeLearningRun ? playerStats.streak : 0,
+                    streak: isZeroPenaltySession ? playerStats.streak : 0,
                     gold: wrongOutcome.nextGold,
                     xp: wrongOutcome.nextXp
                 },

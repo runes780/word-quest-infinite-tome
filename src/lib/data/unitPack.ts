@@ -565,6 +565,35 @@ export interface UnitPackMonster extends Monster {
     gremlinId?: GremlinId;
 }
 
+/** Pack provenance a `Monster` carries at runtime. Not part of the base `Monster` type. */
+export interface UnitPackProvenance {
+    packId?: string;
+    packItemId?: string;
+}
+
+/** True when the question was authored as a Reviewed Unit Pack item (`.wqpack.json` or the Golden Pack). */
+export function hasUnitPackProvenance(question: Monster): boolean {
+    const candidate = question as UnitPackProvenance;
+    return Boolean(candidate.packItemId || candidate.packId);
+}
+
+/**
+ * True for a free-play Unit Pack session: at least one authored session item was born from a
+ * Reviewed Unit Pack and no Evidence Expedition (`activeLearningRun`) owns the session.
+ * Expedition nodes draw pack items too, but they keep their own encounter banner and their own
+ * zero-penalty rule, so they are never classified here.
+ *
+ * Twin Verification Checks (P04) are scheduled mid-session from whichever reviewed pool is
+ * active (the pack *or* the controlled content). A twin that happens to come from a pack must
+ * not re-classify a standard mission as a pack session halfway through (the HUD would swap and
+ * the penalty rule would change mid-run), so twins are ignored for classification. A genuine
+ * pack session always keeps its original pack items in the queue, so it is still detected.
+ */
+export function isUnitPackSession(questions: readonly Monster[], hasActiveLearningRun: boolean): boolean {
+    if (hasActiveLearningRun) return false;
+    return questions.some((question) => !question.isTwinRepairCheck && hasUnitPackProvenance(question));
+}
+
 /** Converts a validated pack into battle-ready monsters without touching persistence. */
 export function unitPackToMonsters(pack: ReviewedUnitPack): UnitPackMonster[] {
     return pack.items.map((item) => {

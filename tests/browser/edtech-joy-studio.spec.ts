@@ -167,26 +167,16 @@ async function coldStartMobile(page: Page, width = 390) {
 }
 
 /**
- * Automated accessibility gate scoped to the surfaces this branch owns (new components, panels,
- * dialogs, drawers). Pre-existing contrast debt elsewhere on the legacy home screen and guardian
- * dashboard is tracked as a separate follow-up rather than silently widened or hidden here.
+ * Automated accessibility gate: a FULL-PAGE scan of the surface on screen for serious and
+ * critical WCAG 2.1/2.2 violations. The gate used to be scoped to branch-owned selectors because
+ * the legacy home chips (theme `--muted-foreground` on `bg-secondary`), the guardian header
+ * (`text-slate-500`), and the Continue caption (`opacity-80`) carried contrast debt. Pedagogy V2 /
+ * P08 paid that debt, so every scan now sees the whole page, including dialogs and toasts.
  */
-const BRANCH_SURFACES = [
-    '[data-testid="pack-shortcuts"]',
-    '[data-testid="evidence-highlight"]',
-    '[data-testid="spot-fix"]',
-    '[data-testid="sentence-build"]',
-    '[data-testid="listen-first"]',
-    '[data-testid="tome-companion"]',
-    '[role="status"][class*="rounded-2xl"]',
-    '[data-testid="educator-tabs"]',
-    '[data-testid="adult-three-questions"]',
-    '[data-testid="educator-pack-studio"]',
-    '[data-testid="classroom-summary"]',
-    '[role="dialog"]'
-].join(', ');
-
 async function expectNoSeriousAxeViolations(page: Page, label: string) {
+    // Measure the settled screen: framer-motion opacity entrances are not disabled by reduced motion,
+    // and a half-faded panel would be reported as a contrast failure that no learner ever sees.
+    await settle(page);
     const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze();
@@ -194,14 +184,15 @@ async function expectNoSeriousAxeViolations(page: Page, label: string) {
     for (const violation of results.violations) {
         if (violation.impact !== 'serious' && violation.impact !== 'critical') continue;
         for (const node of violation.nodes) {
-            const inBranchSurface = await page.evaluate(({ surfaces, target }) => {
-                const element = document.querySelector(target);
-                return Boolean(element && element.closest(surfaces));
-            }, { surfaces: BRANCH_SURFACES, target: node.target.join(' ') });
-            if (inBranchSurface) serious.push(`${violation.id} (${violation.impact}): ${node.target.join(' ')}`);
+            serious.push(`${violation.id} (${violation.impact}): ${node.target.join(' ')}`);
         }
     }
     expect(serious, label).toEqual([]);
+}
+
+/** Lets framer-motion opacity entrances finish (~0.6s) before a scan, with margin for slow CI machines. */
+async function settle(page: Page) {
+    await page.waitForTimeout(1200);
 }
 
 async function expectNoHorizontalOverflow(page: Page) {
@@ -271,6 +262,21 @@ for (const width of [375, 390]) {
     await expect(page.getByTestId('evidence-highlight')).toBeVisible();
     await expect(page.getByTestId('evidence-segment-0')).toContainText('Ava packed an umbrella.');
 
+    // A pack session restores a storybook: one calm HUD (chapter, live pages, no RPG chrome).
+    const hud = page.getByTestId('storybook-pack-hud');
+    await expect(hud).toBeVisible();
+    await expect(hud).toHaveAccessibleName('Storybook restoration');
+    await expect(page.getByTestId('storybook-pack-chapter')).toContainText('E2E Storybook Pack');
+    await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 1 / 4');
+    await expect(page.getByTestId('storybook-pack-reassurance')).toHaveText('A miss opens a repair round — no health or gold lost.');
+    await expect(page.getByTestId('story-progress-bar')).toHaveAttribute('aria-valuenow', '0');
+    await expect(page.getByRole('button', { name: /^Merchant:/ })).toHaveCount(0);
+    await expect(page.getByText('Inventory Empty')).toHaveCount(0);
+    await expect(page.getByText(/^SCORE/)).toHaveCount(0);
+
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'battle screen with a mechanic (storybook pack HUD)');
+
     // 1 · Evidence Highlight: find the proof sentence, then answer.
     await expectNoHorizontalOverflow(page);
     await expectTouchTargetsAtLeast44(page, '[data-testid^="evidence-segment-"]');
@@ -278,6 +284,8 @@ for (const width of [375, 390]) {
     await expect(page.getByTestId('evidence-choices')).toBeVisible();
     await page.getByRole('button', { name: 'It may rain soon.', exact: true }).click();
     await expectFeedbackDrawerThenContinue(page, /lit up the Fog-Clue/i);
+    await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 2 / 4');
+    await expect(page.getByTestId('story-progress-bar')).toHaveAttribute('aria-valuenow', '1');
 
     // 2 · Spot & Fix: catch the Clock-Thief's missing -ed.
     await expect(page.getByTestId('spot-fix')).toBeVisible();
@@ -308,7 +316,8 @@ for (const width of [375, 390]) {
     await expectFeedbackDrawerThenContinue(page, /set the Signpost straight/i);
 
     await expectNoHorizontalOverflow(page);
-    await expectNoSeriousAxeViolations(page, 'battle screen with a mechanic');
+    await expect(page.getByRole('heading', { name: /MISSION/ })).toBeVisible();
+    await expectNoSeriousAxeViolations(page, 'mission report after a pack session');
     expect(aiRequests).toEqual([]);
 
     // Evidence persisted locally with real strength values; the text clue made the last answer supported.
@@ -347,6 +356,12 @@ test('Story Codex seals, the Adult Three Questions card, and privacy-safe class 
     await expect(page.getByTestId('codex-seal-reading_inference')).toHaveAttribute('data-tier', /^(bronze|silver|gold)$/);
     await expect(page.getByTestId('codex-pages')).toContainText('1 pages restored');
     await expectNoHorizontalOverflow(page);
+    // The Anti-Gremlin Playbook is the bridge into P08 practice: it must itself pass the full-page gate.
+    await page.getByTestId('codex-gremlin-toggle-fog-clue').click();
+    await expect(page.getByTestId('codex-gremlin-playbook-fog-clue')).toBeVisible();
+    await expect(page.getByTestId('codex-gremlin-practice-fog-clue')).toBeVisible();
+    await expectTouchTargetsAtLeast44(page, '[data-testid="codex-gremlin-practice-fog-clue"]');
+    await expectNoSeriousAxeViolations(page, 'story codex with an open playbook');
     await page.keyboard.press('Escape');
     await expect(codex).toHaveCount(0);
 
@@ -454,4 +469,102 @@ test('a wrong answer opens a repair round that reruns the same mechanic and is r
     expect(repairs.every((row) => typeof row.learningObjectiveId === 'string')).toBe(true);
     const wrongAttempts = answers.filter((row) => row.result === 'wrong');
     expect(wrongAttempts).toHaveLength(2);
+});
+
+test('Kid Focus Mode folds the studio tools away in one tap and leaves a calm, accessible desk (P08)', async ({ page }) => {
+    test.setTimeout(90_000);
+    const aiRequests = await coldStartMobile(page);
+    const composer = page.getByRole('group', { name: 'Learning material composer' });
+    await composer.waitFor();
+    const toggle = page.getByTestId('learner-focus-toggle');
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(toggle).toHaveText('Kid Focus Mode');
+    await expectTouchTargetsAtLeast44(page, '[data-testid="learner-focus-toggle"]');
+
+    await toggle.click();
+
+    // One tap: the researcher/educator studio is gone from the document, not merely faded.
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(toggle).toHaveText('Show All Studio Tools');
+    await expect(composer).toHaveCount(0);
+    await expect(page.getByPlaceholder('Paste text, screenshots, or notes here...')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Connect AI' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Start local quest' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Local practice is ready' })).toHaveCount(0);
+
+    // The calm storybook desk: Lumi, the expedition, both pack entries, and the codex.
+    await expect(page.getByTestId('learner-focus-desk')).toBeVisible();
+    await expect(page.getByTestId('learner-focus-desk')).toContainText('Welcome to your reading desk.');
+    await expect(page.getByTestId('learner-focus-desk').getByTestId('tome-companion')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Start Evidence Expedition' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Import Unit Pack (.wqpack.json)' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Play the Golden Storybook Pack' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open Story Codex' })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'home screen in Kid Focus Mode');
+
+    // One tap brings every studio tool back (persistence itself is covered by the settings-store tests:
+    // this harness re-seeds storage through an init script on every navigation).
+    await page.getByTestId('learner-focus-toggle').click();
+    await expect(composer).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Local practice is ready' })).toBeVisible();
+    await expect(page.getByTestId('learner-focus-desk')).toHaveCount(0);
+    await expectNoSeriousAxeViolations(page, 'home screen after leaving Kid Focus Mode');
+    expect(aiRequests).toEqual([]);
+});
+
+test('the Anti-Gremlin counter-attack launches a zero-AI pack session with the Storybook HUD and no RPG chrome (P08)', async ({ page }) => {
+    test.setTimeout(90_000);
+    const aiRequests = await coldStartMobile(page);
+    await page.getByRole('button', { name: 'Open Story Codex' }).click();
+    const codex = page.getByRole('dialog', { name: 'Story Codex' });
+    await expect(codex).toBeVisible();
+    await page.getByTestId('codex-gremlin-toggle-clock-thief').click();
+    const practice = page.getByTestId('codex-gremlin-practice-clock-thief');
+    await expect(practice).toHaveText('Practice beating this Gremlin');
+    await expectNoSeriousAxeViolations(page, 'story codex with the Clock-Thief playbook open');
+
+    await practice.click();
+
+    // The playbook gives way to a real, targeted session that restores Golden Pack pages.
+    await expect(codex).toHaveCount(0);
+    const hud = page.getByTestId('storybook-pack-hud');
+    await expect(hud).toBeVisible();
+    await expect(hud).toHaveAccessibleName('Storybook restoration');
+    await expect(page.getByTestId('storybook-pack-chapter')).toContainText('Lost Clockwork Library: Past Tense & Story Clues');
+    await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 1 / 3');
+    await expect(page.getByTestId('storybook-pack-reassurance')).toHaveText('A miss opens a repair round — no health or gold lost.');
+    await expect(page.getByRole('button', { name: /^Merchant:/ })).toHaveCount(0);
+    await expect(page.getByText('Inventory Empty')).toHaveCount(0);
+    await expect(page.getByText(/^SCORE/)).toHaveCount(0);
+    await expect(page.getByTestId('spot-fix')).toBeVisible();
+    await expect(page.getByTestId('pack-notice')).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'storybook pack HUD on a Gremlin counter-attack');
+
+    // A miss only opens a repair round: no health or gold exists on this HUD, and the session simply grows a page.
+    await page.getByTestId('spot-token-2').click();
+    await page.getByTestId('spot-option-visits').click();
+    const repairDrawer = page.getByRole('status').filter({ hasText: /Correct answer/i });
+    await expect(repairDrawer).toContainText("Let's repair this page");
+    await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 1 / 4');
+    await expect(page.getByTestId('storybook-pack-reassurance')).toHaveText('A miss opens a repair round — no health or gold lost.');
+    await page.getByRole('button', { name: 'Next Level' }).click();
+    await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 2 / 4');
+
+    // Repair the page: it lights an amber repair spark on the live progress bar.
+    await expect(page.getByTestId('spot-clue-0')).toBeVisible();
+    await page.getByTestId('spot-token-2').click();
+    await page.getByTestId('spot-option-visited').click();
+    await expectFeedbackDrawerThenContinue(page, /lock the Clock-Thief out/i);
+    await expect(page.getByTestId('story-page-1')).toHaveAttribute('data-state', 'repair');
+    await expect(page.getByTestId('story-progress-repair')).toContainText('1 Repair spark');
+
+    // Evidence stayed honest and local: a wrong attempt and a supported repair, no provider traffic.
+    await expect.poll(async () => (await readLearningEvents(page)).filter((row) => row.eventType === 'answer').length).toBeGreaterThanOrEqual(2);
+    const answers = (await readLearningEvents(page)).filter((row) => row.eventType === 'answer');
+    expect(answers.some((row) => row.result === 'wrong' && row.learningObjectiveId === 'past_tense_basic')).toBe(true);
+    expect(answers.some((row) => row.assessmentRole === 'immediate-repair' && row.evidenceStrength === 'supported')).toBe(true);
+    expect(JSON.stringify(answers)).not.toMatch(/apiKey|openrouter|sk-/i);
+    expect(aiRequests).toEqual([]);
 });

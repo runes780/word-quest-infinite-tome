@@ -64,7 +64,9 @@ export function BattleInventoryBar({ inventory, emptyLabel, onUseItem }: BattleI
     return (
         <div className="fixed bottom-4 left-1/2 -translate-x-1/2 flex gap-2 p-2 bg-black/80 backdrop-blur rounded-2xl border border-white/10 shadow-xl z-40">
             {inventory.length === 0 && (
-                <div className="px-4 py-2 text-xs text-muted-foreground italic">{emptyLabel}</div>
+                // The bar is always near-black (both themes), so its label uses explicit light slate
+                // rather than the theme-muted token, which is tuned for light surfaces.
+                <div className="px-4 py-2 text-xs text-slate-300 italic">{emptyLabel}</div>
             )}
             {inventory.map((item) => {
                 const itemAsset = getItemAsset(item.type);

@@ -22,6 +22,54 @@ describe('settings store defaults', () => {
         expect(state.model).toBe('deepseek-v4-flash');
     });
 
+    test('starts on the full studio desk (Kid Focus Mode off) and persists the toggle with language and theme', () => {
+        expect(useSettingsStore.getState().learnerFocusMode).toBe(false);
+
+        useSettingsStore.getState().setLearnerFocusMode(true);
+
+        expect(useSettingsStore.getState().learnerFocusMode).toBe(true);
+
+        const partialize = useSettingsStore.persist.getOptions().partialize;
+        expect(typeof partialize).toBe('function');
+        const persisted = partialize?.(useSettingsStore.getState()) as Record<string, unknown>;
+        expect(persisted.learnerFocusMode).toBe(true);
+        expect(persisted.language).toBeDefined();
+        expect(persisted.theme).toBeDefined();
+
+        useSettingsStore.getState().setLearnerFocusMode(false);
+        expect(useSettingsStore.getState().learnerFocusMode).toBe(false);
+    });
+
+    test('migrates settings saved before Kid Focus Mode existed back to the full studio desk', () => {
+        const migrate = useSettingsStore.persist.getOptions().migrate;
+
+        const migrated = migrate?.({
+            apiKey: '',
+            apiProvider: 'deepseek',
+            model: 'deepseek-v4-flash',
+            language: 'en',
+            theme: 'light',
+            soundEnabled: true,
+            ttsEnabled: false
+        }, 0) as { learnerFocusMode: boolean };
+
+        expect(migrated.learnerFocusMode).toBe(false);
+    });
+
+    test('the focus toggle never touches the UI language or the theme', () => {
+        useSettingsStore.setState({ language: 'zh', theme: 'dark', learnerFocusMode: false });
+
+        useSettingsStore.getState().setLearnerFocusMode(true);
+
+        expect(useSettingsStore.getState()).toEqual(expect.objectContaining({
+            language: 'zh',
+            theme: 'dark',
+            learnerFocusMode: true
+        }));
+
+        useSettingsStore.setState({ language: 'en', theme: 'light', learnerFocusMode: false });
+    });
+
     test('clears the previous provider credential when switching to OpenAI', () => {
         useSettingsStore.setState({
             apiKey: 'synthetic-deepseek-key',

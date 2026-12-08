@@ -15,6 +15,7 @@ import { BattleScene } from './battle/BattleScene';
 import { BattleQuestionPanel } from './battle/BattleQuestionPanel';
 import { useEndlessWave } from './battle/useEndlessWave';
 import { BattleHud, deriveStoryPageStates } from './battle/BattleHud';
+import { StorybookPackHud } from './battle/StorybookPackHud';
 import { useBattleFeedback } from './battle/useBattleFeedback';
 import { useBattleAnswerFlow } from './battle/useBattleAnswerFlow';
 import {
@@ -25,6 +26,9 @@ import {
 } from './battle/BattleOverlays';
 import { Route, ShieldCheck } from 'lucide-react';
 import { learningRunNodeDisplayCopy } from './LearningRunMap';
+import { isUnitPackSession } from '@/lib/data/unitPack';
+import { getActiveUnitPack } from '@/lib/data/learningRunAdapter';
+import { storybookPackChapterTitle } from './battle/battleInterfaceLogic';
 
 export function BattleInterface() {
     const {
@@ -88,6 +92,28 @@ export function BattleInterface() {
     const activeMasteryCelebration = masteryCelebrations[0] || null;
 
     const currentQuestion = questions[currentIndex];
+    // Free-play Unit Pack sessions (.wqpack.json / Golden Pack) restore a storybook, so they get
+    // the Storybook Pack Restoration HUD and none of the RPG chrome (merchant, rewards, inventory,
+    // coins). Evidence Expedition nodes keep their own encounter banner; every other mission keeps
+    // the legacy BattleHud. The store applies the same classification to its zero-penalty rule.
+    const unitPackSession = isUnitPackSession(questions, Boolean(activeLearningRun));
+    const showRpgChrome = !activeLearningRun && !unitPackSession;
+    const pageStates = deriveStoryPageStates(currentIndex, questions.length, {
+        isRepair: (index) => Boolean(questions[index]?.isImmediateRepair)
+    });
+    // The registered pack names the chapter on screen. It is read on every render (an in-memory
+    // lookup after the first one) because the mission report can launch the next session without
+    // unmounting this screen, and that session may belong to a different pack.
+    const activePack = unitPackSession ? getActiveUnitPack() : null;
+    const packChapterTitle = unitPackSession
+        ? storybookPackChapterTitle({
+            context,
+            questions,
+            activePack,
+            language,
+            fallbackTitle: t.battle.storybookHud.defaultChapter
+        })
+        : null;
     const activeLearningRunNode = activeLearningRun?.selectedNodeId
         ? activeLearningRun.stages
             .flatMap((stage) => stage.nodes)
@@ -237,6 +263,14 @@ export function BattleInterface() {
                             : 'A miss opens supported repair. It does not cost health or gold.'}
                     </p>
                 </div>
+            ) : unitPackSession ? (
+                <StorybookPackHud
+                    chapterTitle={packChapterTitle ?? t.battle.storybookHud.defaultChapter}
+                    currentIndex={currentIndex}
+                    totalQuestions={questions.length}
+                    pageStates={pageStates}
+                    t={t}
+                />
             ) : (
                 <BattleHud
                     health={health}
@@ -245,9 +279,7 @@ export function BattleInterface() {
                     score={score}
                     currentIndex={currentIndex}
                     totalQuestions={questions.length}
-                    pageStates={deriveStoryPageStates(currentIndex, questions.length, {
-                        isRepair: (index) => Boolean(questions[index]?.isImmediateRepair)
-                    })}
+                    pageStates={pageStates}
                     goldScale={goldScale}
                     inventory={inventory}
                     knowledgeCardsCount={knowledgeCards.length}
@@ -325,7 +357,7 @@ export function BattleInterface() {
                 }}
             />
 
-            {!activeLearningRun && (
+            {showRpgChrome && (
                 <>
                     <ShopModal
                         isOpen={showShop}
