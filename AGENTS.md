@@ -31,7 +31,7 @@ Use focused test commands while developing, but the full checks above are the re
 ## Learning Data Rules
 
 - Preserve consistency across `learningEvents`, FSRS cards, player profile, mastery records, history, mistakes, and guardian dashboard summaries.
-- When changing persisted fields, update `src/db/db.ts` deliberately and add migration or compatibility tests.
+- When changing persisted fields, update `src/db/schema.ts` deliberately (the Dexie schema module; `src/db/db.ts` is a thin re-export barrel) and add migration or compatibility tests.
 - When changing mastery, review scheduling, rewards, or prioritization, add focused tests near the domain logic.
 - Dashboard metrics are support evidence, not high-stakes assessment. Avoid language or logic that treats them as final learner judgments.
 
