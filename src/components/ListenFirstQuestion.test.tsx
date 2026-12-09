@@ -1,7 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { ListenFirstQuestion } from './ListenFirstQuestion';
 import { translations } from '@/lib/translations';
-import { speakText } from '@/lib/tts';
+import { speakText, stopSpeech, type SpeakTextOptions, type TtsPlaybackStatus } from '@/lib/tts';
 import type { ListenFirstPayload } from '@/lib/data/questionInteractions';
 
 jest.mock('framer-motion', () => ({
@@ -9,13 +9,17 @@ jest.mock('framer-motion', () => ({
     useReducedMotion: jest.fn()
 }));
 
+// Only the engine-touching functions are mocked. The pure locale/capability helpers stay real so the
+// tests exercise the actual "voice follows the spoken text, not the UI language" rule.
 jest.mock('@/lib/tts', () => ({
+    ...jest.requireActual<typeof import('@/lib/tts')>('@/lib/tts'),
     speakText: jest.fn(),
     stopSpeech: jest.fn()
 }));
 
 const { useReducedMotion } = jest.requireMock('framer-motion') as { useReducedMotion: jest.Mock<boolean> };
 const mockedSpeakText = speakText as jest.Mock;
+const mockedStopSpeech = stopSpeech as jest.Mock;
 
 const payload: ListenFirstPayload = {
     kind: 'listen-first',
@@ -65,10 +69,22 @@ function renderComponent(overrides: Partial<Parameters<typeof ListenFirstQuestio
     return { ...utils, onRequestTextClue, onPick };
 }
 
+/** The `onStatusChange` the component handed to the most recent `speakText` call (or an earlier one by index). */
+function statusCallback(index = mockedSpeakText.mock.calls.length - 1): (status: TtsPlaybackStatus) => void {
+    const options = mockedSpeakText.mock.calls[index]?.[2] as SpeakTextOptions | undefined;
+    if (typeof options?.onStatusChange !== 'function') throw new Error('speakText was called without onStatusChange');
+    return options.onStatusChange;
+}
+
+function emitStatus(status: TtsPlaybackStatus) {
+    act(() => statusCallback()(status));
+}
+
 describe('ListenFirstQuestion', () => {
     beforeEach(() => {
         (useReducedMotion as jest.Mock).mockReturnValue(false);
         mockedSpeakText.mockReset();
+        mockedStopSpeech.mockReset();
         Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: undefined });
         Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, value: undefined });
     });
@@ -84,35 +100,51 @@ describe('ListenFirstQuestion', () => {
         expect(screen.getByTestId('listen-play-slower').className).toContain('min-h-[44px]');
         expect(screen.getByTestId('listen-show-text').className).toContain('min-h-[44px]');
         expect(screen.queryByTestId('listen-audio-unavailable')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('listen-playing')).not.toBeInTheDocument();
+        expect(screen.getByTestId('listen-first')).toHaveAttribute('data-audio-available', 'true');
+        expect(screen.getByTestId('listen-first')).toHaveAttribute('data-playback-status', 'idle');
         expect(screen.getByTestId('choices')).toBeInTheDocument();
     });
 
-    test('Listen speaks the target text through tts.speakText in the UI language locale', () => {
+    test('Listen speaks the English target in en-US even when the UI language is Chinese', () => {
         installSpeechSynthesis();
         renderComponent({ language: 'zh' });
 
         fireEvent.click(screen.getByTestId('listen-play'));
 
         expect(mockedSpeakText).toHaveBeenCalledTimes(1);
-        expect(mockedSpeakText).toHaveBeenCalledWith('The class starts at nine o’clock.', 'zh-CN');
+        expect(mockedSpeakText).toHaveBeenCalledWith(
+            'The class starts at nine o’clock.',
+            'en-US',
+            expect.objectContaining({ rate: 1, onStatusChange: expect.any(Function) })
+        );
     });
 
-    test('Play Slower uses a slower speech rate through the Web Speech API', () => {
-        const { speak, cancel } = installSpeechSynthesis();
+    test('speaks CJK target text in zh-CN (the voice follows the spoken text, not the UI)', () => {
+        installSpeechSynthesis();
+        renderComponent({ language: 'zh', payload: { ...payload, spokenText: '图书馆九点开门。', transcriptHint: '图书馆___九点开门。' } });
+
+        fireEvent.click(screen.getByTestId('listen-play'));
+
+        expect(mockedSpeakText).toHaveBeenCalledWith('图书馆九点开门。', 'zh-CN', expect.objectContaining({ rate: 1 }));
+    });
+
+    test('Play Slower routes through tts.speakText at rate 0.65 instead of building its own utterance', () => {
+        const { speak } = installSpeechSynthesis();
         renderComponent({ language: 'en' });
 
         fireEvent.click(screen.getByTestId('listen-play-slower'));
 
-        expect(speak).toHaveBeenCalledTimes(1);
-        expect(cancel).toHaveBeenCalled();
-        const utterance = speak.mock.calls[0][0] as { text: string; lang: string; rate: number };
-        expect(utterance.text).toBe('The class starts at nine o’clock.');
-        expect(utterance.lang).toBe('en-US');
-        expect(utterance.rate).toBeLessThan(1);
-        expect(mockedSpeakText).not.toHaveBeenCalled();
+        expect(mockedSpeakText).toHaveBeenCalledTimes(1);
+        expect(mockedSpeakText).toHaveBeenCalledWith(
+            'The class starts at nine o’clock.',
+            'en-US',
+            expect.objectContaining({ rate: 0.65, onStatusChange: expect.any(Function) })
+        );
+        expect(speak).not.toHaveBeenCalled();
     });
 
-    test('Show Text Clue reveals the transcript and forwards the hint request exactly once', () => {
+    test('Show Text Clue (audio available) reveals the transcript and forwards the hint request exactly once', () => {
         installSpeechSynthesis();
         const { onRequestTextClue } = renderComponent();
 
@@ -123,6 +155,23 @@ describe('ListenFirstQuestion', () => {
         expect(onRequestTextClue).toHaveBeenCalledTimes(1);
         expect(screen.getByTestId('listen-transcript')).toHaveTextContent('The class starts ___ nine o’clock.');
         expect(screen.queryByTestId('listen-show-text')).not.toBeInTheDocument();
+        // An honest, voluntary clue: no fallback notice is shown for it.
+        expect(screen.queryByTestId('listen-audio-unavailable')).not.toBeInTheDocument();
+    });
+
+    test('a voluntary Show Text Clue is never double-reported when the engine later fails', () => {
+        installSpeechSynthesis();
+        const { onRequestTextClue } = renderComponent();
+
+        fireEvent.click(screen.getByTestId('listen-play'));
+        emitStatus('speaking');
+        fireEvent.click(screen.getByTestId('listen-show-text'));
+        expect(onRequestTextClue).toHaveBeenCalledTimes(1);
+
+        // The engine dies after the learner already asked for the text: still exactly one honest hint.
+        emitStatus('error');
+        expect(onRequestTextClue).toHaveBeenCalledTimes(1);
+        expect(screen.getByTestId('listen-transcript')).toBeInTheDocument();
     });
 
     test('never points aria-controls at the transcript before it exists (WCAG 4.1.2: an idref must resolve)', () => {
@@ -162,19 +211,96 @@ describe('ListenFirstQuestion', () => {
         expect(onRequestTextClue).not.toHaveBeenCalled();
     });
 
-    test('falls back gracefully when speech synthesis is unavailable', () => {
-        renderComponent();
+    describe('zero-penalty fallback when the device could not play the sentence', () => {
+        test('no speech synthesis: the transcript and a calm notice appear automatically and no hint is ever recorded', () => {
+            const { onRequestTextClue } = renderComponent();
 
-        expect(screen.getByTestId('listen-first')).toHaveAttribute('data-audio-available', 'false');
-        expect(screen.getByTestId('listen-audio-unavailable')).toHaveTextContent('Audio is not available on this device');
-        expect(screen.getByRole('status')).toHaveAttribute('role', 'status');
+            const root = screen.getByTestId('listen-first');
+            expect(root).toHaveAttribute('data-audio-available', 'false');
+            expect(screen.getByTestId('listen-transcript')).toHaveTextContent('The class starts ___ nine o’clock.');
+            const notice = screen.getByTestId('listen-audio-unavailable');
+            expect(notice).toHaveAttribute('data-fallback-reason', 'unsupported');
+            expect(notice).toHaveTextContent('Audio is not available on this device');
+            expect(notice).toHaveTextContent('does not count as a clue');
+            expect(notice).toHaveAttribute('role', 'status');
+            expect(screen.getByRole('status')).toBe(notice);
+            expect(screen.queryByTestId('listen-show-text')).not.toBeInTheDocument();
 
-        // Buttons still exist and never throw; the explicit text clue remains the honest path.
-        fireEvent.click(screen.getByTestId('listen-play'));
-        fireEvent.click(screen.getByTestId('listen-play-slower'));
-        expect(mockedSpeakText).toHaveBeenCalledTimes(2);
-        fireEvent.click(screen.getByTestId('listen-show-text'));
-        expect(screen.getByTestId('listen-transcript')).toBeInTheDocument();
+            // Buttons still exist and never throw, and tapping them still never records a hint.
+            fireEvent.click(screen.getByTestId('listen-play'));
+            fireEvent.click(screen.getByTestId('listen-play-slower'));
+            expect(mockedSpeakText).toHaveBeenCalledTimes(2);
+            expect(onRequestTextClue).not.toHaveBeenCalled();
+            expect(screen.getByTestId('listen-transcript')).toBeInTheDocument();
+        });
+
+        test('engine error after Listen: transcript + notice appear, data-playback-status is error, no hint', () => {
+            installSpeechSynthesis();
+            const { onRequestTextClue } = renderComponent();
+
+            fireEvent.click(screen.getByTestId('listen-play'));
+            emitStatus('speaking');
+            expect(screen.queryByTestId('listen-transcript')).not.toBeInTheDocument();
+            emitStatus('error');
+
+            expect(screen.getByTestId('listen-transcript')).toHaveTextContent('The class starts ___ nine o’clock.');
+            expect(screen.getByTestId('listen-audio-unavailable')).toHaveAttribute('data-fallback-reason', 'error');
+            expect(screen.getByTestId('listen-audio-unavailable')).toHaveTextContent('Audio could not play on this device');
+            expect(screen.getByTestId('listen-first')).toHaveAttribute('data-playback-status', 'error');
+            expect(screen.queryByTestId('listen-show-text')).not.toBeInTheDocument();
+            expect(onRequestTextClue).not.toHaveBeenCalled();
+        });
+
+        test('stall watchdog timeout after Play Slower: transcript + notice appear, data-playback-status is stalled, no hint', () => {
+            installSpeechSynthesis();
+            const { onRequestTextClue } = renderComponent();
+
+            fireEvent.click(screen.getByTestId('listen-play-slower'));
+            emitStatus('stalled');
+
+            expect(screen.getByTestId('listen-transcript')).toBeInTheDocument();
+            expect(screen.getByTestId('listen-audio-unavailable')).toHaveAttribute('data-fallback-reason', 'stalled');
+            expect(screen.getByTestId('listen-first')).toHaveAttribute('data-playback-status', 'stalled');
+            expect(onRequestTextClue).not.toHaveBeenCalled();
+        });
+
+        test('once the fallback is shown, a belated onstart never hides the text or brings the clue button back', () => {
+            installSpeechSynthesis();
+            const { onRequestTextClue } = renderComponent();
+
+            fireEvent.click(screen.getByTestId('listen-play'));
+            emitStatus('stalled');
+            emitStatus('speaking');
+
+            expect(screen.getByTestId('listen-transcript')).toBeInTheDocument();
+            expect(screen.getByTestId('listen-audio-unavailable')).toBeInTheDocument();
+            expect(screen.queryByTestId('listen-show-text')).not.toBeInTheDocument();
+            expect(screen.getByTestId('listen-first')).toHaveAttribute('data-playback-status', 'speaking');
+            expect(onRequestTextClue).not.toHaveBeenCalled();
+        });
+
+        test('a device failure after a voluntary clue keeps the clue honest (still exactly one request)', () => {
+            installSpeechSynthesis();
+            const { onRequestTextClue } = renderComponent();
+
+            // The learner reads the clue first (one honest hint), then taps Listen and the engine dies.
+            fireEvent.click(screen.getByTestId('listen-show-text'));
+            expect(onRequestTextClue).toHaveBeenCalledTimes(1);
+            fireEvent.click(screen.getByTestId('listen-play'));
+            emitStatus('error');
+
+            expect(onRequestTextClue).toHaveBeenCalledTimes(1);
+            expect(screen.getByTestId('listen-audio-unavailable')).toHaveAttribute('data-fallback-reason', 'error');
+            expect(screen.getByTestId('listen-transcript')).toBeInTheDocument();
+        });
+
+        test('the fallback notice is not rendered in the result state even when audio is unsupported', () => {
+            renderComponent({ showResult: true });
+
+            expect(screen.getByTestId('listen-transcript')).toBeInTheDocument();
+            expect(screen.queryByTestId('listen-audio-unavailable')).not.toBeInTheDocument();
+            expect(screen.getByTestId('listen-play')).toBeDisabled();
+        });
     });
 
     test('keeps the standard answer input underneath and routes answers through it', () => {
@@ -215,18 +341,85 @@ describe('ListenFirstQuestion', () => {
         expect(screen.getByTestId('listen-show-text')).toHaveTextContent('显示文字线索');
     });
 
+    test('renders the Chinese fallback notice and Playing indicator for zh learners', () => {
+        installSpeechSynthesis();
+        const { rerender } = render(
+            <ListenFirstQuestion
+                payload={payload}
+                t={translations.zh as unknown as (typeof translations)['en']}
+                language="zh"
+                showHint={false}
+                showResult={false}
+                onRequestTextClue={jest.fn()}
+            >
+                <div />
+            </ListenFirstQuestion>
+        );
+
+        fireEvent.click(screen.getByTestId('listen-play'));
+        act(() => statusCallback()('speaking'));
+        expect(screen.getByTestId('listen-playing')).toHaveTextContent('正在播放…');
+
+        act(() => statusCallback()('error'));
+        expect(screen.getByTestId('listen-audio-unavailable')).toHaveTextContent('不会计为使用线索');
+
+        // The "no engine at all" copy is the other calm notice.
+        Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: undefined });
+        rerender(
+            <ListenFirstQuestion
+                payload={{ ...payload, spokenText: 'Leo walks to the park.' }}
+                t={translations.zh as unknown as (typeof translations)['en']}
+                language="zh"
+                showHint={false}
+                showResult={false}
+                onRequestTextClue={jest.fn()}
+            >
+                <div />
+            </ListenFirstQuestion>
+        );
+        expect(screen.getByTestId('listen-audio-unavailable')).toHaveTextContent('此设备暂不支持朗读');
+    });
+
+    test('shows a subtle Playing… indicator on the Listen button only while speaking', () => {
+        installSpeechSynthesis();
+        renderComponent();
+
+        expect(screen.getByTestId('listen-play')).toHaveAttribute('data-playing', 'false');
+        fireEvent.click(screen.getByTestId('listen-play'));
+        expect(screen.queryByTestId('listen-playing')).not.toBeInTheDocument();
+
+        emitStatus('speaking');
+        expect(screen.getByTestId('listen-first')).toHaveAttribute('data-playback-status', 'speaking');
+        expect(screen.getByTestId('listen-play')).toHaveAttribute('data-playing', 'true');
+        expect(screen.getByTestId('listen-playing')).toHaveTextContent('Playing…');
+        // Still the same big touch target: the indicator lives inside the 48px button.
+        expect(screen.getByTestId('listen-play').className).toContain('min-h-[48px]');
+
+        emitStatus('idle');
+        expect(screen.queryByTestId('listen-playing')).not.toBeInTheDocument();
+        expect(screen.getByTestId('listen-first')).toHaveAttribute('data-playback-status', 'idle');
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+
     test('exposes reduced-motion state for decorative animations', () => {
         installSpeechSynthesis();
         (useReducedMotion as jest.Mock).mockReturnValue(true);
         renderComponent();
         expect(screen.getByTestId('listen-first')).toHaveAttribute('data-reduced-motion', 'true');
+
+        fireEvent.click(screen.getByTestId('listen-play'));
+        emitStatus('speaking');
+        // Calm by design: no pulsing bars when the learner prefers reduced motion.
+        expect(screen.getByTestId('listen-playing').querySelector('.animate-pulse')).toBeNull();
     });
 
-    test('hides the transcript again when the spoken item changes', () => {
+    test('hides the transcript again, resets the playback status and stops the previous audio when the spoken item changes', () => {
         installSpeechSynthesis();
         const { rerender } = renderComponent();
-        fireEvent.click(screen.getByTestId('listen-show-text'));
+        fireEvent.click(screen.getByTestId('listen-play'));
+        emitStatus('stalled');
         expect(screen.getByTestId('listen-transcript')).toBeInTheDocument();
+        expect(screen.getByTestId('listen-audio-unavailable')).toBeInTheDocument();
 
         rerender(
             <ListenFirstQuestion
@@ -241,5 +434,19 @@ describe('ListenFirstQuestion', () => {
             </ListenFirstQuestion>
         );
         expect(screen.queryByTestId('listen-transcript')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('listen-audio-unavailable')).not.toBeInTheDocument();
+        expect(screen.getByTestId('listen-first')).toHaveAttribute('data-playback-status', 'idle');
+        expect(screen.getByTestId('listen-show-text')).toBeInTheDocument();
+        expect(mockedStopSpeech).toHaveBeenCalledTimes(1);
+    });
+
+    test('stops any playback on unmount', () => {
+        installSpeechSynthesis();
+        const { unmount } = renderComponent();
+        expect(mockedStopSpeech).not.toHaveBeenCalled();
+
+        unmount();
+
+        expect(mockedStopSpeech).toHaveBeenCalledTimes(1);
     });
 });

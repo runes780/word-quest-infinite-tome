@@ -1,21 +1,25 @@
 'use client';
 
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Ear, Eye, Snail } from 'lucide-react';
 import type { translations } from '@/lib/translations';
-import { speakText } from '@/lib/tts';
+import { detectSpeechLocale, isSpeechSynthesisSupported, speakText, stopSpeech, type TtsPlaybackStatus } from '@/lib/tts';
 import type { ListenFirstPayload } from '@/lib/data/questionInteractions';
 
 interface ListenFirstQuestionProps {
     payload: ListenFirstPayload;
     t: (typeof translations)['en'];
-    /** `'en' | 'zh'` UI language, mapped to a TTS locale. */
+    /**
+     * `'en' | 'zh'` UI language. Only used as the locale fallback when the spoken text carries no
+     * detectable script: the TTS voice follows the *spoken text*, never the UI chrome, so an English
+     * target is always spoken in English for a Chinese-language learner.
+     */
     language: string;
     /** Parent hint visibility; the text-clue request is only forwarded when the hint is not already shown. */
     showHint: boolean;
     showResult: boolean;
-    /** Ask the parent to mark this attempt as supported (hint used). */
+    /** Ask the parent to mark this attempt as supported (hint used). Never called for a device audio failure. */
     onRequestTextClue: () => void;
     /** The standard answer input (choices, typing, or fill-blank) rendered underneath. */
     children: ReactNode;
@@ -23,34 +27,24 @@ interface ListenFirstQuestionProps {
 
 const SLOW_RATE = 0.65;
 
-function ttsLocale(language: string): string {
-    return language === 'zh' ? 'zh-CN' : 'en-US';
-}
+/** Playback outcomes that mean the learner could not hear the target through no fault of their own. */
+type AudioFallbackReason = Extract<TtsPlaybackStatus, 'unsupported' | 'error' | 'stalled'>;
 
-function speechSynthesisAvailable(): boolean {
-    if (typeof window === 'undefined') return false;
-    return typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined';
-}
-
-/** Mirrors `speakText` from `@/lib/tts` at a slower rate; silent when speech synthesis is unavailable. */
-function speakSlowly(text: string, lang: string): boolean {
-    if (!speechSynthesisAvailable() || !text) return false;
-    const synth = window.speechSynthesis;
-    synth.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = lang;
-    utterance.rate = SLOW_RATE;
-    utterance.pitch = 1;
-    synth.speak(utterance);
-    return true;
+function isAudioFallbackReason(status: TtsPlaybackStatus): status is AudioFallbackReason {
+    return status === 'unsupported' || status === 'error' || status === 'stalled';
 }
 
 /**
  * Listen-First Retrieval: the learner hears the target before seeing it.
- * The transcript is withheld when `hideTextByDefault` is true; asking for the
+ * The transcript is withheld when `hideTextByDefault` is true. Asking for the
  * "Text Clue" reveals it AND is reported as a hint so the evidence engine
  * honestly classifies the attempt as supported. Answering happens through the
  * standard input passed as `children`.
+ *
+ * Zero-penalty fallback: when the device cannot play the sentence at all (no
+ * speech engine, an engine error, or an engine that never starts), the transcript
+ * is shown automatically and is NEVER reported as a hint. A hardware or browser
+ * failure must not downgrade a learner's evidence to `supported`.
  */
 export function ListenFirstQuestion({
     payload,
@@ -65,26 +59,53 @@ export function ListenFirstQuestion({
     const reduceMotion = useReducedMotion();
     const clueId = useId();
     const payloadKey = `${payload.spokenText}\u0001${payload.transcriptHint}`;
-    const locale = ttsLocale(language);
+    const locale = detectSpeechLocale(payload.spokenText, language === 'zh' ? 'zh-CN' : 'en-US');
+    const audioAvailable = isSpeechSynthesisSupported();
 
     const [revealed, setRevealed] = useState(false);
+    const [playbackStatus, setPlaybackStatus] = useState<TtsPlaybackStatus>('idle');
+    // First failure for the current item. Latched on purpose: a belated `onstart` must never hide
+    // text again or bring back the clue button while the learner is already reading.
+    const [fallbackReason, setFallbackReason] = useState<AudioFallbackReason | null>(null);
+    // The item this instance last committed with; used to detect a host-driven item change after commit.
+    const committedPayloadKey = useRef(payloadKey);
 
     // Reset when the host reuses this instance for another item (previous-props pattern, no effect).
     const [seenPayloadKey, setSeenPayloadKey] = useState(payloadKey);
     if (seenPayloadKey !== payloadKey) {
         setSeenPayloadKey(payloadKey);
         setRevealed(false);
+        setPlaybackStatus('idle');
+        setFallbackReason(null);
     }
 
-    const audioAvailable = speechSynthesisAvailable();
-    const showText = revealed || !payload.hideTextByDefault || showResult;
+    useEffect(() => () => stopSpeech(), []);
+
+    // Audio still playing after an item change belongs to the previous sentence: stop it after commit.
+    useEffect(() => {
+        if (committedPayloadKey.current === payloadKey) return;
+        committedPayloadKey.current = payloadKey;
+        stopSpeech();
+    }, [payloadKey]);
+
+    // Zero-penalty fallback: `playbackStatus` is a failure (`unsupported` | `error` | `stalled`) the
+    // moment it is latched into `fallbackReason`, and it stays one for the rest of this item.
+    const audioFailed = !audioAvailable || fallbackReason !== null;
+    const fallback: AudioFallbackReason | null = !audioAvailable ? 'unsupported' : fallbackReason;
+    const showText = revealed || !payload.hideTextByDefault || showResult || audioFailed;
+    const isSpeaking = playbackStatus === 'speaking';
+
+    const handlePlaybackStatusChange = (status: TtsPlaybackStatus) => {
+        setPlaybackStatus(status);
+        if (isAudioFallbackReason(status)) setFallbackReason(status);
+    };
 
     const handleListen = () => {
-        speakText(payload.spokenText, locale);
+        speakText(payload.spokenText, locale, { rate: 1, onStatusChange: handlePlaybackStatusChange });
     };
 
     const handlePlaySlower = () => {
-        if (!speakSlowly(payload.spokenText, locale)) speakText(payload.spokenText, locale);
+        speakText(payload.spokenText, locale, { rate: SLOW_RATE, onStatusChange: handlePlaybackStatusChange });
     };
 
     const handleShowText = () => {
@@ -94,7 +115,13 @@ export function ListenFirstQuestion({
     };
 
     return (
-        <div className="space-y-4" data-testid="listen-first" data-reduced-motion={reduceMotion ? 'true' : 'false'} data-audio-available={audioAvailable ? 'true' : 'false'}>
+        <div
+            className="space-y-4"
+            data-testid="listen-first"
+            data-reduced-motion={reduceMotion ? 'true' : 'false'}
+            data-audio-available={audioAvailable ? 'true' : 'false'}
+            data-playback-status={playbackStatus}
+        >
             <div className="rounded-2xl border-2 border-violet-500/20 bg-violet-500/5 p-4">
                 <p className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-violet-700 dark:text-violet-300">
                     <Ear className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -106,12 +133,26 @@ export function ListenFirstQuestion({
                     <button
                         type="button"
                         data-testid="listen-play"
+                        data-playing={isSpeaking ? 'true' : 'false'}
                         onClick={handleListen}
                         disabled={showResult}
                         className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-violet-600 px-6 py-2 text-base font-black uppercase tracking-wide text-white shadow transition-colors hover:bg-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-60 dark:bg-violet-500 dark:hover:bg-violet-400"
                     >
                         <Ear className="h-5 w-5" aria-hidden="true" />
                         {copy.listen}
+                        {isSpeaking && (
+                            <span
+                                data-testid="listen-playing"
+                                className="inline-flex items-center gap-1.5 text-xs font-bold normal-case tracking-normal opacity-90"
+                            >
+                                <span aria-hidden="true" className="flex items-end gap-0.5">
+                                    <span className={`h-1.5 w-0.5 rounded-full bg-current${reduceMotion ? '' : ' animate-pulse'}`} />
+                                    <span className={`h-2.5 w-0.5 rounded-full bg-current${reduceMotion ? '' : ' animate-pulse [animation-delay:150ms]'}`} />
+                                    <span className={`h-1.5 w-0.5 rounded-full bg-current${reduceMotion ? '' : ' animate-pulse [animation-delay:300ms]'}`} />
+                                </span>
+                                {copy.playing}
+                            </span>
+                        )}
                     </button>
                     <button
                         type="button"
@@ -140,9 +181,14 @@ export function ListenFirstQuestion({
                     )}
                 </div>
 
-                {!audioAvailable && !showResult && (
-                    <p role="status" data-testid="listen-audio-unavailable" className="mt-3 text-sm font-medium leading-relaxed text-amber-700 dark:text-amber-300">
-                        {copy.audioUnavailable}
+                {audioFailed && !showResult && fallback && (
+                    <p
+                        role="status"
+                        data-testid="listen-audio-unavailable"
+                        data-fallback-reason={fallback}
+                        className="mt-3 text-sm font-medium leading-relaxed text-amber-700 dark:text-amber-300"
+                    >
+                        {fallback === 'unsupported' ? copy.audioUnavailable : copy.audioFailed}
                     </p>
                 )}
 

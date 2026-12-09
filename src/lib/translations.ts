@@ -139,7 +139,9 @@ export const translations = {
                     playSlower: "Play slower",
                     showText: "Show Text Clue",
                     textClueLabel: "Text clue",
-                    audioUnavailable: "Audio is not available on this device. Tap \"Show Text Clue\" to read instead."
+                    audioUnavailable: "Audio is not available on this device, so the text is shown instead. This does not count as a clue.",
+                    audioFailed: "Audio could not play on this device, so the text is shown instead. This does not count as a clue.",
+                    playing: "Playing…"
                 }
             },
             companion: {
@@ -697,7 +699,9 @@ export const translations = {
                     playSlower: "慢速播放",
                     showText: "显示文字线索",
                     textClueLabel: "文字线索",
-                    audioUnavailable: "此设备暂不支持朗读，请点击“显示文字线索”阅读。"
+                    audioUnavailable: "此设备暂不支持朗读，已直接显示文字。这不会计为使用线索。",
+                    audioFailed: "此设备暂时无法播放朗读，已直接显示文字。这不会计为使用线索。",
+                    playing: "正在播放…"
                 }
             },
             companion: {

@@ -707,7 +707,26 @@ describe('BattleQuestionPanel learning metadata', () => {
     });
 
     describe('sentence-build and listen-first integration', () => {
-        const renderPanel = (currentQuestion: Monster, overrides: Partial<Parameters<typeof BattleQuestionPanel>[0]> = {}) => {
+        const installSpeechSynthesis = () => {
+            class FakeUtterance {
+                lang = '';
+                rate = 1;
+                pitch = 1;
+                constructor(public text: string) {}
+            }
+            Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { speak: jest.fn(), cancel: jest.fn() } });
+            Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, value: FakeUtterance });
+        };
+        const removeSpeechSynthesis = () => {
+            Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: undefined });
+            Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, value: undefined });
+        };
+
+        afterEach(() => {
+            cleanup();
+            removeSpeechSynthesis();
+        });
+                const renderPanel = (currentQuestion: Monster, overrides: Partial<Parameters<typeof BattleQuestionPanel>[0]> = {}) => {
             const onTypingAnswer = jest.fn();
             const onChoiceSelect = jest.fn();
             const onToggleHint = jest.fn();
@@ -777,7 +796,9 @@ describe('BattleQuestionPanel learning metadata', () => {
             expect(onTypingAnswer).toHaveBeenCalledWith(true, 'Yesterday Mia visited the library.');
         });
 
-        test('listen-first wraps the standard choice grid and reveals the text as a hint', () => {
+        test('listen-first wraps the standard choice grid and reveals the text as a hint when the learner asks for it', () => {
+            // jsdom has no speech engine; install one so this is the honest, voluntary text-clue path.
+            installSpeechSynthesis();
             const { onChoiceSelect, onToggleHint } = renderPanel({
                 ...bossQuestion,
                 id: 16,
@@ -812,6 +833,44 @@ describe('BattleQuestionPanel learning metadata', () => {
             expect(screen.getByTestId('listen-transcript')).toHaveTextContent('The class starts ___ nine o’clock.');
 
             fireEvent.click(screen.getByRole('button', { name: 'at' }));
+            expect(onChoiceSelect).toHaveBeenCalledWith(0);
+        });
+
+        test('listen-first shows the text without a hint when the device cannot speak (zero-penalty fallback)', () => {
+            removeSpeechSynthesis();
+            const { onChoiceSelect, onToggleHint } = renderPanel({
+                ...bossQuestion,
+                id: 17,
+                isBoss: false,
+                bossStage: undefined,
+                bossTotalStages: undefined,
+                difficulty: 'medium',
+                type: 'grammar',
+                question: 'Listen, then choose the missing preposition.',
+                options: ['at', 'on', 'in', 'under'],
+                correct_index: 0,
+                correctAnswer: 'at',
+                explanation: 'Use at before a clock time.',
+                skillTag: 'preposition_time:at',
+                learningObjectiveId: 'preposition_place_time',
+                questionMode: 'choice',
+                supportLevel: 1,
+                interactionPayload: {
+                    kind: 'listen-first',
+                    spokenText: 'The class starts at nine o’clock.',
+                    transcriptHint: 'The class starts ___ nine o’clock.',
+                    hideTextByDefault: true
+                }
+            });
+
+            // A hardware/browser failure is never the learner's clue: the transcript is shown, the
+            // hint stays untouched, and the answer can proceed normally.
+            expect(screen.getByTestId('listen-transcript')).toHaveTextContent('The class starts ___ nine o’clock.');
+            expect(screen.getByTestId('listen-audio-unavailable')).toHaveAttribute('data-fallback-reason', 'unsupported');
+            expect(screen.queryByTestId('listen-show-text')).not.toBeInTheDocument();
+
+            fireEvent.click(screen.getByRole('button', { name: 'at' }));
+            expect(onToggleHint).not.toHaveBeenCalled();
             expect(onChoiceSelect).toHaveBeenCalledWith(0);
         });
     });
