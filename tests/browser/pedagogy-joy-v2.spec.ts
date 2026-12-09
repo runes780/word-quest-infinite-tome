@@ -3,9 +3,9 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from 'playwright/test';
 
 /**
- * Pedagogy & Joy V2 — browser spec (P01–P11).
+ * Pedagogy & Joy V2 — browser spec (P01–P18).
  *
- * Four real-browser flows lock in the waves against the production build, on a phone,
+ * Five real-browser flows lock in the waves against the production build, on a phone,
  * with NO API key and zero provider traffic:
  *
  *   Flow 1 · M2 Strategy Pouch honesty + the independent-strategy win + the zero-error
@@ -18,6 +18,13 @@ import { expect, test, type Page } from 'playwright/test';
  *   Flow 4 · Storybook Shelf (P11): Chapters 2 and 3 launch from the home desk (also in Kid
  *            Focus Mode) with zero AI, and the Pack Studio chapter pills export any chapter,
  *            at 375px in light AND dark theme.
+ *   Flow 5 · Pilot kit (P12, P13, P16): the Pack Studio live item editor blocks a stem that
+ *            prints its answer, saves a bilingual coaching edit with an `educator-approved`
+ *            status, exports it, and prints a worksheet whose Answer Key is off until asked for;
+ *            then a session on a device with NO speech engine shows the Listen-First transcript
+ *            by itself and still records `independent` / `hintUsed: false`; and a later session
+ *            with the Strategy Pouch shut turns an earlier Time Lens clue into the Strategy
+ *            Independence line of Adult Three Questions Q2.
  *
  * Evidence honesty is the spine of every flow: an answer given after opening a tool or a
  * hint (including "Show choices" from free typing) is persisted as `hintUsed` + `supported`,
@@ -318,6 +325,137 @@ const LADDER_PACK_JSON = JSON.stringify({
                 clueIndex: 1,
                 gremlinId: 'clock-thief',
                 allowFreeInput: true
+            }
+        }
+    ]
+});
+
+// ---------------------------------------------------------------------------
+// Flow 5 pack (P12 / P13 / P16)
+// ---------------------------------------------------------------------------
+
+/**
+ * A three-item synthetic pack for the pilot-kit flow: one item per content family and per objective
+ * (so the adaptive scaffold can never mix them), in the authored order, which is the served order:
+ *
+ *   Q1 `pilot-polished-listen`  Listen First, vocabulary in context   -> independent, `hintUsed: false`
+ *   Q2 `pilot-went-strategy`    Spot & Fix, irregular past + Time Lens -> supported (`strategyUsed: 'time-lens'`)
+ *   Q3 `pilot-owl-detail`       Evidence Highlight, reading for detail -> independent
+ *
+ * The page is loaded with NO speech engine at all (`speechSynthesis` is removed before any app code
+ * runs), so Q1 is answered on a tablet that cannot play audio: its transcript must appear by itself
+ * and must never be counted as a clue (P16). Q2 opens the Time Lens, which is honest `supported`
+ * evidence. Because a tool truly raises the next item of its objective in the SAME session to support
+ * level 2, the independence half of P12 is checked in a LATER session below, on the Golden Pack, with
+ * the pouch shut.
+ */
+const PILOT_PACK_JSON = JSON.stringify({
+    format: 'word-quest-unit-pack',
+    version: 1,
+    packId: 'p18-pilot-kit-pack',
+    title: 'The Lantern Keeper’s Pilot',
+    description: 'Synthetic pack for the Pedagogy V2 pilot-kit browser flow.',
+    gradeBand: 'upper-primary',
+    reviewerStatus: 'system-reviewed',
+    createdAt: '2026-12-09T00:00:00.000Z',
+    items: [
+        {
+            id: 'pilot-polished-listen',
+            type: 'vocab',
+            question: 'Read: "Mia polished the brass key until it shone." What does polished mean here?',
+            options: ['rubbed until clean', 'painted red', 'broke into pieces', 'hid under a desk'],
+            correctIndex: 0,
+            correctAnswer: 'rubbed until clean',
+            explanation: 'Something shone after polishing, so polished means rubbed until clean.',
+            hint: 'What do you do to make something shine?',
+            skillTag: 'vocab_context:polished',
+            difficulty: 'medium',
+            questionMode: 'choice',
+            learningObjectiveId: 'vocab_context_meaning',
+            assessmentRole: 'practice',
+            sourceContextSpan: 'Mia polished the brass key until it shone.',
+            itemFamilyId: 'family_vocab_polished_context',
+            contextId: 'pilot_vocab_polished_context_1',
+            equivalenceGroup: 'equiv_polished_shine',
+            gremlinId: 'word-swap',
+            interactionPayload: {
+                kind: 'listen-first',
+                spokenText: 'Mia polished the brass key until it shone.',
+                transcriptHint: 'Mia polished the brass key until it shone. Here polished means ___.',
+                hideTextByDefault: true
+            }
+        },
+        {
+            id: 'pilot-went-strategy',
+            type: 'grammar',
+            // P02 anti-overgeneralization guard: `goed` is offered as the bug AND as a fix option.
+            question: 'Yesterday, Mia ___ (go) up the clock tower stairs. Choose the correct past-tense verb.',
+            options: ['went', 'go', 'goes', 'goed'],
+            correctIndex: 0,
+            correctAnswer: 'went',
+            explanation: 'Yesterday signals the past. Go is a shape-shifting irregular verb, so its past form is went, never goed.',
+            hint: 'Find the past-time word first. This verb does not take -ed.',
+            skillTag: 'past_tense:irregular_went',
+            difficulty: 'medium',
+            questionMode: 'typing',
+            learningObjectiveId: 'past_tense_basic',
+            assessmentRole: 'practice',
+            sourceContextSpan: 'Yesterday, Mia went up the clock tower stairs.',
+            itemFamilyId: 'family_past_irregular_went',
+            contextId: 'pilot_went_context_1',
+            equivalenceGroup: 'equiv_past_irregular_go_went',
+            gremlinId: 'clock-thief',
+            interactionPayload: {
+                kind: 'spot-fix',
+                tokens: ['Yesterday', 'Mia', 'goed', 'up', 'the', 'clock', 'tower', 'stairs', '.'],
+                bugIndex: 2,
+                correctFix: 'went',
+                fixOptions: ['went', 'goed', 'go', 'goes'],
+                clueIndex: 0,
+                gremlinId: 'clock-thief'
+            },
+            distractorFeedback: {
+                goed: {
+                    causeTag: 'distractor_trap',
+                    tip: 'Goed looks logical — you used the -ed rule! But go is a shape-shifter and never takes -ed. Its past form is a whole new word.',
+                    tipZh: 'goed 看起来很合理——你用上了 -ed 规则！但 go 是会变形的动词，从不加 -ed。它的过去式是一个全新的词。'
+                },
+                go: {
+                    causeTag: 'tense_confusion',
+                    tip: 'Go is the base form. Yesterday is a past-time clue, so the verb must change — and go changes shape instead of adding -ed.',
+                    tipZh: 'go 是动词原形。Yesterday 是过去时间线索，动词必须变化——go 是变形，而不是加 -ed。'
+                },
+                goes: {
+                    causeTag: 'tense_confusion',
+                    tip: 'Goes is the present habit form for one person (Mia goes every day). Yesterday points to a finished trip, so goes cannot fit.',
+                    tipZh: 'goes 是第三人称单数的现在习惯形式（Mia goes every day）。Yesterday 指向已经结束的出行，所以 goes 不合适。'
+                }
+            }
+        },
+        {
+            id: 'pilot-owl-detail',
+            type: 'reading',
+            question: 'Read: "The clockwork owl perched on a brass branch. Its eyes were two small gears. At noon it hooted three times." Where did the clockwork owl perch?',
+            options: ['on a brass branch', 'on a bookshelf', 'by a window', 'under a ladder'],
+            correctIndex: 0,
+            correctAnswer: 'on a brass branch',
+            explanation: 'The first sentence directly states the owl perched on a brass branch.',
+            hint: 'Find the sentence that tells where the owl sat.',
+            skillTag: 'reading_detail:location',
+            difficulty: 'medium',
+            questionMode: 'choice',
+            learningObjectiveId: 'reading_detail',
+            assessmentRole: 'practice',
+            sourceContextSpan: 'The clockwork owl perched on a brass branch.',
+            itemFamilyId: 'family_reading_explicit_location',
+            contextId: 'pilot_detail_owl_context_1',
+            equivalenceGroup: 'equiv_find_stated_place',
+            gremlinId: 'fog-clue',
+            interactionPayload: {
+                kind: 'evidence-highlight',
+                passageSegments: ['The clockwork owl perched on a brass branch.', 'Its eyes were two small gears.', 'At noon it hooted three times.'],
+                evidenceIndices: [0],
+                scaffoldCandidateIndices: [0, 2]
             }
         }
     ]
@@ -1263,4 +1401,290 @@ test('Flow 4 · Storybook Shelf: Chapters 2 and 3 launch from the home desk with
     await expectNoSeriousAxeViolations(dark, 'Chapter 3 session launched from the Storybook Shelf in Kid Focus Mode (dark, 375px)');
     expect(darkAiRequests).toEqual([]);
     await darkContext.close();
+});
+
+// ---------------------------------------------------------------------------
+// Flow 5
+// ---------------------------------------------------------------------------
+
+test('Flow 5 · Pilot kit: the Pack Studio live editor and printable worksheet, a zero-penalty audio fallback, and Strategy Independence on Adult Three Questions Q2 (P12, P13, P16)', async ({ page }) => {
+    test.setTimeout(180_000);
+    const aiRequests = await coldStartMobile(page);
+
+    // ---- Before the pilot: the educator reviews Chapter 1 in the Pack Studio (P13) --------------------
+    const ITEM_ID = 'past-visited-spot-fix';
+    const AUTHORED_STEM = 'Yesterday, Mia ___ (visit) the clockwork library. Choose the correct past-tense verb.';
+    const EDITED_STEM = 'Yesterday, Mia ___ (visit) the old library. Choose the correct past-tense verb.';
+    const EDITED_TIP = 'Visits is the present habit form. Yesterday points to the past.';
+    await page.getByRole('button', { name: 'Open Guardian Dashboard' }).click();
+    await page.getByRole('tab', { name: 'Pack Studio' }).click();
+    await expect(page.getByTestId('educator-pack-studio')).toBeVisible();
+    await expect(page.locator('[data-testid^="studio-item-"]')).toHaveCount(23);
+
+    const row = page.getByTestId(`studio-item-${ITEM_ID}`);
+    const editButton = page.getByTestId(`studio-edit-${ITEM_ID}`);
+    const stemField = page.getByTestId(`studio-edit-stem-${ITEM_ID}`);
+    const statusField = page.getByTestId(`studio-edit-status-${ITEM_ID}`);
+    const validation = page.getByTestId(`studio-edit-validation-${ITEM_ID}`);
+    const saveButton = page.getByTestId(`studio-edit-save-${ITEM_ID}`);
+    await expect(row).toContainText('practice · system-reviewed');
+    await expect(editButton).toHaveAttribute('aria-expanded', 'false');
+    await editButton.click();
+    await expect(editButton).toHaveAttribute('aria-expanded', 'true');
+    await expect(editButton).toHaveAttribute('aria-controls', `studio-editor-${ITEM_ID}`);
+    // Opening the editor never toggles the item: its checkbox stays ticked.
+    await expect(row).toHaveAttribute('data-enabled', 'true');
+    await expect(row.getByRole('checkbox')).toBeChecked();
+    await expect(stemField).toHaveValue(AUTHORED_STEM);
+    await expect(statusField).toHaveValue('system-reviewed');
+    // One bilingual coaching pair per WRONG option, and none for the answer.
+    for (const optionIndex of [1, 2, 3]) {
+        await expect(page.getByTestId(`studio-edit-tip-${ITEM_ID}-${optionIndex}`)).toBeVisible();
+        await expect(page.getByTestId(`studio-edit-tip-zh-${ITEM_ID}-${optionIndex}`)).toBeVisible();
+    }
+    await expect(page.getByTestId(`studio-edit-tip-${ITEM_ID}-0`)).toHaveCount(0);
+    await expectTouchTargetsAtLeast44(page, [
+        `[data-testid="studio-editor-${ITEM_ID}"] input`,
+        `[data-testid="studio-editor-${ITEM_ID}"] textarea`,
+        `[data-testid="studio-editor-${ITEM_ID}"] select`,
+        `[data-testid="studio-editor-${ITEM_ID}"] button`
+    ].join(', '));
+    await expect(validation).toHaveAttribute('role', 'status');
+    await expect(validation).toHaveAttribute('data-state', 'valid');
+    await expect(saveButton).toBeEnabled();
+
+    // A grammar-form stem that prints its own answer is caught while the teacher types, and Save is
+    // withheld: the pack validator would quarantine that item silently on export.
+    await stemField.fill('Yesterday, Mia visited (visit) the clockwork library. Choose the correct past-tense verb.');
+    await expect(validation).toHaveAttribute('role', 'alert');
+    await expect(validation).toHaveAttribute('data-state', 'error');
+    await expect(validation).toContainText('prints the answer ("visited")');
+    await expect(saveButton).toBeDisabled();
+    // Nothing was saved: the row still shows the authored stem and no Edited badge.
+    await expect(row).toContainText(AUTHORED_STEM);
+    await expect(page.getByTestId(`studio-edited-${ITEM_ID}`)).toHaveCount(0);
+
+    // Fix the stem, reword the bilingual coaching for `visits`, promote the status, and save.
+    await stemField.fill(EDITED_STEM);
+    await expect(validation).toHaveAttribute('role', 'status');
+    await expect(validation).toHaveAttribute('data-state', 'valid');
+    await expect(saveButton).toBeEnabled();
+    await page.getByTestId(`studio-edit-tip-${ITEM_ID}-1`).fill(EDITED_TIP);
+    await page.getByTestId(`studio-edit-tip-zh-${ITEM_ID}-1`).fill('visits 是习惯现在时。Yesterday 指向过去。');
+    await statusField.selectOption('educator-approved');
+    await expect(statusField).toHaveValue('educator-approved');
+    await saveButton.click();
+    // The editor closes, focus returns to the Edit button, and exactly one row carries the edit.
+    await expect(page.getByTestId(`studio-editor-${ITEM_ID}`)).toHaveCount(0);
+    await expect(editButton).toBeFocused();
+    await expect(editButton).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByTestId(`studio-edited-${ITEM_ID}`)).toHaveText('Edited');
+    await expect(page.locator('[data-testid^="studio-edited-"]')).toHaveCount(1);
+    await expect(row).toHaveAttribute('data-edited', 'true');
+    await expect(row).toContainText('practice · educator-approved');
+    await expect(row).toContainText(EDITED_STEM);
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'pack studio after an educator edit was saved');
+
+    // Export: the promoted status and the edited coaching ride along, the authored cause tag survives,
+    // and every other item is still `system-reviewed`.
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByTestId('studio-download').click();
+    const download = await downloadPromise;
+    const downloadPath = await download.path();
+    if (!downloadPath) throw new Error('Expected a downloaded .wqpack.json file.');
+    expect(download.suggestedFilename()).toBe('lost-clockwork-library-past-tense-story-clues.wqpack.json');
+    const exported = JSON.parse(await readFile(downloadPath, 'utf-8')) as {
+        format: string;
+        items: Array<{ id: string; reviewerStatus?: string; question: string; distractorFeedback?: Record<string, { causeTag?: string; tip: string; tipZh?: string }> }>;
+    };
+    expect(exported.format).toBe('word-quest-unit-pack');
+    expect(exported.items).toHaveLength(23);
+    expect(exported.items.find((item) => item.id === ITEM_ID)).toMatchObject({
+        reviewerStatus: 'educator-approved',
+        question: EDITED_STEM,
+        distractorFeedback: {
+            visits: { causeTag: 'tense_confusion', tip: EDITED_TIP, tipZh: 'visits 是习惯现在时。Yesterday 指向过去。' }
+        }
+    });
+    expect(exported.items.every((item) => item.id === ITEM_ID || item.reviewerStatus === 'system-reviewed')).toBe(true);
+    await expect(page.getByTestId('studio-build-ready')).toContainText('Pack ready: 23 items');
+
+    // ---- The paper worksheet: the Teacher Answer Key stays off until the teacher asks for it ------------
+    await page.getByTestId('studio-print-worksheet').click();
+    const modal = page.getByTestId('worksheet-modal');
+    await expect(modal).toBeVisible();
+    await expect(modal).toHaveAttribute('role', 'dialog');
+    await expect(modal).toHaveAttribute('aria-modal', 'true');
+    await expect(modal).toHaveAttribute('data-export-private', 'true');
+    await expect(page.getByRole('dialog', { name: 'Printable Classroom Worksheet' })).toBeVisible();
+    await expect(page.getByTestId('worksheet-close')).toBeFocused();
+    await expect(page.getByTestId('worksheet-toggle-key')).not.toBeChecked();
+    await expect(page.getByTestId('worksheet-answer-key')).toHaveCount(0);
+    await expect(page.getByTestId('worksheet-story-pages')).toHaveCount(0);
+    // The student sheet prints the edited stem and blank Name / Date lines, and no answer-key content.
+    const sheet = page.getByTestId('worksheet-sheet');
+    await expect(page.getByTestId(`worksheet-item-${ITEM_ID}`)).toContainText(EDITED_STEM);
+    await expect(page.locator('[data-testid^="worksheet-item-"][data-kind]')).toHaveCount(23);
+    await expect(page.getByTestId('worksheet-name-date')).toContainText(/Name: _{8,}/);
+    await expect(page.getByTestId('worksheet-name-date')).toContainText(/Date: _{8,}/);
+    await expect(sheet).not.toContainText(EDITED_TIP);
+    await expect(sheet).not.toContainText('Yesterday signals the past, so the verb needs its -ed back.');
+    await expectTouchTargetsAtLeast44(page, '[data-testid="worksheet-close"], [data-testid="worksheet-print-btn"], [data-testid="worksheet-toggle-key"]');
+    // On a phone the sheet is taller than the dialog and holds no control of its own, so the preview is a
+    // labelled scroll region that Tab reaches from the Print button and the keyboard can move; one more Tab
+    // wraps back to Close (P18 full-page axe gate: `scrollable-region-focusable`).
+    const preview = page.getByTestId('worksheet-scroll-region');
+    await expect(preview).toHaveRole('region', { name: 'Worksheet preview (scrolls): Lost Clockwork Library: Past Tense & Story Clues' });
+    await expect(preview).toHaveAttribute('tabindex', '0');
+    await page.getByTestId('worksheet-print-btn').focus();
+    await page.keyboard.press('Tab');
+    await expect(preview).toBeFocused();
+    await page.keyboard.press('End');
+    await expect.poll(() => preview.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await page.keyboard.press('Tab');
+    await expect(page.getByTestId('worksheet-close')).toBeFocused();
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'printable worksheet with the Teacher Answer Key off');
+
+    // The key is one explicit tap away, and then starts on its own printed page.
+    await page.getByTestId('worksheet-toggle-key').click();
+    await expect(page.getByTestId('worksheet-toggle-key')).toBeChecked();
+    const key = page.getByTestId('worksheet-answer-key');
+    await expect(key).toBeVisible();
+    await expect(key).toHaveClass(/print:break-before-page/);
+    await expect(key).toContainText('Teacher Answer Key');
+    await expect(key.locator('li[data-testid^="worksheet-answer-"]')).toHaveCount(23);
+    await expect(page.getByTestId(`worksheet-answer-${ITEM_ID}`)).toContainText('Answer: visited');
+    await expect(page.getByTestId(`worksheet-answer-${ITEM_ID}`)).toContainText('Yesterday signals the past, so the verb needs its -ed back.');
+    await expect(page.getByTestId(`worksheet-answer-${ITEM_ID}`)).toContainText(EDITED_TIP);
+    await expectNoSeriousAxeViolations(page, 'printable worksheet with the Teacher Answer Key revealed');
+
+    // Escape closes the dialog cleanly, focus returns to the Print button, and the body class is gone.
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('worksheet-modal')).toHaveCount(0);
+    await expect(page.locator('body')).not.toHaveClass(/worksheet-print-open/);
+    await expect(page.getByTestId('studio-print-worksheet')).toBeFocused();
+    // Re-opening starts safe again: the key is off even though it was shown a moment ago.
+    await page.getByTestId('studio-print-worksheet').click();
+    await expect(page.getByTestId('worksheet-toggle-key')).not.toBeChecked();
+    await expect(page.getByTestId('worksheet-answer-key')).toHaveCount(0);
+    await page.getByTestId('worksheet-close').click();
+    await expect(page.getByTestId('worksheet-modal')).toHaveCount(0);
+
+    // ---- A classroom tablet with no speech engine: zero-penalty Listen-First fallback (P16) -------------
+    // The Web Speech API is removed before any app code runs, which is what a locked-down or older
+    // tablet looks like to the page. Nothing else about this browser changes.
+    await page.addInitScript(() => {
+        Object.defineProperty(window, 'speechSynthesis', { configurable: true, enumerable: true, get: () => undefined });
+        Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, enumerable: true, get: () => undefined });
+    });
+    await page.goto('/demo');
+    await page.getByRole('button', { name: 'Import Unit Pack (.wqpack.json)' }).waitFor();
+    await page.getByTestId('pack-file-input').setInputFiles({
+        name: 'pilot.wqpack.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(PILOT_PACK_JSON)
+    });
+
+    // ---- Q1 · the device cannot read the sentence aloud, so the text appears by itself -----------------
+    await expect(page.getByTestId('listen-first')).toBeVisible();
+    await expectStorybookPackHud(page, 'The Lantern Keeper’s Pilot');
+    await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 1 / 3');
+    const listenFirst = page.getByTestId('listen-first');
+    await expect(listenFirst).toHaveAttribute('data-audio-available', 'false');
+    // Pressing Listen is harmless: the engine is missing, so the page says so in words.
+    await page.getByTestId('listen-play').click();
+    await expect(listenFirst).toHaveAttribute('data-playback-status', 'unsupported');
+    const unavailable = page.getByTestId('listen-audio-unavailable');
+    await expect(unavailable).toBeVisible();
+    await expect(unavailable).toHaveAttribute('data-fallback-reason', 'unsupported');
+    await expect(unavailable).toContainText('Audio is not available on this device');
+    await expect(unavailable).toContainText('This does not count as a clue');
+    await expect(page.getByTestId('listen-transcript')).toBeVisible();
+    await expect(page.getByTestId('listen-transcript')).toContainText('Mia polished the brass key until it shone. Here polished means ___.');
+    // No "Show Text Clue" button is left to press, so nothing on this page can record a hint.
+    await expect(page.getByTestId('listen-show-text')).toHaveCount(0);
+    await expectTouchTargetsAtLeast44(page, '[data-testid="listen-play"], [data-testid="listen-play-slower"], [data-testid="listen-answer-input"] button');
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'Listen-First on a device with no speech engine (zero-penalty fallback)');
+    await page.getByTestId('listen-answer-input').getByRole('button', { name: 'rubbed until clean', exact: true }).click();
+    await expectCorrectDrawerThenContinue(page);
+
+    // ---- Q2 · the Time Lens is a guided clue: honest `supported` evidence, never a solo win ------------
+    await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 2 / 3');
+    await expect(page.getByTestId('battle-question-stem')).toContainText('Yesterday, Mia');
+    await expect(page.getByTestId('strategy-pouch')).toBeVisible();
+    await page.getByTestId('strategy-btn-time-lens').click();
+    await expect(page.getByTestId('strategy-result')).toHaveAttribute('data-strategy-id', 'time-lens');
+    await expect(page.getByTestId('strategy-clue')).toHaveText(['Yesterday']);
+    await answerSpotFix(page, 2, 'went');
+    await expect(correctDrawer(page)).toBeVisible();
+    await expect(praise(page)).toHaveCount(0);
+    await expectCorrectDrawerThenContinue(page);
+
+    // ---- Q3 · a reading item answered with nothing open: independent -------------------------------------
+    await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 3 / 3');
+    await expect(page.getByTestId('evidence-highlight')).toBeVisible();
+    // Finding the proof sentence unlocks the choices; the first sentence is the evidence.
+    await page.getByTestId('evidence-segment-0').click();
+    await expect(page.getByTestId('evidence-choices')).toBeVisible();
+    await page.getByTestId('evidence-choices').getByRole('button', { name: 'on a brass branch', exact: true }).click();
+    await expectCorrectDrawerThenContinue(page);
+    await expect(page.getByRole('heading', { name: /MISSION/ })).toBeVisible();
+
+    await waitForAnswerEventCount(page, 3);
+    const firstSession = await readAnswerEvents(page);
+    expect(firstSession).toHaveLength(3);
+    // P16 zero-penalty fallback: the device showed the text, the learner requested nothing, so the
+    // hardware failure did not downgrade the evidence to `supported`.
+    expect(firstSession[0]).toMatchObject({ result: 'correct', evidenceStrength: 'independent', hintUsed: false, itemFamilyId: 'family_vocab_polished_context' });
+    expect(firstSession[0].strategyUsed ?? null).toBeNull();
+    // P06: a tool is a clue: supported, hinted, and tagged with the tool that was opened.
+    expect(firstSession[1]).toMatchObject({ result: 'correct', evidenceStrength: 'supported', hintUsed: true, strategyUsed: 'time-lens', itemFamilyId: 'family_past_irregular_went' });
+    expect(firstSession[2]).toMatchObject({ result: 'correct', evidenceStrength: 'independent', hintUsed: false, itemFamilyId: 'family_reading_explicit_location' });
+
+    // ---- A later session, pouch shut: the same objective solved without the tool (P12) --------------------
+    // A tool honestly raises the NEXT item of its objective in the same session to support level 2, so
+    // independence can only be shown later. The Golden Pack's first page is another `past_tense_basic`
+    // item; it is answered here with every tool left alone.
+    await page.goto('/demo');
+    await page.getByTestId('play-golden-pack').click();
+    await expect(page.getByTestId('spot-fix')).toBeVisible();
+    await expectStorybookPackHud(page, 'Lost Clockwork Library: Past Tense & Story Clues');
+    await expect(page.getByTestId('strategy-pouch')).toBeVisible();
+    await expect(page.getByTestId('strategy-btn-time-lens')).toHaveAttribute('aria-pressed', 'false');
+    await answerSpotFix(page, 2, 'visited');
+    await expect(correctDrawer(page)).toBeVisible();
+    await waitForAnswerEventCount(page, 4);
+    const answers = await readAnswerEvents(page);
+    expect(answers).toHaveLength(4);
+    expect(answers[3]).toMatchObject({
+        result: 'correct',
+        evidenceStrength: 'independent',
+        hintUsed: false,
+        learningObjectiveId: 'past_tense_basic',
+        itemFamilyId: 'family_past_regular_visited'
+    });
+    expect(answers[3].strategyUsed ?? null).toBeNull();
+    expect(JSON.stringify(answers)).not.toMatch(/apiKey|openrouter|sk-/i);
+
+    // ---- Reading the evidence honestly: Adult Three Questions, Q2 (P12) ----------------------------------
+    await page.goto('/demo');
+    await page.getByRole('button', { name: 'Open Guardian Dashboard' }).click();
+    await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true');
+    const q2 = page.getByTestId('adult-q2');
+    // Four answers, one of them a tool-assisted `supported` attempt: counts only, and the hint rate is
+    // shown because the window has reached three attempts.
+    await expect(q2).toContainText('1 supported attempts, 0 repair(s) completed, hint use 25%');
+    await expect(page.getByTestId('adult-q2-strategies')).toContainText('Strategy Pouch tools were opened on 1 answer(s); most-used tool: Time Lens.');
+    await expect(page.getByTestId('adult-q2-independence')).toContainText('After practising with a strategy tool, 1 item(s) were later solved without it, across 1 objective(s): Basic Past Tense.');
+    // The tool answer itself was `supported`, so it is the LATER solo answer that counts as progression.
+    await expect(page.getByTestId('adult-q1')).toContainText('3 independent correct answers across 3 objective(s)');
+    // Nothing was repaired, so no Twin Verification Check ran and that line stays off.
+    await expect(page.getByTestId('adult-q2-twin-checks')).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'Adult Three Questions with the Strategy Independence line');
+
+    expect(aiRequests).toEqual([]);
 });

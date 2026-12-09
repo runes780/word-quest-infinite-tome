@@ -100,10 +100,14 @@ function StudentItemRow({ item, copy }: StudentItemRowProps) {
  * An accessible dialog (`role="dialog"`, `aria-modal`, Escape and a >= 44px Close button, focus
  * moves to Close on open and is kept inside while Tabbing) over a fixed-light paper preview: the
  * sheet is white with slate ink in both themes, so nothing depends on dark-mode `foreground`
- * tokens. The Teacher Answer Key is hidden by default and, when enabled, starts on a new printed
- * page. The dialog is portalled to `<body>` and tagged `worksheet-print-root`, so a print job
- * (`window.print()`) carries the sheet only, never the dashboard behind it. Nothing here reads or
- * stores student data: the Name and Date lines are printed blank.
+ * tokens. On a phone the sheet is taller than the dialog, so the preview is a labelled, focusable
+ * scroll region (`tabIndex={0}`): a keyboard learner can Tab into it and scroll with the arrow,
+ * Page, Home, and End keys, because the sheet itself holds no focusable control (P18 full-page axe
+ * gate: `scrollable-region-focusable`). The Teacher Answer Key is hidden by default and, when
+ * enabled, starts on a new printed page. The dialog is portalled to `<body>` and tagged
+ * `worksheet-print-root`, so a print job (`window.print()`) carries the sheet only, never the
+ * dashboard behind it. Nothing here reads or stores student data: the Name and Date lines are
+ * printed blank.
  */
 export function PrintableWorksheetModal({ worksheet, onClose, t, language = 'en' }: PrintableWorksheetModalProps) {
     const studioCopy = t.educatorStudio;
@@ -246,7 +250,13 @@ export function PrintableWorksheetModal({ worksheet, onClose, t, language = 'en'
                     {copy.privacyNote}
                 </p>
 
-                <div className="flex-1 overflow-y-auto bg-slate-100 p-3 sm:p-5 print:overflow-visible print:bg-transparent print:p-0">
+                <div
+                    role="region"
+                    aria-label={fill(copy.previewLabel, { title: storyTitle })}
+                    tabIndex={0}
+                    data-testid="worksheet-scroll-region"
+                    className="flex-1 overflow-y-auto bg-slate-100 p-3 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-slate-700 sm:p-5 print:overflow-visible print:bg-transparent print:p-0"
+                >
                     <article className="worksheet-sheet mx-auto w-full max-w-[210mm] bg-white p-5 text-slate-900 shadow sm:p-8 print:max-w-none print:p-0 print:shadow-none" data-testid="worksheet-sheet" data-show-key={showKey ? 'true' : 'false'} data-include-story={includeStory ? 'true' : 'false'}>
                         <header className="border-b-2 border-slate-900 pb-3">
                             <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">

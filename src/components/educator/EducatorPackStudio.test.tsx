@@ -589,6 +589,14 @@ describe('EducatorPackStudio', () => {
             expect(screen.getByTestId('worksheet-close')).toHaveFocus();
             expect(screen.getByTestId('worksheet-close').className).toContain('min-h-[44px]');
             expect(document.body.classList.contains('worksheet-print-open')).toBe(true);
+            // On a phone the sheet is taller than the dialog and holds no control of its own, so the preview
+            // is a labelled, focusable scroll region a keyboard learner can reach and scroll (P18 axe gate:
+            // `scrollable-region-focusable`).
+            const preview = screen.getByTestId('worksheet-scroll-region');
+            expect(preview).toHaveAttribute('role', 'region');
+            expect(preview).toHaveAccessibleName(`Worksheet preview (scrolls): ${GOLDEN_UNIT_PACK.title}`);
+            expect(preview).toHaveAttribute('tabindex', '0');
+            expect(within(preview).queryByRole('button')).toBeNull();
 
             // The student sheet: blank Name/Date lines, every enabled item, and no answer-key content.
             const sheet = screen.getByTestId('worksheet-sheet');
@@ -659,6 +667,7 @@ describe('EducatorPackStudio', () => {
 
             fireEvent.click(screen.getByTestId('studio-print-worksheet'));
             expect(screen.getByRole('dialog', { name: '可打印课堂练习单' })).toBeInTheDocument();
+            expect(screen.getByTestId('worksheet-scroll-region')).toHaveAccessibleName(`练习单预览（可滚动）：${GOLDEN_UNIT_PACK.titleZh}`);
             expect(screen.getByTestId('worksheet-name-date')).toHaveTextContent(/姓名[:：] _{8,}/);
             expect(screen.getByTestId('worksheet-name-date')).toHaveTextContent(/日期[:：] _{8,}/);
             fireEvent.click(screen.getByTestId('worksheet-toggle-key'));

@@ -1,5 +1,25 @@
 # Word Quest TODO（执行清单）
 
+## 2026-12-09 Pedagogy & Joy V2 — Wave 2 + Wave 3（P10–P18，分支 `feat/pedagogy-joy-v2`）
+
+- [x] P10 句型搭建干扰块（trap tiles，取自同构造题的已辅导错项，L2 起隐藏）+ 排雷修复 L0 自由产出输入（`allowFreeInput`，“显示选项”如实记为线索）
+- [x] P11 两本课程故事包（第 2 章《月光植物天文台》、第 3 章《低语海港地图集》）与故事书架：三章 59 题、15 页插图故事，零 Key 即玩
+- [x] P12 成人三问卡片“策略独立性 / 双题迁移”分析（纯函数、仅计数；回执白名单未变）
+- [x] P13 造包工坊实时题目/干扰项编辑器（题干泄露即时拦截、阻止保存）+ 可打印课堂练习单（答案页默认关闭、单独成页）
+- [x] P14 拆分 `ParentDashboard`（2730 → 1147 行）与 `InputSection`（1260 → 495 行）为领域模块
+- [x] P15 拆分 `src/db/db.ts`（2610 → 51 行）为 `schema.ts` + 4 个仓储模块（字节等价、无环）
+- [x] P16 iOS/WebKit TTS 韧性与听音先行零惩罚回退（无引擎 / 出错 / 停滞时自动显示文字，不计为线索）
+- [x] P17 跨包教学不变量套件（47 条测试：三章 59 题、472 个策略单元格、300 次双题压力会话、56 条变异规则）+ 三包 500 种子模拟
+- [x] P18 双语教师试点手册 `docs/TEACHER_PILOT_HANDBOOK.md`、浏览器规范第 5 条流程（实时编辑 + 练习单 + 零惩罚音频回退 + 策略独立性）、文档同步与回执“9 字段 → 8 字段”勘误、6 命令门禁全绿（lint 0/0 · 122 套件 / 1316 测试 · eval 5 · sim 22 · build 0 警告 · e2e 15）
+  - 规范顺带发现并修复：可打印练习单的滚动预览区在手机宽度下无法用键盘聚焦（axe `scrollable-region-focusable`，严重级）
+- [ ] 人工/外部门禁（保持开放，不得用自动化测试替代）：
+  - 教师/教研逐题审核内置三章题目，把 `system-reviewed` 升为 `educator-approved`（手册第 2 节，约 15 分钟）
+  - iOS Safari 真机听音先行抽查（自动化已覆盖无引擎 / 出错 / 停滞的回退路径）
+  - 经监护人同意、学习者认可与（如适用的）伦理审批的真实学生试点
+
+> 对应设计：`docs/PEDAGOGY_JOY_V2/BLUEPRINT.md`；进度账本：`docs/PEDAGOGY_JOY_V2/PROGRESS.json`；试点手册：`docs/TEACHER_PILOT_HANDBOOK.md`
+> 研究边界：以上为经合成数据与自动化验证的工程改动，**不宣称真实学生实测收益**
+
 ## 2026-12-08 Pedagogy & Joy V2 — Wave 1（P01–P09，分支 `feat/pedagogy-joy-v2`）
 
 - [x] P01 银印章公平规则（两道**不同**题目的独立回忆，或独立 + 完成修复）+ 可交互双语反捣蛋鬼手册
@@ -13,8 +33,8 @@
 - [x] P09 真实浏览器 E2E 规范 `tests/browser/pedagogy-joy-v2.spec.ts`（两条流程，390px，零 AI 请求，全页 axe，零横向溢出）、文档同步、6 命令门禁全绿（lint 0/0 · 115 套件 / 1051 测试 · eval 5 · sim 3 · build 0 警告 · e2e 12）
   - 规范顺带发现并修复：修复轮误报“独立策略通关”（抽屉刚打印过答案）；听音先行“显示原文”按钮悬空 `aria-controls`（关键级 axe 违规，旧门禁从未扫描过听音页）
   - 已固定的行为：策略工具与成功修复都会让现有支架把下一道同目标题诚实地提到支架级别 2（`supported`）
-- [ ] Wave 2（P10–P15）/ Wave 3（P16–P18）：范围见 `docs/PEDAGOGY_JOY_V2/BLUEPRINT.md`，状态见 `docs/PEDAGOGY_JOY_V2/PROGRESS.json`
-- [ ] 教师/教研人工审核黄金包与 Wave 1 文案；“策略独立性 / 双题迁移”只作为试点研究假设，不得用自动化测试替代
+- [x] Wave 2（P10–P15）/ Wave 3（P16–P18）工程已完成：见上方“2026-12-09”一节；范围见 `docs/PEDAGOGY_JOY_V2/BLUEPRINT.md`，状态见 `docs/PEDAGOGY_JOY_V2/PROGRESS.json`
+- [ ] 教师/教研人工审核内置三章题目与文案；“策略独立性 / 双题迁移”只作为试点研究假设，不得用自动化测试替代
 
 > 对应设计：`docs/PEDAGOGY_JOY_V2/BLUEPRINT.md`；进度账本：`docs/PEDAGOGY_JOY_V2/PROGRESS.json`
 > 研究边界：以上为经合成数据与自动化验证的工程改动，**不宣称真实学生实测收益**

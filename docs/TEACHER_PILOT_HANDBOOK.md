@@ -1,0 +1,226 @@
+# Teacher Pilot Quickstart Handbook · 教师试点快速上手手册
+
+**Word Quest: Infinite Tome — Pedagogy & Joy V2** · a two-week, zero-cloud, zero-API-key classroom pilot · primary English, Grades 4–6 · about a 15-minute read
+**Word Quest: Infinite Tome——“教学法与乐趣 V2”** · 两周、零云端、零 API 密钥的课堂试点 · 小学 4–6 年级英语 · 阅读约 15 分钟
+
+> **Read this first · 先读这里**
+>
+> - **EN** — This handbook covers only what runs entirely on the device: the three built-in storybook chapters, the Pack Studio, the printable worksheet, and the anonymous class receipt. No account, no API key and no AI request is needed at any step. None of it is a claim about learning gains. The pilot *collects evidence*; it does not *prove* anything yet, and real students take part only after guardian consent and learner assent (Section 6).
+> - **中文** — 本手册只涉及完全在本机运行的内容：内置的三个故事章节、造包工坊、可打印练习单和匿名班级回执。全程无需账号、无需 API 密钥，也不会发出任何 AI 请求。这里没有任何“学习效果”的声明。试点只是**收集证据**，目前**不证明**任何结论；只有在取得监护人同意和学习者认可之后，真实学生才能参加（见第 6 节）。
+
+Button names are quoted exactly as they appear in the app. The app language follows the browser; change it under ⚙ → **Language / 语言**.
+按钮名称均与界面原文一致。应用语言跟随浏览器，可在 ⚙ 设置 → **Language / 语言** 中切换。
+
+**Contents · 目录**
+
+1. What you need · 准备工作
+2. Before Week 1: the 15-minute educator review · 第一周之前：15 分钟教师审核
+3. The two-week rhythm (3 × 10 minutes a week) · 两周课堂节奏
+4. Reading the evidence honestly · 诚实解读证据
+5. iPad / Safari audio and accessibility · iPad / Safari 音频与无障碍
+6. Ethics, privacy and research boundary · 伦理、隐私与研究边界
+
+---
+
+## 1. What you need · 准备工作
+
+| English | 中文 |
+| --- | --- |
+| **Devices:** one browser per learner or per pair (iPad, Chromebook, laptop or phone). Everything is stored in that browser on that device. There are no accounts and no sync, so **the same learner should keep the same device** for two weeks. | **设备：** 每位学习者或每两人一台（iPad、Chromebook、笔记本或手机）。全部数据保存在该设备的这个浏览器里。没有账号，也没有同步，所以**两周内请让同一位学习者固定使用同一台设备**。 |
+| **Access:** open the app from your school network or a machine you control, or load the page before class. Once the page has loaded, nothing in this pilot needs the internet (one exception: some desktop browsers read aloud with an online voice — see Section 5). Nothing is ever sent to an AI provider. | **访问：** 通过校园网或你自己控制的电脑打开应用，或者课前先加载好页面。页面加载完成后，本试点不需要联网（唯一的例外：某些桌面浏览器会用在线语音朗读——见第 5 节）。任何内容都不会发送给 AI 服务商。 |
+| **Content:** built in, so there are no files to prepare. Chapter 1 *Lost Clockwork Library* (23 items), Chapter 2 *Moonlit Botanical Observatory* (18 items), Chapter 3 *Harbor of Whispering Maps* (18 items): 59 items and 15 illustrated story pages. | **内容：** 全部内置，无需准备文件。第 1 章《失落的发条图书馆》（23 题）、第 2 章《月光植物天文台》（18 题）、第 3 章《低语海港地图集》（18 题）：共 59 题、15 页插图故事。 |
+| **Teacher device:** the same app, plus one folder for the anonymous receipts (Section 4). | **教师设备：** 同一个应用，外加一个存放匿名回执的文件夹（见第 4 节）。 |
+
+---
+
+## 2. Before Week 1: the 15-minute educator review · 第一周之前：15 分钟教师审核
+
+Every built-in item passes automated checks (no answer printed in a grammar stem, answer key consistent, no names or keys). **No human has read them yet.** These 15 minutes are your sign-off: you read the items your class will meet, adjust anything you would say differently, and print one paper sheet per chapter if you want one.
+
+每道内置题目都通过了自动检查（语法题干不泄露答案、答案键一致、不含姓名或密钥），**但还没有人读过它们**。这 15 分钟就是你的签字确认：读一读学生将遇到的题目，把你想换个说法的地方改掉；如果需要，再为每一章打印一份纸质练习单。
+
+### Step 1 · Open the Pack Studio · 打开造包工坊
+
+- **EN** — On the home desk tap the round button **Open Guardian Dashboard** (bottom right), then the **Pack Studio** tab. The source **Golden Storybook Pack** is selected, and the **Built-in storybook chapters** pills show *Chapter 1 / Chapter 2 / Chapter 3* with their item counts.
+- **中文** — 在首页点击右下角的圆形按钮 **打开家长/教师面板**，再切换到 **造包工坊** 标签页。来源默认是 **黄金故事包**，**内置故事章节** 胶囊按钮显示 *第 1 章 / 第 2 章 / 第 3 章* 及题数。
+
+### Step 2 · Read each chapter's items · 逐章读题
+
+- **EN** — Tap a chapter pill. Each row shows the learning objective, the mechanic (**Spot & Fix**, **Evidence Highlight**, **Sentence Builder**, **Listen First**), its role (`practice`, `delayed-probe` or `transfer`), its review status (shown as a code such as `system-reviewed`), and the question stem. Untick an item to leave it out of the export and the worksheet.
+- **中文** — 点击某一章的胶囊按钮。每一行显示学习目标、题型（**排雷修复**、**寻证高亮**、**语块组句**、**听音先行**）、角色（`practice` 练习、`delayed-probe` 延迟探测、`transfer` 迁移）、审核状态（以代码显示，如 `system-reviewed`）和题干。取消勾选某题，即可把它排除在导出文件和练习单之外。
+
+### Step 3 · Edit only what you would say differently · 只改你想换个说法的题
+
+- **EN** — Tap **Edit** beside an item. You can change the question stem, the hint, the explanation, and one bilingual coaching tip per *wrong* option (the tip Lumi the Tome Sprite shows only when a learner picks that option). The correct answer, the options and the mechanic are locked on purpose.
+  - A red **Fix before saving** banner means the item cannot be saved yet — for example a grammar stem that prints its own answer. Nothing is saved until you fix it.
+  - An amber **Notes** banner is advice only; **Save Edit** stays available.
+- **中文** — 点击题目旁的 **编辑**。你可以修改题干、提示、解析，以及每个**错误**选项的一条双语辅导提示（只有当学生选了那个选项，书灵小墨才会显示这条提示）。正确答案、选项和题型是有意锁定的。
+  - 红色的 **保存前请修正** 提示表示暂时不能保存——例如语法题干直接印出了答案。修正之前什么都不会保存。
+  - 琥珀色的 **备注** 只是提醒；**保存编辑** 仍可点击。
+
+### Step 4 · Promote the status · 提升审核状态
+
+- **EN** — In the same editor, under **Review status**, choose **Educator approved** for every item you have read and would use, then tap **Save Edit**. The row's status pill then reads `educator-approved` and an **Edited** badge appears beside it. Meanings: *System reviewed* = machine-checked only; *Educator edited* = you changed it; *Educator approved* = you read it and vouch for it. Reading a chapter and setting its statuses takes about 10 minutes.
+- **中文** — 在同一个编辑器里的 **审核状态** 中，把你读过并且愿意使用的题目选为 **教师已通过**，然后点击 **保存编辑**。该行的状态标签会变为 `educator-approved`，旁边出现 **已编辑** 标记。含义：*系统已审* = 仅通过机器检查；*教师已修改* = 你改过；*教师已通过* = 你读过并为其背书。读完一章并设置状态大约需要 10 分钟。
+
+### Step 5 · Export the `.wqpack.json` · 导出 `.wqpack.json`
+
+- **EN** — Tap **Build & download .wqpack.json**. A file such as `lost-clockwork-library-past-tense-story-clues.wqpack.json` downloads; it contains lesson content only. Share it by AirDrop, USB or your class portal, and learners tap **Import Unit Pack (.wqpack.json)** on their home desk. Repeat for Chapters 2 and 3.
+  - If you changed nothing, you can skip the files: every device already has the three chapters.
+  - Edits live in the studio until you download, and switching chapters clears them — download before you move on.
+- **中文** — 点击 **生成并下载 .wqpack.json**。会下载一个如 `lost-clockwork-library-past-tense-story-clues.wqpack.json` 的文件，里面只有课时内容。通过 AirDrop、U 盘或班级平台分享，学生在首页点击 **导入单元包 (.wqpack.json)**。第 2、3 章重复同样的步骤。
+  - 如果你什么都没改，可以跳过文件：每台设备都已内置这三章。
+  - 修改只保留在造包工坊里，直到你下载；切换章节会清空修改——请先下载再切换。
+
+### Step 6 · Print the paper worksheet (optional) · 打印纸质练习单（可选）
+
+- **EN** — Tap **Print Worksheet**. The **Printable Classroom Worksheet** shows the student sheet with blank **Name** and **Date** lines, every enabled item, and **no answers**. The **Teacher Answer Key is off by default**; tick **Show Teacher Answer Key** only on your copy (it prints on its own page), or use **Print Worksheet** inside the dialog and press **Esc** to close.
+- **中文** — 点击 **打印练习单**。**可打印课堂练习单** 显示学生页：**姓名**、**日期** 留空，包含所有勾选的题目，**不含答案**。**教师答案页默认关闭**；只在你的那一份上勾选 **显示教师答案页**（它单独成页）。在对话框内点击 **打印练习单** 即可打印，按 **Esc** 关闭。
+
+---
+
+## 3. The two-week rhythm (3 × 10 minutes a week) · 两周课堂节奏（每周 3 次，每次 10 分钟）
+
+**Set-up for every session · 每次课的固定设置**
+
+- **EN** — Learners tap **Kid Focus Mode** on the home desk. It folds away the material composer and every AI control and leaves a calm desk: the expedition, the storybook packs, the Storybook Shelf and the Story Codex. (Nothing is deleted; **Show All Studio Tools** brings it back.)
+- **中文** — 学生在首页点击 **儿童专注模式**。它会收起材料输入器和所有 AI 控件，只留下安静的桌面：证据远征、故事包、故事书架和故事图鉴。（什么都没有删除；点 **展开全部工具** 即可恢复。）
+
+**What one session looks like · 一次课是什么样子**
+
+- **EN** — One chapter run is a ten-page reading quest. A wrong answer never costs anything: it opens a repair round of the same sentence with its clue showing, and may schedule a quiet *Rule Check* on a new sentence two pages later. There are no timers, no leaderboards and no streak resets. The Mission Report ends with the chapter's five illustrated story pages — one page restored for every correct answer.
+- **中文** — 玩一章就是一次十页的阅读任务。答错不会有任何损失：它会开启同一句子的修复轮（显示线索），并可能在两页之后安排一次安静的新句子“规则复查”。没有计时器，没有排行榜，也不会清零连续记录。任务报告的最后是本章 5 页插图故事——每答对一题修复一页。
+
+| Session · 课次 | What to play · 玩什么 | Language focus · 语言重点 | Teacher looks at · 教师看什么 |
+| --- | --- | --- | --- |
+| **Week 1 · S1** | Chapter 1 *Lost Clockwork Library* — home desk **Play the Golden Storybook Pack** · 第 1 章《失落的发条图书馆》——首页 **玩黄金故事包** | Past tense: regular `-ed` and irregular *go → went*, *see → saw*; story clues. Clock-Thief and Fog-Clue Gremlins. · 过去时：规则 `-ed` 与不规则 *go → went*、*see → saw*；故事线索。时光偷词怪、迷雾线索怪。 | Can they find the time word? Do they read *goed* as a trap? · 他们能找到时间词吗？会把 *goed* 当成陷阱吗？ |
+| **Week 1 · S2** | Chapter 2 *Moonlit Botanical Observatory* — **Storybook Shelf → Play this chapter** · 第 2 章《月光植物天文台》——**故事书架 → 玩这一章** | Present simple `-s`; *in / on / at / under*; reading for detail; vocabulary in context. Echo-Skip, Signpost, Fog-Clue and Word-Swap Gremlins. · 一般现在时 `-s`；*in / on / at / under*；阅读细节；语境词义。漏音小淘气、迷路路标怪、迷雾线索怪、换词恶作剧怪。 | Who drops the `-s`? Who mixes *at* and *in*? · 谁漏掉了 `-s`？谁混淆 *at* 和 *in*？ |
+| **Week 1 · S3** | **Today's Learning Path → Start Evidence Expedition** · **今日学习路径 → 开始证据远征** | The path lists a 24-hour *Retention check* (Memory Echo) whenever one is due for anything answered independently yesterday, plus one or two practice steps. · 只要昨天有独立答对的内容，“今日学习路径”就会列出 24 小时 *延迟回忆*（记忆回声），另加一到两步练习。 | End with **Open Story Codex**: seals and lanterns are the motivation signal, not the learning signal. · 结束时打开 **故事图鉴**：印章和灯笼是动机信号，不是学习信号。 |
+| **Week 2 · S4** | Chapter 3 *Harbor of Whispering Maps* — **Storybook Shelf → Play this chapter** · 第 3 章《低语海港地图集》——**故事书架 → 玩这一章** | Pronoun reference (*he / she / they / it*); reading inference; irregular past *found / took / gave*. Mirror-Trick, Fog-Clue and Clock-Thief Gremlins. · 代词指代（*he / she / they / it*）；阅读推断；不规则过去式 *found / took / gave*。影子指代怪、迷雾线索怪、时光偷词怪。 | Do they tap the proof sentence before guessing? · 他们会先点出证据句再作答吗？ |
+| **Week 2 · S5** | **Start Evidence Expedition** · **开始证据远征** | Spaced delayed probes (24-hour and 7-day *Retention check*) and, once a skill has enough independent evidence, a **New Story Quest** (the same skill in a fresh context). · 间隔延迟探测（24 小时与 7 天 *延迟回忆*），以及在某个技能积累了足够的独立证据后出现的 **新故事挑战**（同一技能、全新语境）。 | Tell learners: answer first, no clues — that is what makes it a check. · 告诉学生：先独立作答、不用线索——这样才算一次“检测”。 |
+| **Week 2 · S6** | Learner's choice: a chapter, or **Practice beating this Gremlin** in the Story Codex · 学生自选：再玩一章，或在故事图鉴里 **练一练：打败这只捣蛋鬼** | Re-reading the restored chapters closes the story loop. · 重读已修复的章节，为故事画上句号。 | Wrap-up: Adult Three Questions per device (5 minutes), receipts, and a class read-aloud of all three chapters. · 收尾：逐台设备看“成人三问”（5 分钟）、导出回执、全班朗读三章故事。 |
+
+**Class rules that keep the evidence honest · 让证据保持诚实的课堂规则**
+
+- **EN** — The **Strategy Pouch** offers up to three tools before answering (*Time Lens*: circle the time words; *Subject Link*: who controls the verb; *Eliminate One Trap*: cross out one wrong option; *Echo Read*: hear every option in the sentence). Teach: *try solo first; open a tool only when stuck.* A tool is a guided clue: the answer is recorded as *supported*, never as independent, and that is fine — it is practice, not a test.
+- **中文** — 答题前会出现 **策略工具包**，最多三个工具（*时间放大镜*：圈出时间词；*主语连线器*：找到支配动词的主语；*排雷透镜*：划掉一个错误选项；*语感朗读器*：把每个选项读进句子）。教学生：*先独立尝试，卡住了再打开工具。* 工具是有引导的线索：这次作答记为“支架作答”，不会记为独立——这没有问题，它是练习，不是考试。
+- **EN** — A replay meets the same ten practice pages again (possibly in a different order, plus repair pages). It is good for confidence and for the story, but the Story Codex counts each item once, so replays do not raise seals. Prefer the expedition for extra sessions.
+- **中文** — 重玩一章会遇到同样的十页练习（顺序可能不同，另加修复页）。这对信心和故事都有好处，但故事图鉴每道题只计一次，重玩不会提升印章。想加课时，请优先选择证据远征。
+
+**Session log (paper, seat numbers only) · 课堂记录表（纸质，只写座位号）**
+
+| Date 日期 | Session 课次 | Chapter / Expedition 章节 / 远征 | Pages completed 完成页数 | What most learners struggled with 多数学生的困难 | Follow-up 下次跟进 |
+| --- | --- | --- | --- | --- | --- |
+| | | | | | |
+| | | | | | |
+
+---
+
+## 4. Reading the evidence honestly · 诚实解读证据
+
+### Two kinds of signals — keep them apart · 两类信号，分开来看
+
+| | Motivation signals · 动机信号 | Learning signals · 学习信号 |
+| --- | --- | --- |
+| **Where · 在哪里看** | Story Codex seals (Bronze / Silver / Gold), the 7-day lanterns, restored chapter pages · 故事图鉴印章（铜 / 银 / 金）、7 天灯笼、已修复的故事页 | Adult Three Questions on the Guardian Dashboard, and the Class Heatmap · 家长/教师面板里的“成人三问”，以及班级热力图 |
+| **What it can tell you · 能说明什么** | Whether the story loop is inviting and whether learners come back voluntarily · 故事循环是否有吸引力，学生是否愿意主动回来 | Where retrieval was independent, where clues helped, whether strategy tools faded into solo answers, whether knowledge held after 24 hours and 7 days and in a fresh context · 哪里是独立提取，哪里用到了线索，策略工具是否逐渐淡出为独立作答，24 小时 / 7 天后以及新语境中是否仍然记得 |
+| **What it cannot tell you · 不能说明什么** | Whether anyone remembered or transferred anything · 是否有人记住或迁移了任何东西 | Grades, rankings or ability · 分数、排名或能力 |
+
+### The four words the dashboard uses · 面板里的四个词
+
+- **Clue Warm-Up** (*supported*) — correct after a hint, a Strategy Pouch tool or a repair round. Real learning, but not proof of independent recall. · **线索热身**：在提示、策略工具或修复轮之后答对。这是真实的学习，但不是独立回忆的证据。
+- **Solo Challenge** (*independent*) — correct on a first attempt with no hint and no tool. · **独立通关**：首次作答即答对，没有提示，也没有工具。
+- **Memory Echo** (*delayed*) — a reviewed no-hint check 24 hours or 7 days after an independent success. · **记忆回声**：独立答对之后 24 小时或 7 天的一次无提示检测。
+- **New Story Quest** (*transfer*) — the same skill in a fresh context. · **新故事挑战**：同一技能放在全新的语境中。
+
+An objective counts as *retained* only after several kinds of evidence (independent answers plus both delayed checks plus transfer checks), so a two-week pilot will produce few of them. That is by design: report the counts you have, not "mastery". · 一个目标只有在积累了多种证据（独立作答 + 两次延迟检测 + 迁移检测）之后才算“已保持”，所以两周试点不会产生很多。这是有意为之：报告你手上的计数，而不是“掌握”。
+
+### The Adult Three Questions · 成人三问
+
+- **EN** — **Open Guardian Dashboard → Overview** answers three questions with counts only: (1) what the learner did independently, (2) where clues or repair helped, and (3) the one useful next 10-minute step. In question 2, the **Strategy Independence** line — *"After practising with a strategy tool, N item(s) were later solved without it …"* — appears only when a tool was opened on a skill on an earlier answer and a later answer on that same skill was fully unassisted. Inside one session a tool makes the next item of that skill show its clue, so this line normally appears from the *next* session on; that is expected. The line about delayed rule re-checks shows a percentage only after three re-checks.
+- **中文** — **打开家长/教师面板 → 总览** 用计数回答三个问题：(1) 学习者独立完成了什么，(2) 哪里用到了线索或修复，(3) 下一步最有用的 10 分钟是什么。在第 2 问里，**策略独立性** 一行——*“用策略工具练习之后，有 N 道题后来不用工具独立解出……”*——只有当某个技能先用过工具、之后又在完全无辅助的情况下答对时才会出现。在同一次课内，用过工具后，该技能的下一题会显示线索，所以这一行通常从**下一次**课开始才出现，这属于正常现象。延迟规则复查的百分比要满三次才显示。
+
+### Collecting anonymous receipts · 收集匿名回执
+
+1. **EN** — **At the end of every session**, on each learner device: **Open Guardian Dashboard → Class Heatmap**, tick the confirmation, tap **Export receipt (.json)**. The file is `classroom-receipt-YYYY-MM-DD.json`. A receipt counts only the answers given **on that same day**, so do not wait until Friday.
+   **中文** — **每次课结束时**，在每台学生设备上：**打开家长/教师面板 → 班级热力图**，勾选确认，点击 **导出回执 (.json)**。文件名为 `classroom-receipt-YYYY-MM-DD.json`。回执只统计**当天**的作答，所以不要等到周五再导出。
+2. **EN** — Move the files to the teacher device (USB, AirDrop, class portal). They are anonymous by design: you need the *set*, not a name for each file. If you must label a device, use a seat number, never a name.
+   **中文** — 把文件传到教师设备（U 盘、AirDrop、班级平台）。回执本身就是匿名的：你需要的是**整套**文件，而不是每份文件对应的名字。如果必须给设备做标记，用座位号，绝不用姓名。
+3. **EN** — On the teacher device: **Class Heatmap →** drop the files or **choose files**. Every file is re-validated; an invalid one is skipped with a reason. Read the table (**Clue Warm-Up · Solo Challenge · Memory Echo · New Story Quest · Accuracy**), the **Top Gremlins**, and the **Next 5-minute lesson focus**; **Print teaching brief** if you want it on paper.
+   **中文** — 在教师设备上：**班级热力图 →** 拖入文件或 **选择文件**。每份文件都会重新校验；无效的文件会被跳过并说明原因。阅读表格（**线索热身 · 独立通关 · 记忆回声 · 新故事挑战 · 正确率**）、**最常见的捣蛋鬼** 和 **下一步 5 分钟教学聚焦**；需要纸质版可点击 **打印教学简报**。
+
+**Exactly eight fields leave the device · 离开设备的恰好只有 8 个字段**
+
+- **EN** — `format`, `version`, `dateBucket`, `packId`, `totalAttempts`, `hintUsedCount`, `objectives` (counts per objective and evidence strength), `causeTagCounts`. Never names, question text, study material, answers, mistakes or keys. Any extra key makes the whole file invalid, and a sentinel test proves it.
+- **中文** — `format`、`version`、`dateBucket`、`packId`、`totalAttempts`、`hintUsedCount`、`objectives`（按目标和证据强度计数）、`causeTagCounts`。绝不含姓名、题目文本、学习材料、答案、错题或密钥。多出任何一个字段，整份文件都会被判无效；哨兵测试对此做了验证。
+
+**Why percentages stay hidden below 3 attempts · 为什么少于 3 次作答时不显示百分比**
+
+- **EN** — One answer would read as 100% or 0%, which is noise, and in a small class a tiny cell could single out a child. The app shows *— Not enough evidence (fewer than 3 attempts)* and hides the hint rate the same way. Do not work around it; collect another session instead.
+- **中文** — 只答一次就会显示 100% 或 0%，这只是噪音；而且在小班里，一个很小的单元格可能让某个孩子被认出来。应用会显示 *——证据不足（作答少于 3 次）*，提示使用率也同样隐藏。不要想办法绕开它，多上一次课即可。
+
+---
+
+## 5. iPad / Safari audio and accessibility · iPad / Safari 音频与无障碍
+
+**How Listen First works · “听音先行”是怎么工作的**
+
+- **EN** — On a **Listen First** page the learner taps **Listen** (or **Play slower**) and answers before the sentence is shown. Tapping **Show Text Clue** is the learner's own choice and counts as a clue (*supported*).
+- **中文** — 在 **听音先行** 页面，学生点击 **播放**（或 **慢速播放**），在句子显示之前作答。点击 **显示文字线索** 是学生自己的选择，会计为线索（“支架作答”）。
+
+**Zero-penalty fallback · 零惩罚回退**
+
+- **EN** — If the device has no speech engine, or playback fails or never starts, the text appears by itself with the note *"Audio is not available on this device, so the text is shown instead. This does not count as a clue."* The answer is then recorded exactly as if the learner had listened: **independent** if correct with no other help. A silent iPad never lowers a learner's evidence. The engine is re-checked on every tap, and a playback that stays silent for 2.5 seconds is treated as a failure.
+- **中文** — 如果设备没有语音引擎，或者播放失败、迟迟没有开始，文字会自动显示，并附提示 *“此设备暂不支持朗读，已直接显示文字。这不会计为使用线索。”* 这道题的记录与学生真正听过时完全一样：只要答对且没有其它帮助，就是**独立**。哑掉的 iPad 绝不会降低学生的证据等级。每次点击都会重新检测引擎；播放后 2.5 秒仍无声也会按失败处理。
+
+**Before the pilot · 试点之前**
+
+- **EN** — Test one device per model: open a chapter, reach a Listen First page, tap **Listen**. If you hear nothing, check the volume and the silent switch, then tap again. If it still stays silent, the fallback above takes over — no setting is required.
+- **中文** — 每种型号测试一台：打开一章，进入听音先行页面，点击 **播放**。如果没有声音，检查音量和静音开关，再点一次。如果仍然无声，上面的回退机制会自动接管——不需要任何设置。
+
+**Zero-cloud note · 零云端说明**
+
+- **EN** — The app itself never contacts a cloud, but read-aloud is the one thing it does not control: iPads and iPhones use the speech voices installed on the device (download the English voice your class needs under *Settings → Accessibility → Spoken Content → Voices*), while some desktop browsers offer online voices for certain languages. The app always prefers an installed offline voice when one exists, but if a browser has only an online voice, that voice's provider may receive the sentence being read — authored pack text, never a learner record. For a strictly offline pilot, open each screen you will use once (the dashboard, a chapter), then switch the devices to airplane mode: every step in this handbook still works, and any voice the device cannot provide falls back to text with no penalty.
+- **中文** — 应用本身绝不连接云端，但朗读是它唯一无法控制的一环：iPad 和 iPhone 使用设备上已安装的语音（请在 *设置 → 辅助功能 → 朗读内容 → 声音* 中下载你班级需要的英语语音），而某些桌面浏览器会为个别语言提供在线语音。只要存在已安装的离线语音，应用总是优先使用它；但如果浏览器只有在线语音，该语音的服务商可能会收到被朗读的句子——那是编写好的课时文本，绝不是学习记录。若要严格离线：先把要用的每个界面（面板、某一章）各打开一次，再把设备调成飞行模式：本手册的每一步仍然可用，设备无法提供的语音会自动回退为文字，且不计为线索。
+
+- **EN** — The **Narration (TTS)** switch in Settings controls only the question narrator and the story read-aloud; the Listen First player is always available.
+- **中文** — 设置里的 **语音朗读** 开关只控制题目朗读和故事朗读；“听音先行”的播放器始终可用。
+
+**Voice answers are not part of this pilot · 语音回答不属于本试点**
+
+- **EN** — **Or answer with voice** sits under choice questions. It is optional and uses the browser's speech recognition, which in some browsers sends microphone audio to the browser vendor's server. Ask learners to answer by tapping or typing instead; nothing in this pilot needs a microphone.
+- **中文** — 选择题下方有 **或者用语音回答**。它是可选功能，使用浏览器的语音识别，在某些浏览器中会把麦克风音频发送到浏览器厂商的服务器。请让学生用点按或打字作答；本试点完全不需要麦克风。
+
+**Accessibility quick facts · 无障碍要点**
+
+- **EN** — Learning controls (buttons, tiles, tabs) are at least 44 px tall; every screen on the path in this handbook is scanned by an automated accessibility check before each release (serious and critical WCAG 2.1 / 2.2 issues fail it); phone widths have no horizontal scroll; a dark theme and reduced motion are honoured; story pages offer an optional Chinese peek that resets on every page.
+- **中文** — 学习控件（按钮、词块、页签）高度不小于 44 像素；本手册涉及的每个界面在每次发布前都经过自动化无障碍检查（严重和关键级的 WCAG 2.1 / 2.2 问题会导致门禁失败）；手机宽度下没有横向滚动；支持深色主题和“减少动态效果”；故事页提供可选的中文对照，每翻一页会自动收起。
+
+**Troubleshooting · 常见问题**
+
+| Symptom 现象 | What it means and what to do 原因与做法 |
+| --- | --- |
+| No sound on Listen First · 听音先行没有声音 | The text fallback has already done its job; no learner is penalised. Check volume or the silent switch before the next session. · 文字回退已经生效，没有学生受损。下次课前检查音量或静音开关。 |
+| Safari asks before downloading a file · Safari 下载文件前会询问 | Tap **Download / 下载**; the `.wqpack.json` or receipt lands in the Files app. · 点击 **下载**；`.wqpack.json` 或回执会保存在“文件”App 中。 |
+| *"Nothing to export yet"* · *“暂无可导出内容”* | No answers were recorded on this device today. · 这台设备今天还没有作答记录。 |
+| A heatmap cell shows *—* · 热力图单元格显示 *——* | Fewer than 3 attempts for that objective: expected in week 1. · 该目标的作答少于 3 次：第一周属于正常现象。 |
+
+---
+
+## 6. Ethics, privacy and research boundary · 伦理、隐私与研究边界
+
+Check every line before the first session with real students. · 与真实学生上第一次课之前，请逐条确认。
+
+- [ ] **Guardian consent and learner assent are in place** before any real-student pilot, following your school's procedure (and an ethics review where one is required). A learner may stop at any time without giving a reason. · 在开展任何真实学生试点之前，已按学校流程取得**监护人同意**和**学习者认可**（如需伦理审查则一并完成）。学习者可以随时退出，无需说明理由。
+- [ ] **No real names anywhere digital:** not in `.wqpack.json` files, not in receipts, not in device profiles, not in photos or screenshots of a dashboard, and not in issues or pull requests. The paper worksheet's **Name** line is filled in by hand and stays on paper. · **任何数字载体里都没有真实姓名：**`.wqpack.json` 文件里没有，回执里没有，设备档案里没有，面板的照片或截图里没有，Issue 和 Pull Request 里也没有。纸质练习单的 **姓名** 行由手写填写，只留在纸上。
+- [ ] **Dashboard metrics are learning-support evidence, not assessment.** They inform the next ten minutes; they are never a grade, a ranking or a judgement about a child. · **面板指标是学习支持证据，不是评估。** 它们用来决定接下来的十分钟，绝不是分数、排名或对孩子的评判。
+- [ ] **No claim of measured learning gains before the pilot.** Report motivation signals (seals, lanterns, restored pages) and learning signals (independent, delayed, transfer) separately, with the small sample sizes stated. · **在试点之前不宣称任何实测学习收益。** 动机信号（印章、灯笼、修复页）和学习信号（独立、延迟、迁移）分开报告，并写明样本量很小。
+- [ ] **Treat the pilot as a research question.** Whether strategy tools fade into independent habits and whether twin re-checks transfer are hypotheses this pilot *asks*, not results it *announces*. · **把试点当作研究问题。** 策略工具是否会沉淀为独立习惯、双题复查是否发生迁移，是本试点要*提出*的假设，而不是它要*宣布*的结论。
+- [ ] **No microphones.** Learners leave **Or answer with voice** untouched: it is optional, and in some browsers the browser vendor's speech service receives the microphone audio. · **不使用麦克风。** 学生不要点击 **或者用语音回答**：它是可选功能，而且在某些浏览器中，浏览器厂商的语音服务会接收麦克风音频。
+- [ ] **Keep learner data on the device.** A full backup (Settings) contains the whole learning history; if you make one, store it like any other pupil record and never attach it to a public issue, chat or email. · **学习数据留在设备上。** 完整备份（设置）包含全部学习历史；如果做了备份，请像保管其他学生档案一样保管它，绝不要附在公开的 Issue、聊天或邮件里。
+- [ ] **Share what you learn as counts, not as children.** · **分享的是计数，而不是孩子。**
+
+---
+
+*Scope of this handbook: the device-only pilot kit. AI-assisted question generation is optional, off by default, and outside a zero-cloud pilot; if you ever enable it, generated questions still need human review before classroom use (see `docs/PRIVACY_AND_AI_SAFETY.md`). The research design behind the pilot — preregistered metrics, the teacher walkthrough protocol, and the consent / opt-out / stopping rules — is `docs/M4_EVIDENCE_CALIBRATED_PILOT.md`.*
+*本手册范围：仅限本机运行的试点工具包。AI 辅助出题是可选功能，默认关闭，不属于零云端试点；即使启用，生成的题目在进课堂之前仍需人工审核（见 `docs/PRIVACY_AND_AI_SAFETY.md`）。试点背后的研究设计——预注册指标、教师走查协议、同意 / 退出 / 停止规则——见 `docs/M4_EVIDENCE_CALIBRATED_PILOT.md`。*
