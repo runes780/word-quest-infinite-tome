@@ -9,7 +9,7 @@ import { MissionReport } from './MissionReport';
 import { useSettingsStore } from '@/store/settingsStore';
 import { translations } from '@/lib/translations';
 import { RewardScreen } from './RewardScreen';
-import { speakText, stopSpeech } from '@/lib/tts';
+import { detectSpeechLocale, speakText, stopSpeech } from '@/lib/tts';
 import type { Achievement } from './AchievementSystem';
 import { BattleScene } from './battle/BattleScene';
 import { BattleQuestionPanel } from './battle/BattleQuestionPanel';
@@ -209,14 +209,18 @@ export function BattleInterface() {
         nextQuestion();
     };
 
+    // The spoken locale follows the *text*, never the UI language: pack questions and explanations are
+    // English even when the chrome around them is Chinese (P16 follow-up). Chinese explanations keep
+    // the Chinese voice; empty text falls back to the UI language.
     const handleSpeakQuestion = () => {
         if (!ttsEnabled || !currentQuestion) return;
-        speakText(currentQuestion.question, speechLang);
+        speakText(currentQuestion.question, detectSpeechLocale(currentQuestion.question, speechLang));
     };
 
     const handleSpeakExplanation = () => {
         if (!ttsEnabled || !currentQuestion || !showResult) return;
-        speakText(resultMessage || currentQuestion.explanation, speechLang);
+        const text = resultMessage || currentQuestion.explanation;
+        speakText(text, detectSpeechLocale(text, speechLang));
     };
 
     // Echo-read candidates are the pack's English sentences, so they are always spoken with the

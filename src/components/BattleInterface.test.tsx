@@ -3,8 +3,10 @@ import { BattleInterface } from './BattleInterface';
 import { useGameStore } from '@/store/gameStore';
 import { GOLDEN_UNIT_PACK, goldenUnitPackMonsters } from '@/lib/data/goldenUnitPack';
 import { setActiveUnitPack } from '@/lib/data/learningRunAdapter';
+import { speakText } from '@/lib/tts';
 
 let mockLanguage: 'en' | 'zh' = 'en';
+let mockTtsEnabled = false;
 
 jest.mock('@/store/settingsStore', () => ({
     useSettingsStore: () => ({
@@ -12,7 +14,7 @@ jest.mock('@/store/settingsStore', () => ({
         model: 'meta-llama/llama-3-8b-instruct:free',
         language: mockLanguage,
         soundEnabled: false,
-        ttsEnabled: false
+        ttsEnabled: mockTtsEnabled
     })
 }));
 
@@ -33,7 +35,10 @@ jest.mock('@/lib/audio', () => ({
     }
 }));
 
+// The real `detectSpeechLocale` stays in place so the narration-locale assertions below exercise the
+// same text-based detection the browser build uses; only the engine calls are stubbed.
 jest.mock('@/lib/tts', () => ({
+    ...jest.requireActual<typeof import('@/lib/tts')>('@/lib/tts'),
     speakText: jest.fn(),
     stopSpeech: jest.fn()
 }));
@@ -300,5 +305,68 @@ describe('BattleInterface Storybook Pack Restoration HUD (Pedagogy V2 / P08)', (
 
         expect(screen.queryByTestId('storybook-pack-hud')).not.toBeInTheDocument();
         expect(screen.getByRole('button', { name: /^Merchant:/ })).toBeInTheDocument();
+    });
+});
+
+describe('BattleInterface narration locale follows the spoken text (P16 follow-up)', () => {
+    // A pack-style item: English stem and English explanation, shown on the Chinese UI.
+    const choiceQuestion = {
+        ...typingQuestion,
+        id: 201,
+        question: 'Yesterday, Mia ___ (visit) the library. Choose the correct past-tense verb.',
+        options: ['visited', 'visits', 'visit', 'visiting'],
+        explanation: 'Yesterday signals the past, so the verb needs its -ed back.',
+        questionMode: 'choice' as const
+    };
+    const speak = speakText as jest.Mock;
+
+    beforeEach(() => {
+        mockLanguage = 'zh';
+        mockTtsEnabled = true;
+        localStorage.clear();
+        setActiveUnitPack(null);
+        useGameStore.getState().resetGame();
+        speak.mockClear();
+    });
+
+    afterEach(() => {
+        mockLanguage = 'en';
+        mockTtsEnabled = false;
+    });
+
+    test('reads an English question and an English explanation in en-US while the UI language is zh', async () => {
+        await act(async () => {
+            useGameStore.getState().startGame([choiceQuestion], 'Past Tense Mission', 'battle', null, { includeRevengeQueue: false });
+        });
+
+        render(<BattleInterface />);
+
+        fireEvent.click(screen.getByRole('button', { name: '朗读题目' }));
+        expect(speak).toHaveBeenCalledTimes(1);
+        expect(speak).toHaveBeenLastCalledWith(choiceQuestion.question, 'en-US');
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'visited' }));
+        });
+        fireEvent.click(screen.getByRole('button', { name: '朗读解析' }));
+        expect(speak).toHaveBeenLastCalledWith(choiceQuestion.explanation, 'en-US');
+    });
+
+    test('still reads a Chinese explanation with the Chinese voice', async () => {
+        const chinese = { ...choiceQuestion, id: 202, explanation: 'Yesterday 提示过去时，所以动词要把 -ed 加回去。' };
+        await act(async () => {
+            useGameStore.getState().startGame([chinese], 'Past Tense Mission', 'battle', null, { includeRevengeQueue: false });
+        });
+
+        render(<BattleInterface />);
+
+        fireEvent.click(screen.getByRole('button', { name: '朗读题目' }));
+        expect(speak).toHaveBeenLastCalledWith(chinese.question, 'en-US');
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'visited' }));
+        });
+        fireEvent.click(screen.getByRole('button', { name: '朗读解析' }));
+        expect(speak).toHaveBeenLastCalledWith(chinese.explanation, 'zh-CN');
     });
 });
