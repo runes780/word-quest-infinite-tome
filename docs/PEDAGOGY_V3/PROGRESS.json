@@ -3,7 +3,7 @@
   "branch": "feat/pedagogy-mastery-v3",
   "stackedOn": "feat/pedagogy-joy-v2",
   "baselineCommit": "5499810",
-  "updatedAt": "2026-12-16T01:39:00+08:00",
+  "updatedAt": "2026-12-16T02:08:00+08:00",
   "tasks": [
     {
       "id": "Q01",
@@ -33,16 +33,17 @@
       "id": "Q04",
       "wave": "W2",
       "title": "Replace 60s timed DailyChallenge with untimed Daily Warm-Up & Memory Quest",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Delegating to GLM-5.4."
+      "status": "done",
+      "commit": "f559db0",
+      "notes": "Created dailyWarmup.ts (deterministic date-seeded warm-up prioritizing due Memory Echoes + reviewed starter practice items, honest evidenceStrength + updateObjectiveMastery) and overhauled DailyChallenge.tsx to remove 60s countdown timer & auto-advance panic. Full Jest gate 125 suites / 1440 tests + lint + build green."
     },
     {
       "id": "Q05",
       "wave": "W2",
       "title": "Upgrade MistakeNotebook into bilingual Gremlin Casebook with Counter-Attack Practice",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     },
     {
       "id": "Q06",
