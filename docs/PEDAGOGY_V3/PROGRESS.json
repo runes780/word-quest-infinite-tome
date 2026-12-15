@@ -3,7 +3,7 @@
   "branch": "feat/pedagogy-mastery-v3",
   "stackedOn": "feat/pedagogy-joy-v2",
   "baselineCommit": "5499810",
-  "updatedAt": "2026-12-16T06:50:00+08:00",
+  "updatedAt": "2026-12-16T07:11:00+08:00",
   "tasks": [
     {
       "id": "Q01",
@@ -81,16 +81,17 @@
       "id": "Q10",
       "wave": "W4",
       "title": "Update public showcase landing page (/project) to V3 parity with EN/ZH & WCAG AA",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Delegating to GLM-5.4."
+      "status": "done",
+      "commit": "3ac63da",
+      "notes": "Updated /project sections, landingI18n (EN/ZH parity), and components to honest V3 parity (4 mechanics, Strategy Pouch, 6 Gremlins, 4 chapters / 84 items / 28-slot offline Gold Seals, 8-key receipt, honest concept-art labels & research boundary), fixed dark-band & light-surface WCAG AA contrast, 44px CTAs, useReducedMotion. 15/15 project tests + lint + build green."
     },
     {
       "id": "Q11",
       "wave": "W4",
       "title": "Expand pedagogyInvariants & 4-pack x 500-seed simulation for V3 guarantees",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     },
     {
       "id": "Q12",
