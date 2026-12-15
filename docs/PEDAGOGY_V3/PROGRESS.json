@@ -3,7 +3,7 @@
   "branch": "feat/pedagogy-mastery-v3",
   "stackedOn": "feat/pedagogy-joy-v2",
   "baselineCommit": "5499810",
-  "updatedAt": "2026-12-16T05:22:00+08:00",
+  "updatedAt": "2026-12-16T05:46:00+08:00",
   "tasks": [
     {
       "id": "Q01",
@@ -57,16 +57,17 @@
       "id": "Q07",
       "wave": "W3",
       "title": "Educator Pack Studio 7-objective coverage matrix & multi-chapter inspector",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Delegating to GLM-5.4."
+      "status": "done",
+      "commit": "5138057",
+      "notes": "Added studioCoverage.ts + StudioCoverageMatrix.tsx wired into EducatorPackStudio.tsx with live pack/library toggle (28/28 offline Gold-Seal ready), per-chapter inspector, semantic accessible table, 0 axe violations at 375px light. Full Jest gate 131 suites / 1666 tests + lint + build green."
     },
     {
       "id": "Q08",
       "wave": "W3",
       "title": "Decompose src/store/gameStore.ts into focused store modules",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     },
     {
       "id": "Q09",
