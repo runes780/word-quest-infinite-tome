@@ -343,7 +343,9 @@ export function buildSafeReviewMonsterFromMistake(record: MistakeRecord, fallbac
     const explanation = cleanText(fallbackExplanation) || cleanText(record.explanation) || DEFAULT_REVIEW_EXPLANATION;
     const type = normalizeQuestionType(record.type);
     const question = cleanText(record.questionText);
-    const correctAnswer = cleanText(record.correctAnswer);
+    // A legacy placeholder is not an answer: a record whose "correct answer" is `Option 1` junk carries no answer at
+    // all, so it is practicable only through a reviewed stem match, never as a free recall of the junk itself.
+    const correctAnswer = isPlaceholderOption(cleanText(record.correctAnswer)) ? '' : cleanText(record.correctAnswer);
 
     // 1. The authored Counter-Attack (revenge) question.
     const revenge = record.revengeQuestion;

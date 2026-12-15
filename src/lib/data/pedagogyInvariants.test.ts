@@ -1,4 +1,4 @@
-import type { LearningEvent, ObjectiveMasteryRecord } from '@/db/db';
+import type { LearningEvent, MistakeRecord, ObjectiveMasteryRecord } from '@/db/db';
 import type { Monster } from '@/store/gameStore';
 import { buildAnswerLearningEvidence, effectiveHintUsed } from '@/store/modules/answerLearningEvidence';
 import { buildImmediateRepairQuestion } from '@/store/modules/questionFlow';
@@ -65,6 +65,29 @@ import {
     selectTwinRepairCandidate
 } from './twinRepair';
 import { STORY_CHAPTERS, deriveStoryChapterProgress, getStoryChapterForPack } from './storyChapter';
+import { STORY_READ_SPEEDS, buildHighlightPattern, splitStorySentences } from './storyReadAlong';
+import { getActiveUnitPack } from './learningRunAdapter';
+import { buildDueRetentionProbes, type DueRetentionProbe } from './retentionProbes';
+import {
+    MEASUREMENT_SLOTS,
+    buildMemoryEchoLaunch,
+    resolveRetentionProbeItem,
+    summarizeOfflineMeasurementCoverage
+} from './retentionProbeResolver';
+import { MEASUREMENT_SLOT_TOTAL, countFilledSlots } from './studioCoverage';
+import {
+    DAILY_WARMUP_MAX_PROBES,
+    DAILY_WARMUP_QUESTION_COUNT,
+    buildDailyWarmupAnswerEvent,
+    buildDailyWarmupMasteryUpdate,
+    buildDailyWarmupQueue,
+    dailyWarmupDateKey,
+    summarizeDailyWarmupAnswers,
+    type DailyWarmupAnswerParams
+} from './dailyWarmup';
+import { GREMLINS } from './gremlins';
+import { GREMLIN_PRACTICE_ITEM_LIMIT } from './gremlinPractice';
+import { buildGremlinCounterAttackLaunch, buildSafeReviewMonsterFromMistake, findReviewedStarterItems, isPlaceholderOption } from './gremlinCasebook';
 import { buildPrintableWorksheet, type PrintableStudentItem } from './printableWorksheet';
 import {
     buildClassroomReceipt,
@@ -100,6 +123,20 @@ import { LEARNING_OBJECTIVES, type LearningObjectiveId } from './learningObjecti
  *                                       sheets never carry answer-key data.
  *   F. Receipt & Telemetry Sentinel   — sentinel strings, tool ids, and twin flags never reach
  *                                       a receipt; low-sample twin rates stay hidden.
+ *
+ * The V3 clauses (Pedagogy V3 / Q11) continue the same style over the surfaces Wave 1–3 added:
+ *
+ *   G. V3 Offline Gold-Seal Earnability— the 28 / 28 matrix (7 objectives × practice / 24-hour /
+ *                                       7-day / transfer) is complete with no pack and no key;
+ *                                       every practice item walks practice → echo → echo → Gold;
+ *                                       mutated chapters never promote a practice or unreviewed item.
+ *   H. V3 Daily Warm-Up Honesty        — 365 calendar days of calm six-item queues: reviewed,
+ *                                       distinct, leak-free; evidence is role-derived, never
+ *                                       inflated, and never fed by the clock.
+ *   I. V3 Gremlin Casebook Integrity   — six zero-AI Counter-Attack sessions of reviewed practice
+ *                                       items; corrupted records never surface a placeholder option.
+ *   J. V3 Read-Along Integrity         — all 20 pages split word for word, every highlight intact.
+ *   K. V3 Receipt Allowlist            — rich V3 events still yield exactly eight anonymous keys.
  *
  * Each block collects every violation before asserting, so one run shows the whole picture.
  *
@@ -1509,6 +1546,750 @@ describe('Pedagogy & Safety Constitution · F. Receipt & telemetry sentinels', (
     });
 });
 
+// --- V3 fixtures ------------------------------------------------------------------
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** A reviewed practice answer is given at this instant; its 24-hour echo falls due a day later, its 7-day echo a week later. */
+const LEARNED_AT = Date.parse('2026-07-01T08:00:00Z');
+const DAY_1_AT = LEARNED_AT + DAY_MS + 60 * 60 * 1000;
+const DAY_7_AT = LEARNED_AT + 7 * DAY_MS + 60 * 60 * 1000;
+const SETTLED_AT = LEARNED_AT + 8 * DAY_MS;
+const V3_REVIEWED_STATUSES: ReadonlySet<string> = new Set(['system-reviewed', 'educator-approved', 'educator-edited']);
+/** The legacy junk the pre-V3 notebook padded missing distractors with. */
+const PLACEHOLDER_OPTION = /^Option\s+\d+$/i;
+const SENTINEL_GUARDIAN_EMAIL = 'guardian@example.test';
+
+type AnswerEvidenceInput = Parameters<typeof buildAnswerLearningEvidence>[0];
+
+/** A correct, unhinted answer on a real pack item through the real store evidence builder, as the battle, a warm-up, or a Memory Echo records it. */
+function answerEventFor(monster: Monster, timestamp: number, overrides: Partial<AnswerEvidenceInput> = {}): LearningEvent {
+    const evidence = buildAnswerLearningEvidence({
+        question: monster,
+        selectedOption: monster.correctAnswer,
+        result: 'correct',
+        questionHash: `hash_${(monster as UnitPackMonster).packItemId ?? monster.id}`,
+        responseLatencyMs: 1500,
+        source: 'battle',
+        isCritical: false,
+        ...overrides
+    });
+    return { ...evidence.learningEvent, timestamp } as LearningEvent;
+}
+
+/** A reviewed, independent, correct practice answer for one content family: the only kind of event that schedules a Memory Echo. */
+function baselineFor(objectiveId: LearningObjectiveId, itemFamilyId: string, equivalenceGroup: string, contextId: string): LearningEvent {
+    return {
+        eventType: 'answer',
+        result: 'correct',
+        evidenceStrength: 'independent',
+        supportLevel: 1,
+        source: 'battle',
+        timestamp: LEARNED_AT,
+        questionId: 700_001,
+        questionHash: `hash_${itemFamilyId}`,
+        learningObjectiveId: objectiveId,
+        itemFamilyId,
+        equivalenceGroup,
+        contextId,
+        assessmentRole: 'practice',
+        reviewerStatus: 'system-reviewed'
+    } as LearningEvent;
+}
+
+/** Unwraps a resolution a clause asserts must exist; a missing one fails with a clear message. */
+function must<T>(value: T | null | undefined, label: string): T {
+    if (value === null || value === undefined) throw new Error(`Expected ${label} to exist.`);
+    return value;
+}
+
+// --- G. V3 Offline Gold-Seal Earnability Constitution (28 / 28 matrix) -----------
+
+describe('Pedagogy & Safety Constitution · G. V3 offline Gold-Seal earnability (28 / 28 matrix, no pack, no key)', () => {
+    test('the four reviewed chapters fill every one of the 28 offline Gold-Seal slots (7 objectives × practice / 24-hour / 7-day / transfer) with 84 reviewed items, and every chapter is needed', () => {
+        expect(getActiveUnitPack()).toBeNull();
+        expect(LEARNING_OBJECTIVES).toHaveLength(7);
+        expect(MEASUREMENT_SLOTS).toEqual(['practice', 'day-1', 'day-7', 'transfer']);
+        expect(MEASUREMENT_SLOT_TOTAL).toBe(28);
+
+        const coverage = summarizeOfflineMeasurementCoverage(PACKS);
+        expect(coverage.packCount).toBe(4);
+        expect(coverage.itemCount).toBe(STARTER_UNIT_PACK_ITEM_COUNT);
+        expect(coverage.complete).toBe(true);
+        expect(coverage.missingSlots).toEqual([]);
+        expect(countFilledSlots(coverage)).toEqual({ filled: 28, total: 28 });
+        expect(coverage.objectives.map((entry) => entry.objectiveId)).toEqual(LEARNING_OBJECTIVES.map((objective) => objective.objectiveId));
+        coverage.objectives.forEach((entry) => {
+            expect(entry.missingSlots).toEqual([]);
+            MEASUREMENT_SLOTS.forEach((slot) => {
+                expect(entry.counts[slot]).toBeGreaterThanOrEqual(1);
+                expect(entry.families[slot]).toBeGreaterThanOrEqual(1);
+            });
+        });
+
+        // 28 / 28 is a property of the whole library: removing any one chapter leaves a slot no other chapter can fill.
+        PACKS.forEach((chapter) => {
+            const without = summarizeOfflineMeasurementCoverage(PACKS.filter((pack) => pack !== chapter));
+            expect(without.packCount).toBe(3);
+            expect(without.complete).toBe(false);
+            expect(without.missingSlots.length).toBeGreaterThan(0);
+            expect(countFilledSlots(without).filled).toBeLessThan(28);
+            expect(countFilledSlots(without).total).toBe(28);
+        });
+    });
+
+    test('every one of the 57 practice items walks practice → 24-hour echo → 7-day echo → Gold Seal with no pack active and no API key, and both echoes clear', () => {
+        expect(getActiveUnitPack()).toBeNull();
+        const violations: string[] = [];
+        const goldObjectives = new Set<string>();
+
+        PRACTICE_MONSTERS.forEach((monster) => {
+            const label = monster.packItemId;
+            const learned = answerEventFor(monster, LEARNED_AT);
+            if (learned.evidenceStrength !== 'independent' || learned.assessmentRole !== 'practice' || !V3_REVIEWED_STATUSES.has(learned.reviewerStatus ?? '')) {
+                violations.push(`${label}: the practice answer is not a reviewed independent baseline (${learned.evidenceStrength})`);
+                return;
+            }
+            const events: LearningEvent[] = [learned];
+            const echoContexts: string[] = [];
+
+            ([['day-1', DAY_1_AT], ['day-7', DAY_7_AT]] as const).forEach(([stage, now]) => {
+                const launch = buildMemoryEchoLaunch(events, { now, activePack: null });
+                if (launch.dueCount !== 1) violations.push(`${label}: ${stage}: ${launch.dueCount} echoes due, expected exactly the ${stage} one`);
+                const echo = launch.resolved.find((item) => item.probe.stage === stage && item.probe.itemFamilyId === learned.itemFamilyId);
+                if (!echo) {
+                    violations.push(`${label}: ${stage}: the due echo found no reviewed content to carry it`);
+                    return;
+                }
+                if (echo.sourceKind !== 'starter-pack') violations.push(`${label}: ${stage}: served from ${echo.sourceKind}`);
+                if (!PACKS.some((pack) => pack.packId === echo.sourcePackId)) violations.push(`${label}: ${stage}: served from unknown chapter ${echo.sourcePackId}`);
+                const served = echo.monster;
+                if (served.assessmentRole !== 'delayed-probe' || served.probeStage !== stage || served.supportLevel !== 0 || served.attemptKind !== 'review' || !V3_REVIEWED_STATUSES.has(served.reviewerStatus ?? '')) {
+                    violations.push(`${label}: ${stage}: the echo is not a reviewed, zero-support ${stage} probe`);
+                }
+                if (served.learningObjectiveId !== monster.learningObjectiveId || served.itemFamilyId !== learned.itemFamilyId) violations.push(`${label}: ${stage}: the echo lost the objective or the family`);
+                if (served.contextId === learned.contextId) violations.push(`${label}: ${stage}: the learning sentence was served back as the probe`);
+                if (!ALL_MONSTERS.some((authored) => authored.id === served.id && authored.packItemId === (served as UnitPackMonster).packItemId && authored.assessmentRole === 'delayed-probe' && authored.probeStage === stage)) {
+                    violations.push(`${label}: ${stage}: the echo is not a reviewed library item`);
+                }
+                if (/sk-|apiKey|SENTINEL/.test(JSON.stringify(launch))) violations.push(`${label}: ${stage}: the launch carries a credential`);
+                echoContexts.push(String(served.contextId));
+                events.push(answerEventFor(served, now, { source: 'srs' }));
+            });
+
+            if (echoContexts.length === 2 && echoContexts[0] === echoContexts[1]) violations.push(`${label}: both echoes are the same page`);
+            events.slice(1).forEach((event) => {
+                if (event.evidenceStrength !== 'delayed-independent' || event.assessmentRole !== 'delayed-probe' || event.hintUsed !== false) {
+                    violations.push(`${label}: an echo answer was recorded as ${event.evidenceStrength}`);
+                }
+            });
+            if (buildDueRetentionProbes(events, SETTLED_AT).length !== 0) violations.push(`${label}: an echo is still due after both were answered`);
+            if (sealTierForObjective(monster.learningObjectiveId as LearningObjectiveId, [learned]) !== 'bronze') violations.push(`${label}: practice alone is not bronze`);
+            if (sealTierForObjective(monster.learningObjectiveId as LearningObjectiveId, events) !== 'gold') violations.push(`${label}: the full walk did not reach gold`);
+            goldObjectives.add(String(monster.learningObjectiveId));
+        });
+
+        expectNoViolations(violations);
+        // All seven canonical objectives were walked to gold, each from its own reviewed practice items.
+        expect(goldObjectives.size).toBe(7);
+        expect(getActiveUnitPack()).toBeNull();
+    });
+
+    /** Rewrites every delayed probe of a chapter: re-roled, unreviewed, rejected, or gone. Practice and transfer items stay exactly as authored. */
+    function mutateProbes(pack: ReviewedUnitPack, mode: 'practice' | 'transfer' | 'unreviewed' | 'rejected' | 'drop'): ReviewedUnitPack {
+        return {
+            ...pack,
+            items: pack.items.flatMap((item) => {
+                if (item.assessmentRole !== 'delayed-probe') return [item];
+                if (mode === 'drop') return [];
+                if (mode === 'practice') return [{ ...item, assessmentRole: 'practice', attemptKind: 'practice', probeStage: undefined, supportLevel: 1 }];
+                if (mode === 'transfer') return [{ ...item, assessmentRole: 'transfer', attemptKind: 'transfer', probeStage: undefined, transferDistance: 'near' }];
+                return [{ ...item, reviewerStatus: mode }];
+            })
+        };
+    }
+
+    test('zero promotion under mutation: when only practice, transfer, unreviewed, rejected, or no probes remain for an objective, every due echo waits and nothing is promoted to carry it', () => {
+        expect(getActiveUnitPack()).toBeNull();
+        const mutations: ReadonlyArray<['practice' | 'transfer' | 'unreviewed' | 'rejected' | 'drop', string]> = [
+            ['practice', 'every probe re-labelled as practice'],
+            ['transfer', 'every probe re-labelled as transfer'],
+            ['unreviewed', 'every probe marked unreviewed'],
+            ['rejected', 'every probe rejected'],
+            ['drop', 'every probe deleted']
+        ];
+        const violations: string[] = [];
+        let echoes = 0;
+
+        LEARNING_OBJECTIVES.forEach((objective) => {
+            (['day-1', 'day-7'] as const).forEach((stage) => {
+                echoes += 1;
+                const itemFamilyId = `family_mutation_${objective.objectiveId}`;
+                const equivalenceGroup = `equiv_mutation_${objective.objectiveId}`;
+                const originalContextId = `mutation_${objective.objectiveId}_context_1`;
+                const probe: DueRetentionProbe = {
+                    probeId: `probe_${stage}_${itemFamilyId}`,
+                    stage,
+                    objectiveId: objective.objectiveId,
+                    itemFamilyId,
+                    equivalenceGroup,
+                    originalContextId,
+                    sourceEventAt: LEARNED_AT,
+                    scheduledFor: LEARNED_AT + (stage === 'day-1' ? DAY_MS : 7 * DAY_MS),
+                    overdueMs: DAY_MS,
+                    priorFailedAttempts: 0
+                };
+                const baseline = baselineFor(objective.objectiveId, itemFamilyId, equivalenceGroup, originalContextId);
+                const label = `${objective.objectiveId} ${stage}`;
+
+                // The mutation only means something if the untouched library really carries this echo: a reviewed probe of the
+                // objective and stage from a built-in chapter (a cross-family stand-in, since the family is synthetic).
+                const healthy = must(resolveRetentionProbeItem(probe, { activePack: null, starterPacks: PACKS }), `${label} echo`);
+                expect(healthy.sourceKind).toBe('starter-pack');
+                expect(healthy.monster).toEqual(expect.objectContaining({
+                    assessmentRole: 'delayed-probe', probeStage: stage, supportLevel: 0, learningObjectiveId: objective.objectiveId, itemFamilyId
+                }));
+                expect(healthy.monster.contextId).not.toBe(originalContextId);
+                expect(buildMemoryEchoLaunch([baseline], { now: SETTLED_AT, activePack: null }).monsters).toHaveLength(2);
+                // The controlled pack is no way round: with both pack tiers disabled it carries no family it does not own.
+                expect(resolveRetentionProbeItem(probe, { activePack: null, starterPacks: [] })).toBeNull();
+
+                // Every chapter mutated at once: the objective keeps its practice items (and, unless dropped, its ex-probes), so a promotion would have something to reach for.
+                mutations.forEach(([mode, description]) => {
+                    const mutated = PACKS.map((pack) => mutateProbes(pack, mode));
+                    const items = mutated.flatMap((pack) => pack.items).filter((item) => item.learningObjectiveId === objective.objectiveId);
+                    if (!items.some((item) => item.assessmentRole === 'practice')) violations.push(`${label} · ${description}: no practice item left to be promoted`);
+                    if (items.some((item) => item.assessmentRole === 'delayed-probe' && V3_REVIEWED_STATUSES.has(item.reviewerStatus))) violations.push(`${label} · ${description}: a reviewed probe survived the mutation`);
+                    if (resolveRetentionProbeItem(probe, { activePack: null, starterPacks: mutated }) !== null) violations.push(`${label} · ${description}: the resolver promoted something`);
+                    const launch = buildMemoryEchoLaunch([baseline], { now: SETTLED_AT, activePack: null, starterPacks: mutated });
+                    if (launch.monsters.length !== 0 || launch.resolved.length !== 0 || launch.dueCount !== 2) violations.push(`${label} · ${description}: the launch served ${launch.monsters.length} of ${launch.dueCount} due echoes`);
+                    if (!/waiting for reviewed probe content/.test(launch.context)) violations.push(`${label} · ${description}: the banner does not say the echoes are waiting`);
+                });
+
+                // One chapter at a time, as the only starter chapter and again as the active pack: that chapter never serves a stand-in it no longer holds.
+                PACKS.forEach((chapter) => mutations.forEach(([mode, description]) => {
+                    const mutatedChapter = mutateProbes(chapter, mode);
+                    if (resolveRetentionProbeItem(probe, { activePack: null, starterPacks: [mutatedChapter] }) !== null) violations.push(`${label} · ${chapter.packId} · ${description}: served as the only starter chapter`);
+                    if (resolveRetentionProbeItem(probe, { activePack: mutatedChapter, starterPacks: [] }) !== null) violations.push(`${label} · ${chapter.packId} · ${description}: served as the active pack`);
+                }));
+            });
+        });
+
+        expect(echoes).toBe(14);
+        expectNoViolations(violations);
+        expect(getActiveUnitPack()).toBeNull();
+    });
+});
+
+// --- H. V3 Untimed Daily Warm-Up Honesty Constitution ---------------------------
+
+describe('Pedagogy & Safety Constitution · H. V3 untimed Daily Warm-Up honesty & 365-day determinism', () => {
+    /** Every reviewed practice family, learned months before the sampled year, so every 24-hour and 7-day echo is due all year. */
+    const LEARNED_LONG_AGO = Date.parse('2025-10-01T08:00:00Z');
+    const allBaselines = (): LearningEvent[] => PRACTICE_MONSTERS.map((monster, index) => answerEventFor(monster, LEARNED_LONG_AGO + index * 60_000));
+
+    test('365 calendar days (2026-01-01 … 2026-12-31), with nothing due and with echoes due: every queue is six reviewed library items, distinct by family, context, and monster, leak-free, and never a promoted or unreviewed item', () => {
+        expect(DAILY_WARMUP_QUESTION_COUNT).toBe(6);
+        expect(DAILY_WARMUP_MAX_PROBES).toBe(2);
+        expect(getActiveUnitPack()).toBeNull();
+        const baselines = allBaselines();
+        const libraryIds = new Set(ALL_MONSTERS.map((monster) => monster.id));
+        const violations: string[] = [];
+        const signatures = { nothingDue: new Set<string>(), echoesDue: new Set<string>() };
+        const dateKeys: string[] = [];
+        let queues = 0;
+
+        for (let day = 0; day < 365; day += 1) {
+            const now = Date.UTC(2026, 0, 1 + day, 9);
+            const dateKey = dailyWarmupDateKey(now);
+            dateKeys.push(dateKey);
+            for (const [scenario, events] of [['nothing due', []], ['echoes due', baselines]] as const) {
+                queues += 1;
+                const label = `${dateKey} · ${scenario}`;
+                const queue = buildDailyWarmupQueue(events, { dateKey, now, activePack: null });
+                const items = queue.items;
+                if (queue.dateKey !== dateKey) violations.push(`${label}: dateKey is ${queue.dateKey}`);
+                if (items.length !== DAILY_WARMUP_QUESTION_COUNT) violations.push(`${label}: ${items.length} items`);
+                if (queue.memoryEchoCount + queue.practiceCount !== items.length) violations.push(`${label}: the counts do not add up`);
+                if (queue.memoryEchoCount > DAILY_WARMUP_MAX_PROBES) violations.push(`${label}: ${queue.memoryEchoCount} echoes`);
+                if ((scenario === 'echoes due') !== (queue.memoryEchoCount > 0)) violations.push(`${label}: ${queue.memoryEchoCount} echoes with ${scenario}`);
+                const families = items.map((item) => item.itemFamilyId);
+                const contexts = items.map((item) => item.contextId);
+                const ids = items.map((item) => item.id);
+                if (new Set(families).size !== families.length) violations.push(`${label}: a family repeats`);
+                if (new Set(contexts).size !== contexts.length) violations.push(`${label}: a context repeats`);
+                if (new Set(ids).size !== ids.length) violations.push(`${label}: a monster repeats`);
+                items.forEach((item) => {
+                    const authored = ALL_MONSTERS.find((monster) => monster.id === item.id);
+                    if (!authored || !libraryIds.has(item.id)) {
+                        violations.push(`${label}: item ${item.id} is not a library item`);
+                        return;
+                    }
+                    if (!V3_REVIEWED_STATUSES.has(item.reviewerStatus ?? '')) violations.push(`${label}: ${authored.packItemId} is not reviewed`);
+                    if (item.assessmentRole === 'delayed-probe') {
+                        if (item.supportLevel !== 0 || item.attemptKind !== 'review' || !item.probeStage) violations.push(`${label}: echo ${authored.packItemId} is not a zero-support scheduled probe`);
+                        if (authored.assessmentRole !== 'delayed-probe') violations.push(`${label}: ${authored.packItemId} was promoted into an echo`);
+                    } else if (item.assessmentRole !== 'practice') {
+                        violations.push(`${label}: ${authored.packItemId} was served with role ${item.assessmentRole}`);
+                    } else if (authored.assessmentRole !== 'practice') {
+                        violations.push(`${label}: measurement item ${authored.packItemId} was served as practice`);
+                    }
+                    if (GRAMMAR_FORM_OBJECTIVE_IDS.includes(item.learningObjectiveId) && questionStemLeaksAnswer(item.question, item.options[item.correct_index])) {
+                        violations.push(`${label}: ${authored.packItemId} stem prints the answer`);
+                    }
+                    // Every served item is the authored page, untouched apart from the resolver's zero-support posture and the scheduler's bookkeeping.
+                    if (item.question !== authored.question || item.options.join('|') !== authored.options.join('|') || item.correctAnswer !== authored.correctAnswer || item.contextId !== authored.contextId) {
+                        violations.push(`${label}: ${authored.packItemId} drifted from the reviewed page`);
+                    }
+                });
+                // Determinism: the same day rebuilds the identical queue, whatever the clock says inside that day.
+                if (JSON.stringify(buildDailyWarmupQueue(events, { dateKey, now, activePack: null })) !== JSON.stringify(queue)) violations.push(`${label}: the queue is not deterministic`);
+                const laterSameDay = buildDailyWarmupQueue(events, { dateKey, now: now + 7 * 60 * 60 * 1000, activePack: null });
+                if (laterSameDay.items.map((item) => item.id).join(',') !== ids.join(',')) violations.push(`${label}: the queue changed with the clock inside one day`);
+                signatures[scenario === 'echoes due' ? 'echoesDue' : 'nothingDue'].add(ids.join(','));
+            }
+        }
+
+        expectNoViolations(violations);
+        expect(queues).toBe(730);
+        expect(new Set(dateKeys).size).toBe(365);
+        expect(dateKeys[0]).toBe('2026-01-01');
+        expect(dateKeys[364]).toBe('2026-12-31');
+        // The daily rotation keeps the year fresh: most days serve a queue no other day serves.
+        expect(signatures.nothingDue.size).toBeGreaterThan(300);
+        expect(signatures.echoesDue.size).toBeGreaterThan(300);
+    });
+
+    test('buildDailyWarmupAnswerEvent derives evidence from the item\'s role and the hint flag alone: a hinted answer never exceeds supported, a practice item never earns delayed-independent, and only an unhinted reviewed Memory Echo does', () => {
+        const paramsFor = (item: Monster, hintUsed: boolean, isCorrect: boolean): DailyWarmupAnswerParams => ({
+            isCorrect,
+            selectedAnswer: isCorrect ? item.options[item.correct_index] : item.options.find((_option, index) => index !== item.correct_index) ?? 'a wrong answer',
+            hintUsed,
+            responseTimeMs: 4200
+        });
+        const violations: string[] = [];
+        const delayedEarners = new Set<string>();
+        let answers = 0;
+
+        ALL_MONSTERS.forEach((item) => {
+            for (const hintUsed of [false, true]) {
+                for (const isCorrect of [true, false]) {
+                    answers += 1;
+                    const params = paramsFor(item, hintUsed, isCorrect);
+                    const event = buildDailyWarmupAnswerEvent(item, params);
+                    const mastery = buildDailyWarmupMasteryUpdate(item, params);
+                    const label = `${item.packItemId}:${hintUsed ? 'hinted' : 'unhinted'}:${isCorrect ? 'correct' : 'wrong'}`;
+                    if (event.source !== 'daily' || event.mode !== 'choice' || event.hintUsed !== hintUsed || event.result !== (isCorrect ? 'correct' : 'wrong')) violations.push(`${label}: the event misdescribes the answer`);
+                    if (event.learningObjectiveId !== item.learningObjectiveId || event.itemFamilyId !== item.itemFamilyId || event.contextId !== item.contextId || event.assessmentRole !== item.assessmentRole) violations.push(`${label}: the item identity drifted`);
+                    const expected = hintUsed ? 'supported' : item.assessmentRole === 'delayed-probe' ? 'delayed-independent' : item.assessmentRole === 'transfer' ? 'transfer-independent' : 'independent';
+                    if (event.evidenceStrength !== expected) violations.push(`${label}: ${event.evidenceStrength}, expected ${expected}`);
+                    if (item.assessmentRole !== 'delayed-probe' && event.evidenceStrength === 'delayed-independent') violations.push(`${label}: a ${item.assessmentRole} item earned delayed-independent`);
+                    if (event.evidenceStrength === 'delayed-independent') {
+                        delayedEarners.add(item.packItemId);
+                        if (item.assessmentRole !== 'delayed-probe' || hintUsed || !V3_REVIEWED_STATUSES.has(item.reviewerStatus ?? '')) violations.push(`${label}: delayed-independent without an unhinted, reviewed Memory Echo`);
+                    }
+                    if (mastery && (mastery.evidenceStrength !== event.evidenceStrength || mastery.hintUsed !== hintUsed || mastery.objectiveId !== item.learningObjectiveId)) violations.push(`${label}: the mastery update disagrees with the event`);
+                    if ('correctAnswer' in event || 'options' in event || 'explanation' in event || 'correct_index' in event) violations.push(`${label}: answer-key data rides on the event`);
+                }
+            }
+        });
+
+        expect(answers).toBe(84 * 4);
+        // Exactly the sixteen reviewed Memory Echo items ever earn delayed-independent, and only unhinted.
+        expect([...delayedEarners].sort()).toEqual(PROBE_MONSTERS.map((monster) => monster.packItemId).sort());
+        expectNoViolations(violations);
+    });
+
+    test('a forged probe label, a scaffold, a repair flag, or a missing review never inflates a warm-up answer, and the clock never feeds evidence or score', () => {
+        const probe = PROBE_MONSTERS[0];
+        const practice = PRACTICE_MONSTERS[0];
+        const transfer = TRANSFER_MONSTERS[0];
+        const correct = (item: Monster, hintUsed = false, responseTimeMs = 4200): DailyWarmupAnswerParams => ({ isCorrect: true, selectedAnswer: item.options[item.correct_index], hintUsed, responseTimeMs });
+        const strength = (item: Monster, params: DailyWarmupAnswerParams): string => buildDailyWarmupAnswerEvent(item, params).evidenceStrength as string;
+
+        // A practice or transfer item with a probe stage stamped on it keeps its own role: never delayed-independent.
+        expect(strength({ ...practice, probeStage: 'day-7', probeScheduledFor: LEARNED_AT }, correct(practice))).toBe('independent');
+        expect(strength({ ...transfer, probeStage: 'day-1' }, correct(transfer))).toBe('transfer-independent');
+        // A scaffolded or repair-flagged echo is supported, not independent recall.
+        expect(strength({ ...probe, supportLevel: 2 }, correct(probe))).toBe('supported');
+        expect(strength({ ...probe, supportLevel: 3 }, correct(probe))).toBe('supported');
+        expect(strength({ ...probe, isImmediateRepair: true }, correct(probe))).toBe('supported');
+        // An unreviewed or rejected echo is no-credit on the event and on the mastery update alike, so neither ledger can count it.
+        for (const reviewerStatus of ['unreviewed', 'rejected'] as const) {
+            const forged: Monster = { ...probe, reviewerStatus };
+            expect(strength(forged, correct(forged))).toBe('no-credit');
+            expect(buildDailyWarmupMasteryUpdate(forged, correct(forged))).toEqual(expect.objectContaining({ evidenceStrength: 'no-credit' }));
+        }
+        // Untimed: the clock never changes a strength, a mastery update, or the summary score.
+        for (const responseTimeMs of [0, 250, 4_200, 60_000, 1_800_000]) {
+            expect(strength(probe, correct(probe, false, responseTimeMs))).toBe('delayed-independent');
+            expect(strength(practice, correct(practice, false, responseTimeMs))).toBe('independent');
+            expect(buildDailyWarmupMasteryUpdate(probe, correct(probe, false, responseTimeMs))).toEqual(expect.objectContaining({ evidenceStrength: 'delayed-independent', latencyMs: responseTimeMs }));
+        }
+        const summaryFor = (responseTimeMs: number) => summarizeDailyWarmupAnswers([
+            { item: probe, isCorrect: true, hintUsed: false, responseTimeMs, evidenceStrength: 'delayed-independent' },
+            { item: practice, isCorrect: true, hintUsed: false, responseTimeMs, evidenceStrength: 'independent' }
+        ]);
+        expect(summaryFor(100)).toEqual(summaryFor(1_200_000));
+        expect(summaryFor(100).score).toBe(24);
+        expect(summaryFor(100).memoryEchoCorrect).toBe(1);
+        expect(summarizeDailyWarmupAnswers([{ item: probe, isCorrect: true, hintUsed: true, responseTimeMs: 1, evidenceStrength: 'supported' }]).memoryEchoCorrect).toBe(0);
+    });
+});
+
+// --- I. V3 Gremlin Casebook Option Integrity Constitution ------------------------
+
+describe('Pedagogy & Safety Constitution · I. V3 Gremlin Casebook option integrity & 6-Gremlin coverage', () => {
+    /** Fields no Counter-Attack practice item may carry: they belong to measurement or to a learning run. */
+    const NEVER_ON_PRACTICE = ['probeStage', 'probeScheduledFor', 'evidenceStrength', 'isTwinRepairCheck', 'isImmediateRepair', 'learningRunId', 'isBoss'] as const;
+
+    test('every one of the six Gremlins gets a deterministic zero-AI Counter-Attack session of reviewed practice-only library items: no duplicate stem or context, no measurement-role leakage, no placeholder, with no pack and with each chapter active', () => {
+        expect(GREMLINS.map((gremlin) => gremlin.id)).toEqual(['clock-thief', 'echo-skip', 'signpost', 'mirror-trick', 'fog-clue', 'word-swap']);
+        expect(GREMLIN_PRACTICE_ITEM_LIMIT).toBe(3);
+        const violations: string[] = [];
+        const activePacks: Array<ReviewedUnitPack | null> = [null, ...PACKS];
+        let sessions = 0;
+
+        GREMLINS.forEach((gremlin) => activePacks.forEach((activePack) => {
+            sessions += 1;
+            const label = `${gremlin.id}${activePack ? ` @ ${activePack.packId}` : ' (no pack)'}`;
+            const launch = buildGremlinCounterAttackLaunch(gremlin.id, { activePack });
+            if (launch.gremlin !== gremlin) violations.push(`${label}: wrong Gremlin`);
+            if (launch.monsters.length === 0 || launch.monsters.length > GREMLIN_PRACTICE_ITEM_LIMIT) violations.push(`${label}: ${launch.monsters.length} items`);
+            if (launch.fallbackCount !== 0) violations.push(`${label}: ${launch.fallbackCount} controlled-pool items`);
+            if (launch.packIds.length !== new Set(launch.packIds).size) violations.push(`${label}: a chapter was drawn twice`);
+            if (activePack && launch.packIds[0] !== activePack.packId) violations.push(`${label}: the active chapter was not searched first`);
+            if (launch.packIds.some((packId) => !PACKS.some((pack) => pack.packId === packId))) violations.push(`${label}: an unknown chapter was drawn`);
+            if (launch.context !== `Casebook Counter-Attack: ${gremlin.name}`) violations.push(`${label}: the banner is not static Gremlin copy`);
+            if (JSON.stringify(launch) !== JSON.stringify(buildGremlinCounterAttackLaunch(gremlin.id, { activePack }))) violations.push(`${label}: not deterministic`);
+            if (/sk-|apiKey|SENTINEL|@/.test(JSON.stringify(launch))) violations.push(`${label}: the session carries a credential or an address`);
+            const stems = launch.monsters.map((monster) => normalizeOption(monster.question));
+            const contexts = launch.monsters.map((monster) => monster.contextId ?? '');
+            const ids = launch.monsters.map((monster) => monster.id);
+            if (new Set(stems).size !== stems.length) violations.push(`${label}: a stem repeats`);
+            if (new Set(contexts).size !== contexts.length) violations.push(`${label}: a context repeats`);
+            if (new Set(ids).size !== ids.length) violations.push(`${label}: a monster repeats`);
+
+            launch.monsters.forEach((monster) => {
+                const packItemId = (monster as UnitPackMonster).packItemId ?? '';
+                const authored = ALL_MONSTERS.find((item) => item.packItemId === packItemId && item.id === monster.id);
+                if (!authored) {
+                    violations.push(`${label}: ${packItemId || monster.id} is not a library item`);
+                    return;
+                }
+                if (monster.assessmentRole !== 'practice' || monster.attemptKind !== 'practice') violations.push(`${label}: ${packItemId} is ${monster.assessmentRole}/${monster.attemptKind}`);
+                if (!V3_REVIEWED_STATUSES.has(monster.reviewerStatus ?? '')) violations.push(`${label}: ${packItemId} is not reviewed`);
+                if (!gremlin.objectiveIds.includes(monster.learningObjectiveId as LearningObjectiveId)) violations.push(`${label}: ${packItemId} is outside the Gremlin's objectives`);
+                if (monster.transferDistance !== 'same-context') violations.push(`${label}: ${packItemId} carries a transfer distance`);
+                NEVER_ON_PRACTICE.forEach((field) => {
+                    if (monster[field] !== undefined) violations.push(`${label}: ${packItemId} carries ${field}`);
+                });
+                if (monster.options.length < 2 || monster.options[monster.correct_index] !== monster.correctAnswer) violations.push(`${label}: ${packItemId} has a broken option set`);
+                if (monster.options.some((option) => PLACEHOLDER_OPTION.test(option) || isPlaceholderOption(option) || !option.trim())) violations.push(`${label}: ${packItemId} carries a placeholder or blank option`);
+                if (new Set(monster.options.map(normalizeOption)).size !== monster.options.length) violations.push(`${label}: ${packItemId} has duplicate options`);
+                if (GRAMMAR_FORM_OBJECTIVE_IDS.includes(monster.learningObjectiveId) && questionStemLeaksAnswer(monster.question, monster.correctAnswer)) violations.push(`${label}: ${packItemId} stem prints the answer`);
+                // The session serves the reviewed page exactly: no re-authored stem, option set, or key.
+                if (monster.question !== authored.question || monster.options.join('|') !== authored.options.join('|') || monster.correctAnswer !== authored.correctAnswer) violations.push(`${label}: ${packItemId} drifted from the reviewed page`);
+            });
+        }));
+
+        expect(sessions).toBe(6 * 5);
+        expectNoViolations(violations);
+    });
+
+    const record = (overrides: Partial<MistakeRecord> = {}): MistakeRecord => ({
+        id: 1,
+        questionId: 101,
+        questionText: 'Synthetic stem that matches no reviewed item.',
+        wrongAnswer: 'visit',
+        correctAnswer: 'visited',
+        explanation: 'Yesterday signals the past.',
+        timestamp: 1_000,
+        ...overrides
+    });
+
+    /** Whitespace-collapsed text, the same normalisation the Casebook applies to a record's free-text fields. */
+    const cleanRecordText = (value: unknown): string => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '');
+
+    /**
+     * Every structural promise a Casebook review monster makes, checked against the record it was rebuilt from:
+     * a borrowed reviewed item is that authored page with its measurement metadata stripped; a monster built from
+     * the record is a real choice (two or more authentic options, never a placeholder in any form) or a free recall of
+     * the record's own answer verbatim (the builder invents nothing, and a placeholder answer is no answer). Nothing
+     * is ever `/^Option \d+$/`.
+     */
+    function auditReviewMonster(monster: Monster | null, sample: MistakeRecord, label: string, violations: string[]): void {
+        if (!monster) return;
+        // Never a placeholder, in any legacy spelling, as a distractor or as a free-recall target.
+        if (monster.options.some((option) => PLACEHOLDER_OPTION.test(option) || isPlaceholderOption(option))) violations.push(`${label}: placeholder option in ${JSON.stringify(monster.options)}`);
+        if (monster.options.some((option) => !option.trim())) violations.push(`${label}: blank option in ${JSON.stringify(monster.options)}`);
+        if (new Set(monster.options.map(normalizeOption)).size !== monster.options.length) violations.push(`${label}: duplicate options`);
+        if (monster.correct_index < 0 || monster.correct_index >= monster.options.length || monster.options[monster.correct_index] !== monster.correctAnswer) violations.push(`${label}: broken key`);
+        if (!monster.question.trim()) violations.push(`${label}: empty stem`);
+        // A Casebook replay is review: measurement-only metadata never survives the rebuild.
+        if (monster.assessmentRole !== undefined || monster.probeStage !== undefined || monster.transferDistance !== undefined || monster.attemptKind !== undefined || monster.evidenceStrength !== undefined || monster.probeScheduledFor !== undefined) {
+            violations.push(`${label}: measurement metadata survived`);
+        }
+
+        const authored = findReviewedStarterItems(sample.questionText).map((entry) => entry.monster).find((entry) => entry.id === monster.id);
+        if (authored) {
+            // Borrowed reviewed item: the authored page exactly (an authored `typing` word bank keeps its four options).
+            if (monster.questionMode !== authored.questionMode || monster.question !== authored.question || monster.options.join('|') !== authored.options.join('|') || monster.correctAnswer !== authored.correctAnswer) {
+                violations.push(`${label}: drifted from the reviewed page it borrowed`);
+            }
+            return;
+        }
+        if (monster.questionMode === 'choice') {
+            if (monster.options.length < 2) violations.push(`${label}: a choice with ${monster.options.length} options`);
+            if (normalizeOption(monster.correctAnswer) !== normalizeOption(cleanRecordText(sample.correctAnswer)) && !(sample.revengeQuestion && normalizeOption(monster.correctAnswer) === normalizeOption(sample.revengeQuestion.options[sample.revengeQuestion.correct_index]))) {
+                violations.push(`${label}: the key points at an answer neither the record nor its revenge question gave`);
+            }
+            return;
+        }
+        if (monster.questionMode !== 'typing' || monster.options.length !== 1) {
+            violations.push(`${label}: a record-built item that is neither a real choice nor a free recall (${monster.questionMode}, ${monster.options.length} options)`);
+            return;
+        }
+        // Free recall: the lone option is the record's own answer, copied verbatim (a placeholder answer never gets this far).
+        if (monster.options[0] !== cleanRecordText(sample.correctAnswer)) violations.push(`${label}: free recall of an answer the record never gave`);
+    }
+
+    test('buildSafeReviewMonsterFromMistake never emits an "Option N" placeholder: the corruption shapes, every reviewed stem with placeholders injected, and a 500-record seeded fuzz', () => {
+        const violations: string[] = [];
+        const shapes: ReadonlyArray<[string, MistakeRecord]> = [
+            ['missing options', record({ options: undefined })],
+            ['empty options', record({ options: [] })],
+            ['single option', record({ options: ['visited'] })],
+            ['single placeholder', record({ options: ['Option 1'], correctIndex: 0 })],
+            ['placeholders injected into legacy options', record({ options: ['visited', 'Option 1', 'Option 2', 'Option 3'], correctIndex: 0 })],
+            ['nothing but placeholders', record({ options: ['Option 1', 'Option 2', 'Option 3', 'Option 4'], correctIndex: 2 })],
+            ['missing revenge question', record({ options: ['Option 1', 'Option 2'], correctIndex: 0 })],
+            ['revenge question of placeholders', record({ options: ['Option 1', 'Option 2'], revengeQuestion: { question: 'Pick one.', options: ['Option 1', 'Option 2', 'Choice 3'], correct_index: 1 } })],
+            ['revenge question without options', record({ revengeQuestion: { question: 'Pick one.', options: [], correct_index: 0 } })],
+            ['options without the answer', record({ options: ['went', 'saw', 'came'], correctAnswer: 'visited' })],
+            ['wrong legacy key', record({ options: ['Option 1', 'visited', 'went'], correctIndex: 2 })]
+        ];
+        shapes.forEach(([shape, sample]) => {
+            const monster = buildSafeReviewMonsterFromMistake(sample, '');
+            auditReviewMonster(monster, sample, shape, violations);
+            if (buildSafeReviewMonsterFromMistake(sample, '')?.id !== monster?.id) violations.push(`${shape}: not deterministic`);
+            if (monster && JSON.stringify(monster).match(/\bOption\s+\d/i)) violations.push(`${shape}: "Option N" text survived somewhere`);
+        });
+        // Legacy padding is dropped and the real answer survives as free recall; two authentic options keep a real choice.
+        expect(must(buildSafeReviewMonsterFromMistake(shapes[4][1], ''), 'injected record')).toEqual(expect.objectContaining({ questionMode: 'typing', options: ['visited'], correctAnswer: 'visited', correct_index: 0 }));
+        expect(must(buildSafeReviewMonsterFromMistake(shapes[10][1], ''), 'wrong key record')).toEqual(expect.objectContaining({ questionMode: 'choice', options: ['visited', 'went'], correctAnswer: 'visited', correct_index: 0 }));
+        expect(must(buildSafeReviewMonsterFromMistake(shapes[0][1], ''), 'missing options record')).toEqual(expect.objectContaining({ questionMode: 'typing', options: ['visited'] }));
+
+        // Every reviewed stem in the library, with legacy placeholders injected and no revenge question: the learner gets authored options back, never the padding.
+        ALL_MONSTERS.forEach((item) => {
+            const sample = record({ questionText: item.question, correctAnswer: item.correctAnswer, options: ['Option 1', 'Option 2', 'Option 3', 'Option 4'], correctIndex: 0 });
+            const monster = must(buildSafeReviewMonsterFromMistake(sample, ''), item.packItemId);
+            auditReviewMonster(monster, sample, item.packItemId, violations);
+            const candidates = findReviewedStarterItems(item.question).map((entry) => entry.monster);
+            if (!candidates.some((candidate) => candidate.options.join('|') === monster.options.join('|') && candidate.correctAnswer === monster.correctAnswer)) violations.push(`${item.packItemId}: the options are not the reviewed ones`);
+            if (monster.options.join('|') !== item.options.join('|') || monster.questionMode !== item.questionMode) violations.push(`${item.packItemId}: the record answer did not select its own reviewed item`);
+        });
+
+        // Seeded fuzz: 500 corrupted legacy records assembled from junk, real, blank, and duplicate options.
+        const random = seededRandom(20_261_202);
+        const OPTION_POOL = ['visited', 'visit', 'visits', 'VISITED', 'Option 1', 'option 2', 'Choice 3', 'Answer-4', 'Option 10', 'Option-1', '', '  ', 'waters', 'the glass key', 'x'];
+        const TYPES = ['grammar', 'vocab', 'reading', undefined] as const;
+        const pick = <T>(pool: readonly T[]): T => pool[Math.floor(random() * pool.length)];
+        for (let index = 0; index < 500; index += 1) {
+            const optionCount = Math.floor(random() * 7) - 1;
+            const sample = record({
+                questionText: random() < 0.3 ? pick(ALL_MONSTERS).question : `Synthetic fuzz stem ${index}, matching nothing reviewed.`,
+                wrongAnswer: pick(OPTION_POOL),
+                correctAnswer: random() < 0.85 ? 'visited' : pick(OPTION_POOL),
+                options: optionCount < 0 ? undefined : Array.from({ length: optionCount }, () => pick(OPTION_POOL)),
+                correctIndex: Math.floor(random() * 8) - 1,
+                type: pick(TYPES),
+                revengeQuestion: random() < 0.25
+                    ? { question: random() < 0.1 ? '' : `Synthetic fuzz revenge ${index}.`, options: Array.from({ length: Math.floor(random() * 5) }, () => pick(OPTION_POOL)), correct_index: Math.floor(random() * 6) - 1 }
+                    : undefined
+            });
+            const monster = buildSafeReviewMonsterFromMistake(sample, '');
+            auditReviewMonster(monster, sample, `fuzz ${index}`, violations);
+            if (monster && JSON.stringify(monster).match(/\bOption\s+\d/i)) violations.push(`fuzz ${index}: "Option N" text survived somewhere`);
+            if (buildSafeReviewMonsterFromMistake(sample, '')?.id !== monster?.id) violations.push(`fuzz ${index}: not deterministic`);
+        }
+
+        expectNoViolations(violations);
+    });
+});
+
+// --- J. V3 Read-Along Sentence Integrity Constitution ---------------------------
+
+describe('Pedagogy & Safety Constitution · J. V3 Read-Along sentence integrity (4 chapters × 5 pages)', () => {
+    test('every one of the 20 pages splits into two or more trimmed sentences that reproduce the paragraph word for word, with every highlight word landing whole inside one sentence', () => {
+        const violations: string[] = [];
+        const normalizeProse = (text: string): string => text.toLowerCase().replace(/\s+/g, ' ').trim();
+        let pages = 0;
+        let sentences = 0;
+        let highlights = 0;
+
+        STORY_CHAPTERS.forEach((chapter) => chapter.pages.forEach((page) => {
+            pages += 1;
+            const label = `${chapter.packId} · page ${page.pageNumber}`;
+            const parts = splitStorySentences(page.paragraph);
+            sentences += parts.length;
+            if (parts.length < 2) violations.push(`${label}: ${parts.length} sentences`);
+            parts.forEach((sentence, index) => {
+                if (!sentence.trim() || sentence !== sentence.trim()) violations.push(`${label}: sentence ${index + 1} is empty or untrimmed`);
+                if (!/[.!?]["'”’)\]]*$/.test(sentence)) violations.push(`${label}: sentence ${index + 1} does not end at terminal punctuation`);
+            });
+            if (parts.join(' ') !== page.paragraph) violations.push(`${label}: the sentences do not reproduce the paragraph`);
+            if (normalizeProse(parts.join(' ')) !== normalizeProse(page.paragraph)) violations.push(`${label}: the normalised text drifted`);
+            const words = page.paragraph.trim().split(/\s+/);
+            if (parts.flatMap((sentence) => sentence.split(/\s+/)).join('\u0000') !== words.join('\u0000')) violations.push(`${label}: a word was dropped or duplicated`);
+            if (parts[0] !== page.paragraph.slice(0, parts[0].length)) violations.push(`${label}: the first sentence does not open the page`);
+
+            // Highlights: every practised word or phrase lands whole inside a single sentence (never cut in two), keeps its
+            // occurrence count, and underlining sentence by sentence underlines exactly what the whole page underlines.
+            const pattern = must(buildHighlightPattern(page.highlightWords), `${label} highlight pattern`);
+            const wholeMatches = page.paragraph.match(pattern)?.length ?? 0;
+            const perSentence = parts.reduce((sum, sentence) => sum + (sentence.match(pattern)?.length ?? 0), 0);
+            if (wholeMatches === 0) violations.push(`${label}: nothing to underline`);
+            if (perSentence !== wholeMatches) violations.push(`${label}: per-sentence underlining (${perSentence}) differs from the whole page (${wholeMatches})`);
+            page.highlightWords.forEach((word) => {
+                highlights += 1;
+                if (!parts.some((sentence) => sentence.includes(word))) violations.push(`${label}: "${word}" is lost or split across sentences`);
+                if (page.paragraph.split(word).length !== parts.join(' ').split(word).length) violations.push(`${label}: "${word}" occurrences changed`);
+            });
+        }));
+
+        expect(pages).toBe(20);
+        expect(sentences).toBeGreaterThanOrEqual(40);
+        expect(highlights).toBeGreaterThan(0);
+        expectNoViolations(violations);
+    });
+
+    test('the read-along offers exactly the engine pace and one calm Slow Story pace', () => {
+        expect(STORY_READ_SPEEDS).toEqual({ normal: 1, slow: 0.75 });
+    });
+});
+
+// --- K. V3 8-Key Anonymous Receipt Allowlist Constitution -----------------------
+
+describe('Pedagogy & Safety Constitution · K. V3 8-key anonymous classroom receipt allowlist', () => {
+    const NOW = new Date(2026, 11, 2, 10, 0, 0, 0).getTime(); // 2026-12-02 local
+    /** The eight top-level keys in the builder's own insertion order. Nothing else may ever appear. */
+    const V3_RECEIPT_KEYS = ['format', 'version', 'packId', 'dateBucket', 'totalAttempts', 'hintUsedCount', 'objectives', 'causeTagCounts'];
+    /** Event field names that must never surface as a key on the receipt. */
+    const V3_EVENT_FIELDS = [
+        'strategyUsed', 'isTwinRepairCheck', 'probeStage', 'probeScheduledFor', 'transferDistance', 'learningRunId', 'learningRunNodeId', 'learningRunEncounterType',
+        'learningRunStrategyId', 'studentName', 'guardianEmail', 'childName', 'apiKey', 'skillTag', 'sourceContextSpan', 'itemFamilyId', 'contextId', 'equivalenceGroup',
+        'questionHash', 'questionId', 'timestamp', 'source', 'options', 'explanation', 'correctAnswer'
+    ];
+    const RICH_ITEMS = [
+        FIXTURES[0].monsters.find((monster) => monster.packItemId === 'past-went-spot-fix')!,
+        PROBE_MONSTERS.find((monster) => monster.probeStage === 'day-7')!,
+        TRANSFER_MONSTERS[0],
+        FIXTURES[2].monsters.find((monster) => monster.assessmentRole === 'practice')!
+    ];
+
+    /** Rich V3 telemetry: a warm-up answer, a Memory Echo, a transfer, a strategy-assisted twin check, a hinted answer, and a miss, each polluted with identity, a credential, question text, and run metadata. */
+    const richEvents = (): LearningEvent[] => {
+        const [practice, probe, transfer, twin] = RICH_ITEMS;
+        const built: LearningEvent[] = [
+            answerEventFor(practice, NOW, { source: 'daily' }),
+            answerEventFor(probe, NOW + 1, { source: 'srs' }),
+            answerEventFor(transfer, NOW + 2, { source: 'battle' }),
+            answerEventFor({ ...twin, isTwinRepairCheck: true }, NOW + 3, { source: 'battle', strategyUsed: 'time-lens', hintUsed: true }),
+            answerEventFor(twin, NOW + 4, { source: 'daily', hintUsed: true }),
+            answerEventFor(probe, NOW + 5, { source: 'daily', result: 'wrong', selectedOption: probe.options.find((_option, index) => index !== probe.correct_index)! })
+        ];
+        return built.map((event, index) => ({
+            ...event,
+            probeScheduledFor: index === 1 ? NOW - DAY_MS : event.probeScheduledFor,
+            learningRunId: `${SENTINEL_CHILD_NAME}-run`,
+            learningRunNodeId: 'run_node',
+            learningRunEncounterType: 'review',
+            learningRunStrategyId: 'recall-compass',
+            skillTag: `${SENTINEL_CHILD_NAME}:${event.skillTag}`,
+            sourceContextSpan: `${SENTINEL_API_KEY} ${RICH_ITEMS[index % RICH_ITEMS.length].question}`,
+            causeTag: index === 5 ? 'tense_confusion' : SENTINEL_CHILD_NAME,
+            studentName: SENTINEL_CHILD_NAME,
+            guardianEmail: SENTINEL_GUARDIAN_EMAIL,
+            apiKey: SENTINEL_API_KEY
+        } as unknown as LearningEvent));
+    };
+
+    test('fed rich V3 events, the receipt emits exactly its eight allowlisted keys and never a name, an email, a question, an explanation, a run id, a V3 field, or a raw timestamp', () => {
+        const events = richEvents();
+        // The input really is V3-shaped, so the clause is not vacuous.
+        expect(events.some((event) => event.source === 'daily')).toBe(true);
+        expect(events.some((event) => event.source === 'srs' && event.assessmentRole === 'delayed-probe' && event.probeStage === 'day-7' && event.probeScheduledFor === NOW - DAY_MS)).toBe(true);
+        expect(events.some((event) => event.assessmentRole === 'transfer' && event.transferDistance !== 'same-context')).toBe(true);
+        expect(events.some((event) => event.strategyUsed === 'time-lens' && event.isTwinRepairCheck === true)).toBe(true);
+        expect(events.some((event) => event.result === 'wrong' && event.causeTag === 'tense_confusion')).toBe(true);
+        expect(events.every((event) => (event as unknown as Record<string, unknown>).studentName === SENTINEL_CHILD_NAME)).toBe(true);
+
+        const receipt = buildClassroomReceipt({ events, packId: FIXTURES[0].pack.packId, now: NOW });
+        expect(Object.keys(receipt)).toEqual(V3_RECEIPT_KEYS);
+        expect(Object.keys(receipt).sort()).toEqual([...RECEIPT_ALLOWLIST]);
+        expect(RECEIPT_ALLOWLIST).toHaveLength(8);
+        const serialized = [JSON.stringify(receipt), serializeClassroomReceipt(receipt), JSON.stringify(validateClassroomReceipt(JSON.parse(serializeClassroomReceipt(receipt))))].join('');
+
+        // No ninth key and no V3 event field as a key ...
+        V3_EVENT_FIELDS.forEach((field) => expect(serialized).not.toContain(`"${field}"`));
+        // ... no identity, credential, address, tool id, or twin label ...
+        [SENTINEL_CHILD_NAME, SENTINEL_API_KEY, SENTINEL_GUARDIAN_EMAIL, '@', 'example', 'sk-', 'time-lens', 'recall-compass', 'Twin', 'run_node'].forEach((token) => {
+            expect(serialized).not.toContain(token);
+        });
+        // ... and no question text, explanation, skill tag, or raw timestamp.
+        RICH_ITEMS.forEach((item) => {
+            expect(item.question.length).toBeGreaterThan(20);
+            expect(serialized).not.toContain(item.question.slice(0, 20));
+            expect(serialized).not.toContain(item.explanation.slice(0, 20));
+            expect(serialized).not.toContain(item.skillTag);
+        });
+        events.forEach((event) => expect(serialized).not.toContain(String(event.timestamp)));
+
+        // Aggregate truth survives: every qualifying answer of the day counts once, hints once, strength by bucket, canonical cause tags only.
+        expect(receipt).toEqual(expect.objectContaining({
+            format: 'word-quest-classroom-receipt',
+            version: 1,
+            packId: FIXTURES[0].pack.packId,
+            dateBucket: '2026-12-02',
+            totalAttempts: 6,
+            hintUsedCount: 2,
+            causeTagCounts: { tense_confusion: 1 }
+        }));
+        Object.values(receipt.objectives).forEach((counts) => expect(Object.keys(counts).sort()).toEqual([...RECEIPT_COUNT_KEYS]));
+        expect(Object.keys(receipt.objectives)).toEqual(LEARNING_OBJECTIVES.map((objective) => objective.objectiveId));
+        const totals = Object.values(receipt.objectives).reduce(
+            (sum, counts) => ({ supported: sum.supported + counts.supported, independent: sum.independent + counts.independent, delayed: sum.delayed + counts.delayed, transfer: sum.transfer + counts.transfer, correct: sum.correct + counts.correct, total: sum.total + counts.total }),
+            { supported: 0, independent: 0, delayed: 0, transfer: 0, correct: 0, total: 0 }
+        );
+        expect(totals).toEqual({ supported: 2, independent: 1, delayed: 2, transfer: 1, correct: 5, total: 6 });
+
+        // The validator refuses any ninth key, V3-shaped or not, and the receipt round-trips through its own serialisation.
+        [...V3_EVENT_FIELDS, SENTINEL_CHILD_NAME].forEach((key) => expect(validateClassroomReceipt({ ...receipt, [key]: 'x' })).toBeUndefined());
+        expect(parseClassroomReceiptJson(serializeClassroomReceipt(receipt)).receipt).toEqual(receipt);
+    });
+
+    test('a receipt built from every library item answered through every V3 source still has exactly eight keys and counts each answer once', () => {
+        const events = ALL_MONSTERS.flatMap((monster, index) => [
+            answerEventFor(monster, NOW + index * 2, { source: 'daily' }),
+            answerEventFor(monster, NOW + index * 2 + 1, { source: 'srs', hintUsed: true, strategyUsed: LINGUISTIC_STRATEGY_IDS[index % LINGUISTIC_STRATEGY_IDS.length] })
+        ]);
+        expect(events).toHaveLength(168);
+        const receipt = buildClassroomReceipt({ events, now: NOW });
+        expect(Object.keys(receipt)).toEqual(V3_RECEIPT_KEYS);
+        expect(receipt.totalAttempts).toBe(168);
+        expect(receipt.hintUsedCount).toBe(84);
+        const serialized = serializeClassroomReceipt(receipt);
+        V3_EVENT_FIELDS.forEach((field) => expect(serialized).not.toContain(`"${field}"`));
+        ALL_MONSTERS.forEach((monster) => {
+            expect(serialized).not.toContain(monster.question.slice(0, 20));
+            expect(serialized).not.toContain(monster.explanation.slice(0, 20));
+        });
+        events.forEach((event) => expect(serialized).not.toContain(String(event.timestamp)));
+        const totals = Object.values(receipt.objectives).reduce((sum, counts) => sum + counts.total, 0);
+        expect(totals).toBe(168);
+    });
+});
+
 // --- Ledger ---------------------------------------------------------------------
 
 describe('Pedagogy & Safety Constitution · ledger (the matrix is exhaustive)', () => {
@@ -1545,6 +2326,46 @@ describe('Pedagogy & Safety Constitution · ledger (the matrix is exhaustive)', 
             strategies: 4,
             languages: 2,
             strategyCells: 672
+        });
+    });
+
+    test('pins the dimensions every V3 block above iterated', () => {
+        expect({
+            canonicalObjectives: LEARNING_OBJECTIVES.length,
+            measurementSlots: MEASUREMENT_SLOTS.length,
+            offlineGoldSealSlots: MEASUREMENT_SLOT_TOTAL,
+            practiceItemsWalkedToGold: PRACTICE_MONSTERS.length,
+            objectivesAndStagesMutated: LEARNING_OBJECTIVES.length * 2,
+            warmupDaysSampled: 365,
+            warmupScenariosPerDay: 2,
+            warmupItemsPerQueue: DAILY_WARMUP_QUESTION_COUNT,
+            warmupEchoesPerQueue: DAILY_WARMUP_MAX_PROBES,
+            warmupAnswerCells: ALL_MONSTERS.length * 4,
+            gremlins: GREMLINS.length,
+            counterAttackItemLimit: GREMLIN_PRACTICE_ITEM_LIMIT,
+            counterAttackSessions: GREMLINS.length * (PACKS.length + 1),
+            casebookFuzzRecords: 500,
+            readAlongPages: STORY_CHAPTERS.reduce((sum, chapter) => sum + chapter.pages.length, 0),
+            readAlongSpeeds: Object.keys(STORY_READ_SPEEDS).length,
+            receiptKeys: RECEIPT_ALLOWLIST.length
+        }).toEqual({
+            canonicalObjectives: 7,
+            measurementSlots: 4,
+            offlineGoldSealSlots: 28,
+            practiceItemsWalkedToGold: 57,
+            objectivesAndStagesMutated: 14,
+            warmupDaysSampled: 365,
+            warmupScenariosPerDay: 2,
+            warmupItemsPerQueue: 6,
+            warmupEchoesPerQueue: 2,
+            warmupAnswerCells: 336,
+            gremlins: 6,
+            counterAttackItemLimit: 3,
+            counterAttackSessions: 30,
+            casebookFuzzRecords: 500,
+            readAlongPages: 20,
+            readAlongSpeeds: 2,
+            receiptKeys: 8
         });
     });
 });

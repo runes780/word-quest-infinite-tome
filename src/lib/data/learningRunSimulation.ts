@@ -10,7 +10,7 @@ import {
     type LearningRunNode,
     type LearningRunState
 } from './learningRunEngine';
-import { selectUnitPackItemsForStep } from './learningRunAdapter';
+import { selectCrossPackItemsForStep, selectUnitPackItemsForStep } from './learningRunAdapter';
 import type { ReviewedUnitPack, UnitPackMonster } from './unitPack';
 
 export interface LearningRunSimulationReport {
@@ -29,6 +29,8 @@ export interface LearningRunSimulationReport {
 
 /** Roles a pack item can be served under on an expedition node. */
 export type PackNodeRole = 'practice' | 'delayed-probe' | 'transfer';
+/** The two measurement roles a cross-pack node may be filled under (never `practice`). */
+export type CrossPackMeasurementRole = 'delayed-probe' | 'transfer';
 
 /**
  * Measurement and transfer gates observed while a reviewed unit pack is active (Pedagogy V2 / P17).
@@ -65,6 +67,62 @@ export interface LearningRunPackSimulationReport extends LearningRunSimulationRe
     gates: LearningRunPackGateReport;
 }
 
+/**
+ * Cross-pack measurement gates observed while a learning run resolves its `delayed-probe` and `transfer` nodes
+ * through the V3 cross-pack selector (Pedagogy V3 / Q01, pinned by Q11). Every `*Served` / `*Mismatches`
+ * counter that reads "always 0" is a gate: a non-zero value means a node served an item it was never
+ * reviewed, staged, or contextualised for.
+ */
+export interface LearningRunCrossPackGateReport {
+    /** Measurement nodes (`delayed-probe` or `transfer` steps) the learner entered. */
+    measurementNodesSelected: number;
+    probeNodesSelected: number;
+    transferNodesSelected: number;
+    /** Measurement nodes for which the cross-pack selector returned at least one reviewed item. */
+    measurementNodesResolved: number;
+    probeNodesResolved: number;
+    transferNodesResolved: number;
+    /** Measurement items the cross-pack selector served, summed over every node. */
+    measurementItemsServed: number;
+    measurementItemsByRole: Record<CrossPackMeasurementRole, number>;
+    /** Served measurement items that came from the active pack. */
+    itemsFromActivePack: number;
+    /** Served measurement items from a built-in chapter other than the active one (every item when no pack is active). */
+    itemsFromOtherChapters: number;
+    /** Measurement nodes where at least one served item came from a chapter other than the active one. */
+    crossChapterNodes: number;
+    /** Measurement nodes whose served items came from more than one chapter at once. */
+    multiChapterNodes: number;
+    /** Served measurement items whose authored role differs from the node's measurement role. Always 0. */
+    roleMismatches: number;
+    /** Measurement items served without a reviewed status. Always 0. */
+    unreviewedMeasurementServed: number;
+    /** Measurement items served above support level 0. Always 0. */
+    supportedMeasurementServed: number;
+    /** Delayed probes served for another stage than the node asked for. Always 0. */
+    probeStageMismatches: number;
+    /** Delayed probes served in the very context the family was practised in. Always 0. */
+    originalContextServed: number;
+    /** Nodes that served the same monster twice. Always 0. */
+    duplicateItemsWithinNode: number;
+    /** Nodes that served two items sharing one context. Always 0. */
+    duplicateContextsWithinNode: number;
+    /** Nodes whose step contradicts their encounter type (see `LearningRunPackGateReport.stepContractMismatches`). Always 0. */
+    stepContractMismatches: number;
+    /**
+     * FNV-1a over every served measurement item id in encounter order, seed by seed. Two simulations of the
+     * same plan, pack, and seeds must produce the same hash, so determinism is judged on the exact sequence of
+     * served items, not only on the totals above.
+     */
+    servedSequenceHash: number;
+}
+
+export interface LearningRunCrossPackSimulationReport extends LearningRunSimulationReport {
+    /** `null` when the simulation ran with no active pack (the pure starter-library path). */
+    activePackId: string | null;
+    crossPack: LearningRunCrossPackGateReport;
+}
+
 function emptyEncounterCounts(): Record<LearningRunEncounterType, number> {
     return {
         practice: 0,
@@ -84,6 +142,42 @@ function packRoleForStep(step: PracticePlanStep): PackNodeRole | 'review' {
     if (step.type === 'transfer') return 'transfer';
     if (step.type === 'review') return 'review';
     return 'practice';
+}
+
+/** The measurement role a node asks for, or `undefined` for practice and plain review nodes. */
+function measurementRoleForStep(step: PracticePlanStep): CrossPackMeasurementRole | undefined {
+    const role = packRoleForStep(step);
+    return role === 'delayed-probe' || role === 'transfer' ? role : undefined;
+}
+
+/**
+ * How many ways a node's step contradicts its encounter type: a transfer node whose step is not a transfer
+ * (type or role), a transfer label on any other node, a probe label off a review node, or a review node whose
+ * step is not a review. The launch fills a node by `step.type`, so a drifted label would serve the wrong kind
+ * of item.
+ */
+function stepContractMismatchesFor(node: LearningRunNode, step: PracticePlanStep): number {
+    let mismatches = 0;
+    if (node.encounterType === 'transfer') {
+        if (step.type !== 'transfer' || step.assessmentRole !== 'transfer') mismatches += 1;
+    } else {
+        if (step.type === 'transfer' || step.assessmentRole === 'transfer') mismatches += 1;
+        if (node.encounterType !== 'review' && step.assessmentRole === 'delayed-probe') mismatches += 1;
+    }
+    if (node.encounterType === 'review' && step.type !== 'review') mismatches += 1;
+    return mismatches;
+}
+
+const FNV_OFFSET_BASIS = 2166136261;
+
+/** FNV-1a over `text`, continuing from `hash`. */
+function fnv1a(hash: number, text: string): number {
+    let value = hash;
+    for (let index = 0; index < text.length; index += 1) {
+        value ^= text.charCodeAt(index);
+        value = Math.imul(value, 16777619);
+    }
+    return value >>> 0;
 }
 
 /**
@@ -231,14 +325,8 @@ export function simulateLearningRunsWithPack(
     const report = simulateLearningRunsInternal(plan, seeds, (_run, node) => {
         const step = node.step;
         // The node and its step must agree on what kind of encounter this is, whoever ends up filling it.
-        if (node.encounterType === 'transfer') {
-            gates.transferNodesSelected += 1;
-            if (step.type !== 'transfer' || step.assessmentRole !== 'transfer') gates.stepContractMismatches += 1;
-        } else {
-            if (step.type === 'transfer' || step.assessmentRole === 'transfer') gates.stepContractMismatches += 1;
-            if (node.encounterType !== 'review' && step.assessmentRole === 'delayed-probe') gates.stepContractMismatches += 1;
-        }
-        if (node.encounterType === 'review' && step.type !== 'review') gates.stepContractMismatches += 1;
+        if (node.encounterType === 'transfer') gates.transferNodesSelected += 1;
+        gates.stepContractMismatches += stepContractMismatchesFor(node, step);
         const items: UnitPackMonster[] = selectUnitPackItemsForStep(pack, step);
         if (items.length === 0) return;
         gates.nodesServingPackItems += 1;
@@ -262,4 +350,94 @@ export function simulateLearningRunsWithPack(
     });
 
     return { ...report, packId: pack.packId, gates };
+}
+
+function emptyCrossPackGates(): LearningRunCrossPackGateReport {
+    return {
+        measurementNodesSelected: 0,
+        probeNodesSelected: 0,
+        transferNodesSelected: 0,
+        measurementNodesResolved: 0,
+        probeNodesResolved: 0,
+        transferNodesResolved: 0,
+        measurementItemsServed: 0,
+        measurementItemsByRole: { 'delayed-probe': 0, transfer: 0 },
+        itemsFromActivePack: 0,
+        itemsFromOtherChapters: 0,
+        crossChapterNodes: 0,
+        multiChapterNodes: 0,
+        roleMismatches: 0,
+        unreviewedMeasurementServed: 0,
+        supportedMeasurementServed: 0,
+        probeStageMismatches: 0,
+        originalContextServed: 0,
+        duplicateItemsWithinNode: 0,
+        duplicateContextsWithinNode: 0,
+        stepContractMismatches: 0,
+        servedSequenceHash: FNV_OFFSET_BASIS
+    };
+}
+
+/**
+ * Same seeded routing loop with every measurement node resolved the way the V3 launch resolves it: through
+ * `selectCrossPackItemsForStep`, the active pack first and then the built-in starter library as one pool
+ * (`activePack: null` runs the pure library path a learner has with no imported pack at all). Practice nodes
+ * are not tallied: they draw from the active pack only, exactly as `simulateLearningRunsWithPack` checks.
+ *
+ * The routing report is identical to `simulateLearningRuns` for the same plan and seeds, so a pack, or the
+ * absence of one, never changes where a run goes: any difference is a gate reading, not a routing change.
+ */
+export function simulateLearningRunsAcrossPacks(
+    plan: PracticePlan,
+    activePack: ReviewedUnitPack | null,
+    seeds = 500
+): LearningRunCrossPackSimulationReport {
+    assertSeedCount(seeds);
+    const gates = emptyCrossPackGates();
+    let sequenceHash = FNV_OFFSET_BASIS;
+
+    const report = simulateLearningRunsInternal(plan, seeds, (run, node) => {
+        const step = node.step;
+        gates.stepContractMismatches += stepContractMismatchesFor(node, step);
+        const role = measurementRoleForStep(step);
+        if (!role) return;
+
+        gates.measurementNodesSelected += 1;
+        if (role === 'delayed-probe') gates.probeNodesSelected += 1;
+        else gates.transferNodesSelected += 1;
+
+        const items = selectCrossPackItemsForStep(step, { activePack });
+        sequenceHash = fnv1a(sequenceHash, `${run.seed}:${step.id}:${items.map((item) => item.id).join(',')};`);
+        if (items.length === 0) return;
+
+        gates.measurementNodesResolved += 1;
+        if (role === 'delayed-probe') gates.probeNodesResolved += 1;
+        else gates.transferNodesResolved += 1;
+        gates.measurementItemsServed += items.length;
+
+        const chapterIds = new Set<string>();
+        items.forEach((item) => {
+            if (item.assessmentRole === 'delayed-probe' || item.assessmentRole === 'transfer') {
+                gates.measurementItemsByRole[item.assessmentRole] += 1;
+            }
+            if (item.assessmentRole !== role) gates.roleMismatches += 1;
+            if (!REVIEWED_STATUSES.has(item.reviewerStatus ?? '')) gates.unreviewedMeasurementServed += 1;
+            if (item.supportLevel !== 0) gates.supportedMeasurementServed += 1;
+            if (role === 'delayed-probe' && item.probeStage !== step.probeStage) gates.probeStageMismatches += 1;
+            if (step.originalContextId && item.contextId === step.originalContextId) gates.originalContextServed += 1;
+            chapterIds.add(item.contentPackId);
+            if (activePack && item.contentPackId === activePack.packId) gates.itemsFromActivePack += 1;
+            else gates.itemsFromOtherChapters += 1;
+        });
+        if (new Set(items.map((item) => item.id)).size !== items.length) gates.duplicateItemsWithinNode += 1;
+        if (new Set(items.map((item) => item.contextId)).size !== items.length) gates.duplicateContextsWithinNode += 1;
+        if (Array.from(chapterIds).some((packId) => !activePack || packId !== activePack.packId)) gates.crossChapterNodes += 1;
+        if (chapterIds.size > 1) gates.multiChapterNodes += 1;
+    });
+
+    return {
+        ...report,
+        activePackId: activePack ? activePack.packId : null,
+        crossPack: { ...gates, servedSequenceHash: sequenceHash >>> 0 }
+    };
 }

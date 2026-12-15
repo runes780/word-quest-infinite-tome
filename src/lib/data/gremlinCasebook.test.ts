@@ -380,6 +380,20 @@ describe('buildSafeReviewMonsterFromMistake', () => {
         expect(buildSafeReviewMonsterFromMistake(record({ correctAnswer: '', options: [], explanation: '' }), '')).toBeNull();
     });
 
+    test('treats a legacy placeholder recorded as the correct answer as no answer at all: never a free recall of the junk', () => {
+        // A pre-V3 fallback question could carry `Option 1` as its very answer. Replaying that as a typing target would
+        // ask the learner to type the junk, so such a record is unpracticable unless a reviewed stem can carry it.
+        for (const junk of ['Option 1', 'option 2', 'Choice 3', 'Answer-4', ' Option 10 ']) {
+            expect(buildSafeReviewMonsterFromMistake(record({ correctAnswer: junk, options: ['Option 1', 'Option 2', 'Option 3', 'Option 4'] }), '')).toBeNull();
+            expect(buildSafeReviewMonsterFromMistake(record({ correctAnswer: junk, options: [junk] }), '')).toBeNull();
+            // The reviewed stem still wins: the authored item is served exactly, with its authentic options, key, and mode.
+            const authored = goldenItem('past-visited-spot-fix');
+            const borrowed = buildSafeReviewMonsterFromMistake(record({ questionText: authored.question, correctAnswer: junk, options: ['Option 1', 'Option 2'] }), '');
+            expect(borrowed).toEqual(expect.objectContaining({ questionMode: authored.questionMode, options: authored.options, correctAnswer: authored.correctAnswer }));
+            expect(ALL_MONSTER_TEXT(borrowed)).not.toMatch(/Option \d/i);
+        }
+    });
+
     test('gives the same record the same monster id, and different records different ids', () => {
         const sample = record({ skillTag: 'past_tense:regular_planted' });
         expect(buildSafeReviewMonsterFromMistake(sample, '')!.id).toBe(buildSafeReviewMonsterFromMistake(sample, '')!.id);
