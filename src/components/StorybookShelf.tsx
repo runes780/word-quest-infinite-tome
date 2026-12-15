@@ -25,18 +25,21 @@ function fill(template: string, values: Record<string, string | number>): string
 }
 
 /**
- * Storybook Shelf · Pedagogy V2 / P11.
+ * Storybook Shelf · Pedagogy V2 / P11, V3 / Q02.
  *
- * The two later chapters of the built-in, zero-key storybook library (Moonlit Botanical Observatory,
- * Harbor of Whispering Maps), each as one calm launch card inside `pack-shortcuts`. The shelf is
- * presentation only: a tap hands the chapter's reviewed pack to `onLaunch`, which is the same
- * `startSessionFromPack` path the Golden button uses, so nothing here touches the store, the AI
- * pipeline, or settings, and it stays on the desk in Kid Focus Mode because the pack section does.
+ * The later chapters of the built-in, zero-key storybook library (Moonlit Botanical Observatory,
+ * Harbor of Whispering Maps, Lantern Market of Irregular Verbs), each as one calm launch card inside
+ * `pack-shortcuts`. The shelf is presentation only: a tap hands the chapter's reviewed pack to
+ * `onLaunch`, which is the same `startSessionFromPack` path the Golden button uses, so nothing here
+ * touches the store, the AI pipeline, or settings, and it stays on the desk in Kid Focus Mode because
+ * the pack section does. The list is derived from `STARTER_UNIT_PACKS`, so a new chapter appears here
+ * (and only here) as soon as it is added to the catalogue, in chapter order.
  *
  * Accessibility: a real `<button>` per chapter (>= 44px, full-width, text tokens that hold WCAG AA in
  * light and dark), the visible card text *is* the accessible name (no `aria-label` that could drift
  * from it), `min-w-0` + `break-words` so a long bilingual title wraps instead of overflowing a 375px
- * viewport, and no animation, so nothing needs a reduced-motion branch.
+ * viewport (one card per row on a phone, two columns from `sm`), and no animation, so nothing needs a
+ * reduced-motion branch.
  */
 export function StorybookShelf({ t, language, onLaunch }: StorybookShelfProps) {
     const headingId = useId();

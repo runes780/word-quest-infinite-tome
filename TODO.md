@@ -1,5 +1,12 @@
 # Word Quest TODO（执行清单）
 
+## 2026-12-16 Pedagogy & Mastery V3 — Wave 1（Q01–Q02，分支 `feat/pedagogy-mastery-v3`）
+
+> 逐任务状态以 [`docs/PEDAGOGY_V3/PROGRESS.json`](docs/PEDAGOGY_V3/PROGRESS.json) 为准；以下只记录已落地的工程结果，不宣称任何真实学生成效。
+
+- [x] Q01 跨包记忆回响（24h / 7d）解析器 `retentionProbeResolver.ts` + `learningRunAdapter` 多包测量节点支持；`summarizeOfflineMeasurementCoverage()` 审计出前三章缺失的 13 个离线测量槽位
+- [x] Q02 第 4 章《不规则动词灯笼集市》（`starter-lantern-market`，25 题 = 12 练习 + 13 测量；`make / write / buy / come` 四个变形动词与 `maked / writed / buyed / comed` 陷阱；5 页插图故事 + 5 个离线 SVG 场景）：四章共 84 题 / 20 页，七大目标的 practice / day-1 / day-7 / transfer 离线金印矩阵补全（`complete: true`、`missingSlots: []`）；不变量套件扩至 84 题 × 672 个策略单元格 / 400 次压力会话，四包 500 种子模拟
+
 ## 2026-12-09 Pedagogy & Joy V2 — Wave 2 + Wave 3（P10–P18，分支 `feat/pedagogy-joy-v2`）
 
 - [x] P10 句型搭建干扰块（trap tiles，取自同构造题的已辅导错项，L2 起隐藏）+ 排雷修复 L0 自由产出输入（`allowFreeInput`，“显示选项”如实记为线索）

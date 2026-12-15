@@ -35,7 +35,13 @@ export type StorySceneId =
     | 'whisper-route'
     | 'brass-compass'
     | 'mist-wharf'
-    | 'ferry-dawn';
+    | 'ferry-dawn'
+    // Chapter 4 · Lantern Market of Irregular Verbs (V3 / Q02)
+    | 'lantern-arch'
+    | 'ink-stall'
+    | 'tea-stall'
+    | 'ribbon-bridge'
+    | 'midnight-glow';
 
 export interface StoryChapterPage {
     /** 1-based page number inside the chapter. */
@@ -79,6 +85,8 @@ export const GOLDEN_STORY_PACK_ID = 'golden-lost-clockwork-library';
 export const MOONLIT_OBSERVATORY_STORY_PACK_ID = 'starter-moonlit-observatory';
 /** Matches `WHISPERING_HARBOR_PACK_ID` in `starterUnitPacks.ts` (pinned by a test). */
 export const WHISPERING_HARBOR_STORY_PACK_ID = 'starter-whispering-harbor';
+/** Matches `LANTERN_MARKET_PACK_ID` in `starterUnitPacks.ts` (pinned by a test). */
+export const LANTERN_MARKET_STORY_PACK_ID = 'starter-lantern-market';
 
 /**
  * Chapter 1 · "Lost Clockwork Library" (Golden Pack: past tense & story clues).
@@ -287,10 +295,82 @@ export const WHISPERING_HARBOR_CHAPTER: StoryChapterDefinition = {
     ]
 };
 
+/**
+ * Chapter 4 · "Lantern Market of Irregular Verbs" (Lantern Pack: shape-shifting past, routines & clues).
+ *
+ * Kai and Hana light the twilight Lantern Market. Page 1 plants the routine (`lights`, `comes`), the
+ * clock-time preposition, and the place preposition the pack practises (`between the two old gates`);
+ * page 2 carries two shape-shifters (`made`, `wrote`) with the place preposition; page 3 the other two
+ * (`bought`) beside the vocabulary (`dim`), a pronoun to resolve (`she`), and the inference the pack
+ * coaches; page 4 `came` with `They` and the inference a folded lantern invites; and page 5 is the
+ * restored payoff (`rang`, `floated`, `waved`, `was restored`). Every name and event is invented;
+ * nothing resembles a real student, stallholder, or classroom.
+ */
+export const LANTERN_MARKET_CHAPTER: StoryChapterDefinition = {
+    packId: LANTERN_MARKET_STORY_PACK_ID,
+    title: 'Lantern Market of Irregular Verbs',
+    titleZh: '不规则动词灯笼集市',
+    subtitle: 'Chapter 4 · The Four Hundred Lanterns',
+    subtitleZh: '第四章 · 四百盏灯笼',
+    pages: [
+        {
+            pageNumber: 1,
+            title: 'The Lantern Arch',
+            titleZh: '灯笼拱门',
+            paragraph: 'At six o’clock the sky turns violet, and Hana lights the first lantern on the stone arch. The Lantern Market opens between the two old gates, and every stall glows like a small moon. Kai comes to help every evening, because he loves the warm smell of the tea stall.',
+            paragraphZh: '六点钟，天空变成紫色，哈娜点亮石拱门上的第一盏灯笼。灯笼集市在两座古老的大门之间开市，每个摊位都像一轮小月亮般发着光。凯每天傍晚都来帮忙，因为他喜欢茶摊温暖的香气。',
+            sceneId: 'lantern-arch',
+            highlightWords: ['At six o’clock', 'lights', 'between the two old gates', 'comes', 'every evening'],
+            objectiveIds: ['present_simple', 'preposition_place_time']
+        },
+        {
+            pageNumber: 2,
+            title: 'The Ink Stall',
+            titleZh: '墨水摊',
+            paragraph: 'Yesterday Kai made a paper lantern at Old Bo’s ink stall, and he painted a green fish on it. Last night Hana wrote a wish on a red ribbon and hung it beside the lantern. Old Bo smiled and said every wish on the bridge comes true at midnight.',
+            paragraphZh: '昨天，凯在老伯的墨水摊做了一盏纸灯笼，还在上面画了一条绿色的鱼。昨晚，哈娜在一条红丝带上写下了心愿，把它挂在了灯笼旁边。老伯笑着说，桥上的每个心愿都会在午夜实现。',
+            sceneId: 'ink-stall',
+            highlightWords: ['Yesterday', 'made', 'Last night', 'wrote', 'beside the lantern'],
+            objectiveIds: ['past_tense_basic', 'preposition_place_time']
+        },
+        {
+            pageNumber: 3,
+            title: 'The Tea Stall',
+            titleZh: '茶摊',
+            paragraph: 'Last Sunday Kai bought a bag of tea lights at Aunt Mei’s tea stall, and she tied the bag with string. The lanterns near the far gate were dim, so Hana lit her little lamp to read the signs. Kai counted his coins, put two back in his pocket, and chose the smallest bun.',
+            paragraphZh: '上周日，凯在梅阿姨的茶摊买了一袋茶灯，她用绳子把袋子系好。远门附近的灯笼很暗，于是哈娜点亮她的小灯来看招牌。凯数了数硬币，把两枚放回口袋，选了最小的面包。',
+            sceneId: 'tea-stall',
+            highlightWords: ['Last Sunday', 'bought', 'she', 'near the far gate', 'dim', 'the smallest bun'],
+            objectiveIds: ['past_tense_basic', 'pronoun_reference', 'vocab_context_meaning', 'reading_inference']
+        },
+        {
+            pageNumber: 4,
+            title: 'The Ribbon Bridge',
+            titleZh: '丝带桥',
+            paragraph: 'That evening the lantern makers came to the bridge with armfuls of red ribbon. They wove the ribbons between the two gates, and the bridge glowed like a long red river. Hana folded her paper lantern carefully and put it under her coat, because the wind was rising.',
+            paragraphZh: '那天傍晚，做灯笼的师傅们抱着大捆红丝带来到桥上。他们把丝带编织在两座大门之间，桥像一条长长的红河般闪着光。哈娜小心地折好纸灯笼，放进外套下面，因为风渐渐大了起来。',
+            sceneId: 'ribbon-bridge',
+            highlightWords: ['came', 'They', 'between the two gates', 'under her coat'],
+            objectiveIds: ['past_tense_basic', 'pronoun_reference', 'preposition_place_time', 'reading_inference']
+        },
+        {
+            pageNumber: 5,
+            title: 'The Midnight Glow',
+            titleZh: '午夜的光',
+            paragraph: 'At midnight the four hundred lanterns blazed together, and the market was bright as day. Aunt Mei’s bell rang, Hana’s wish floated up with the ribbons, and Kai waved his green fish lantern. The Lantern Market of Irregular Verbs was restored, and the little town slept under a warm red glow.',
+            paragraphZh: '午夜时分，四百盏灯笼一齐亮起，集市亮得如同白昼。梅阿姨的铃铛响了，哈娜的心愿随丝带飘向空中，凯挥舞着他的绿鱼灯笼。不规则动词灯笼集市修复好了，小镇在温暖的红光中安然入睡。',
+            sceneId: 'midnight-glow',
+            highlightWords: ['At midnight', 'bright as day', 'was restored', 'under a warm red glow'],
+            objectiveIds: ['past_tense_basic', 'preposition_place_time', 'vocab_context_meaning']
+        }
+    ]
+};
+
 export const STORY_CHAPTERS: readonly StoryChapterDefinition[] = [
     GOLDEN_STORY_CHAPTER,
     MOONLIT_OBSERVATORY_CHAPTER,
-    WHISPERING_HARBOR_CHAPTER
+    WHISPERING_HARBOR_CHAPTER,
+    LANTERN_MARKET_CHAPTER
 ];
 
 export function getStoryChapterForPack(packId?: string | null): StoryChapterDefinition | undefined {

@@ -327,10 +327,14 @@ describe('learning run adapter cross-pack measurement items', () => {
     });
 
     it('never promotes practice items into measurement roles, keeps practice nodes on the active pack, and honours the limit', () => {
-        // No chapter authors a present-simple transfer: nothing is borrowed from practice.
-        expect(selectCrossPackItemsForStep(measurementStep({ assessmentRole: 'transfer', attemptKind: 'transfer', type: 'transfer', probeStage: undefined, objectiveId: 'present_simple' }), { activePack: null })).toEqual([]);
-        // No chapter authors a present-simple day-7 probe: the day-1 probe is not served for it.
-        expect(selectCrossPackItemsForStep(measurementStep({ probeStage: 'day-7', objectiveId: 'present_simple' }), { activePack: null })).toEqual([]);
+        // Only Chapter 4 authors a present-simple transfer (V3 / Q02): exactly that reviewed item fills the node.
+        expect(selectCrossPackItemsForStep(measurementStep({ assessmentRole: 'transfer', attemptKind: 'transfer', type: 'transfer', probeStage: undefined, objectiveId: 'present_simple' }), { activePack: null }).map((item) => item.packItemId)).toEqual(['lantern-present-hangs-transfer']);
+        // Only Chapter 4 authors a present-simple day-7 probe: a day-1 probe is never served for a day-7 step.
+        expect(selectCrossPackItemsForStep(measurementStep({ probeStage: 'day-7', objectiveId: 'present_simple' }), { activePack: null }).map((item) => item.packItemId)).toEqual(['lantern-present-lights-day-7']);
+        // Without Chapter 4 both steps still wait: nothing is promoted from practice to fill them.
+        const firstThreeChapters = { activePack: null, starterPacks: [GOLDEN_UNIT_PACK, MOONLIT_OBSERVATORY_PACK, WHISPERING_HARBOR_PACK] };
+        expect(selectCrossPackItemsForStep(measurementStep({ assessmentRole: 'transfer', attemptKind: 'transfer', type: 'transfer', probeStage: undefined, objectiveId: 'present_simple' }), firstThreeChapters)).toEqual([]);
+        expect(selectCrossPackItemsForStep(measurementStep({ probeStage: 'day-7', objectiveId: 'present_simple' }), firstThreeChapters)).toEqual([]);
         // Practice nodes draw from the active pack only, exactly as before.
         expect(selectCrossPackItemsForStep(measurementStep({ assessmentRole: 'practice', attemptKind: 'practice', type: 'practice', probeStage: undefined }), { activePack: null })).toEqual([]);
         const practice = selectCrossPackItemsForStep(measurementStep({ assessmentRole: 'practice', attemptKind: 'practice', type: 'practice', probeStage: undefined, questionCount: 2 }), { activePack: GOLDEN_UNIT_PACK });
@@ -356,8 +360,13 @@ describe('learning run adapter cross-pack measurement items', () => {
 
     it('defaults the fallback to the whole starter library when no starter packs are given', () => {
         const items = selectCrossPackItemsForStep(measurementStep({ objectiveId: 'present_simple', itemFamilyId: 'family_present_routine_waters', equivalenceGroup: 'equiv_present_routine_waters_s', originalContextId: 'observatory_present_waters_context_1' }), { activePack: null });
-        // Chapter 2 owns the `waters` echo; Chapter 1's `walks` family fills the count; Chapter 3 has no present-simple probe.
+        // Chapter 2 owns the `waters` echo; Chapter 1's `walks` family fills the count in chapter order; Chapter 3 has no
+        // present-simple probe, and Chapter 4's only present-simple probe is a day-7 one, so it stays out of a day-1 step.
         expect(items.map((item) => item.packItemId)).toEqual(['observatory-waters-day-1', 'present-walks-day-1']);
+        // The same family's day-7 step is carried by Chapter 4 alone, tagged with the scheduled family so the answer closes it.
+        const day7 = selectCrossPackItemsForStep(measurementStep({ probeStage: 'day-7', objectiveId: 'present_simple', itemFamilyId: 'family_present_routine_waters', equivalenceGroup: 'equiv_present_routine_waters_s', originalContextId: 'observatory_present_waters_context_1' }), { activePack: null });
+        expect(day7.map((item) => item.packItemId)).toEqual(['lantern-present-lights-day-7']);
+        expect(day7[0]).toEqual(expect.objectContaining({ itemFamilyId: 'family_present_routine_waters', equivalenceGroup: 'equiv_present_routine_waters_s', probeStage: 'day-7', supportLevel: 0 }));
         expect(items[0].contentPackId).toBe(MOONLIT_OBSERVATORY_PACK.packId);
     });
 

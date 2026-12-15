@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { InputSection } from './InputSection';
 import { GOLDEN_UNIT_PACK, GOLDEN_UNIT_PACK_ID, GOLDEN_UNIT_PACK_JSON } from '@/lib/data/goldenUnitPack';
 import {
+    LANTERN_MARKET_PACK,
     MOONLIT_OBSERVATORY_PACK,
     MOONLIT_OBSERVATORY_PACK_ID,
     STARTER_UNIT_PACKS,
@@ -724,8 +725,8 @@ describe('InputSection Kid Focus Mode (calm learner desk)', () => {
     });
 });
 
-describe('InputSection Storybook Shelf (P11: Chapters 2 and 3 launch with zero AI requests)', () => {
-    const shelfCards = [MOONLIT_OBSERVATORY_PACK, WHISPERING_HARBOR_PACK] as const;
+describe('InputSection Storybook Shelf (P11 / Q02: Chapters 2, 3, and 4 launch with zero AI requests)', () => {
+    const shelfCards = [MOONLIT_OBSERVATORY_PACK, WHISPERING_HARBOR_PACK, LANTERN_MARKET_PACK] as const;
     const expectedSessionIds = (pack: ReviewedUnitPack) =>
         selectSessionItems(pack.items.filter((item) => item.assessmentRole === 'practice'), 10).map((item) => item.id);
 
@@ -747,21 +748,21 @@ describe('InputSection Storybook Shelf (P11: Chapters 2 and 3 launch with zero A
         (globalThis as { fetch?: unknown }).fetch = originalFetch;
     });
 
-    test('lists exactly the two later chapters, inside the pack section, as 44px cards with bilingual titles, focus, and item counts', async () => {
+    test('lists exactly the three later chapters, inside the pack section, as 44px cards with bilingual titles, focus, and item counts', async () => {
         render(<InputSection />);
         const shelf = await screen.findByTestId('storybook-shelf');
         expect(shelf.closest('[data-testid="pack-shortcuts"]')).not.toBeNull();
         expect(within(shelf).getByRole('heading', { level: 3, name: 'Storybook Shelf' })).toBeInTheDocument();
-        expect(shelf).toHaveTextContent(/Three built-in story chapters/);
+        expect(shelf).toHaveTextContent(/Four built-in story chapters/);
         expect(shelf).toHaveTextContent(/no AI key/i);
 
         const cards = shelf.querySelectorAll('button');
-        expect(cards).toHaveLength(2);
+        expect(cards).toHaveLength(3);
         // Chapter 1 keeps its own "Play the Golden Storybook Pack" button right above the shelf.
         expect(shelf.querySelector(`[data-testid="play-starter-pack-${GOLDEN_UNIT_PACK_ID}"]`)).toBeNull();
         shelfCards.forEach((pack) => {
             const card = shelf.querySelector(`[data-testid="play-starter-pack-${pack.packId}"]`) as HTMLButtonElement;
-            expect(card).toBe(cards[shelfCards.indexOf(pack) as 0 | 1]);
+            expect(card).toBe(cards[shelfCards.indexOf(pack)]);
             expect(card.tagName).toBe('BUTTON');
             expect(card.type).toBe('button');
             expect(card).toHaveAttribute('type', 'button');
@@ -841,7 +842,7 @@ describe('InputSection Storybook Shelf (P11: Chapters 2 and 3 launch with zero A
 
         const shelf = await screen.findByTestId('storybook-shelf');
         expect(shelf).toBeVisible();
-        expect(shelf.querySelectorAll('button')).toHaveLength(2);
+        expect(shelf.querySelectorAll('button')).toHaveLength(3);
         expect(screen.getByText(/hidden, not deleted/i)).toBeInTheDocument();
 
         fireEvent.click(screen.getByTestId(`play-starter-pack-${WHISPERING_HARBOR_PACK_ID}`));

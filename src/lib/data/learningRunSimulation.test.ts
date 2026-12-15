@@ -5,6 +5,7 @@ import { parseUnitPackJson, serializeUnitPack, type ReviewedUnitPack } from './u
 import { getActiveUnitPack, setActiveUnitPack } from './learningRunAdapter';
 import { GOLDEN_UNIT_PACK } from './goldenUnitPack';
 import {
+    LANTERN_MARKET_PACK,
     MOONLIT_OBSERVATORY_PACK,
     STARTER_UNIT_PACKS,
     WHISPERING_HARBOR_PACK
@@ -96,7 +97,8 @@ describe('learning run simulation', () => {
 const STARTER_PACKS: ReadonlyArray<[string, ReviewedUnitPack]> = [
     ['Chapter 1 · Lost Clockwork Library', GOLDEN_UNIT_PACK],
     ['Chapter 2 · Moonlit Botanical Observatory', MOONLIT_OBSERVATORY_PACK],
-    ['Chapter 3 · Harbor of Whispering Maps', WHISPERING_HARBOR_PACK]
+    ['Chapter 3 · Harbor of Whispering Maps', WHISPERING_HARBOR_PACK],
+    ['Chapter 4 · Lantern Market of Irregular Verbs', LANTERN_MARKET_PACK]
 ];
 
 const SYNTHETIC_STEP = 'Synthetic public-safe simulation step';

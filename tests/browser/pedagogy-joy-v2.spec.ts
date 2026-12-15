@@ -1243,17 +1243,18 @@ test('Flow 3 · Mechanic-as-scaffold ladder: trap tiles in Sentence Builder and 
 // Flow 4
 // ---------------------------------------------------------------------------
 
-/** The two later built-in chapters exactly as the shelf names them (P11). */
+/** The later built-in chapters exactly as the shelf names them (P11; Chapter 4 from V3 / Q02). */
 const SHELF_CHAPTERS = [
-    { packId: 'starter-moonlit-observatory', badge: 'Chapter 2', title: 'Moonlit Botanical Observatory', titleZh: '月光植物天文台', focus: 'Routines, prepositions & reading clues', slug: 'moonlit-botanical-observatory-routines-prepositions-clues' },
-    { packId: 'starter-whispering-harbor', badge: 'Chapter 3', title: 'Harbor of Whispering Maps', titleZh: '低语海港地图集', focus: 'Pronouns, inference & irregular past', slug: 'harbor-of-whispering-maps-pronouns-inference-irregular-past' }
+    { packId: 'starter-moonlit-observatory', badge: 'Chapter 2', title: 'Moonlit Botanical Observatory', titleZh: '月光植物天文台', focus: 'Routines, prepositions & reading clues', items: 18, slug: 'moonlit-botanical-observatory-routines-prepositions-clues' },
+    { packId: 'starter-whispering-harbor', badge: 'Chapter 3', title: 'Harbor of Whispering Maps', titleZh: '低语海港地图集', focus: 'Pronouns, inference & irregular past', items: 18, slug: 'harbor-of-whispering-maps-pronouns-inference-irregular-past' },
+    { packId: 'starter-lantern-market', badge: 'Chapter 4', title: 'Lantern Market of Irregular Verbs', titleZh: '不规则动词灯笼集市', focus: 'Irregular past, routines & reading clues', items: 25, slug: 'lantern-market-of-irregular-verbs-shape-shifters-routines-clues' }
 ] as const;
 
 async function expectShelfCards(page: Page, label: string) {
     const shelf = page.getByTestId('storybook-shelf');
     await expect(shelf).toBeVisible();
     await expect(shelf.getByRole('heading', { level: 3, name: 'Storybook Shelf' })).toBeVisible();
-    await expect(shelf).toContainText('Three built-in story chapters');
+    await expect(shelf).toContainText('Four built-in story chapters');
     await expect(shelf).toContainText('no AI key');
     for (const chapter of SHELF_CHAPTERS) {
         const card = page.getByTestId(`play-starter-pack-${chapter.packId}`);
@@ -1263,7 +1264,7 @@ async function expectShelfCards(page: Page, label: string) {
         await expect(card).toContainText(chapter.title);
         await expect(card).toContainText(chapter.titleZh);
         await expect(card).toContainText(chapter.focus);
-        await expect(card).toContainText('18 items');
+        await expect(card).toContainText(`${chapter.items} items`);
         await expect(card).toContainText('Play this chapter');
         // WCAG 2.5.3 Label in Name: the visible card text *is* the accessible name, with no aria-label to drift from it.
         await expect(card).not.toHaveAttribute('aria-label', /./);

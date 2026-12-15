@@ -4,6 +4,8 @@
 >
 > **2026-12-09 更新：** Pedagogy & Joy V2（P01–P18，Wave 1–3）已在 `feat/pedagogy-joy-v2` 完成工程实现并通过 6 命令发布门禁（最终数字见下文“2026-12 Pedagogy & Joy V2”一节）。仍未关闭的是人工/外部门禁：教师把内置题目从 `system-reviewed` 升为 `educator-approved`、iOS Safari 真机听音抽查、以及经伦理审批的真实学生试点。范围与不变量以 [`docs/PEDAGOGY_JOY_V2/BLUEPRINT.md`](docs/PEDAGOGY_JOY_V2/BLUEPRINT.md) 为准，逐任务状态以 [`docs/PEDAGOGY_JOY_V2/PROGRESS.json`](docs/PEDAGOGY_JOY_V2/PROGRESS.json) 为准；教师两周零云试点手册见 [`docs/TEACHER_PILOT_HANDBOOK.md`](docs/TEACHER_PILOT_HANDBOOK.md)。
 >
+> **2026-12-16 更新：** Pedagogy & Mastery V3 正在 `feat/pedagogy-mastery-v3` 推进（蓝图与逐任务台账：[`docs/PEDAGOGY_V3/BLUEPRINT.md`](docs/PEDAGOGY_V3/BLUEPRINT.md)、[`docs/PEDAGOGY_V3/PROGRESS.json`](docs/PEDAGOGY_V3/PROGRESS.json)；V3 → V5 总览见 [`docs/GRAND_ROADMAP_V3_V5.md`](docs/GRAND_ROADMAP_V3_V5.md)）。Wave 1 的 Q01（跨包记忆回响解析器）与 Q02（第 4 章《不规则动词灯笼集市》）已完成工程实现：内置零 Key 题库扩为四章 84 题 / 20 页插图故事，七大目标各自的 practice / day-1 / day-7 / transfer 离线金印矩阵补全（`summarizeOfflineMeasurementCoverage().complete === true`）。这些仍是工程与合成内容层面的验证：人工/外部门禁（教师审核、iOS 真机抽查、伦理审批试点）继续开放，不宣称任何真实学生成效。
+>
 > 当前里程碑：M1 Evidence Expedition 垂直切片已在独立分支实现并通过技术门禁；进入 M2 前必须先完成成人可用性与辅助功能走查。真实学习效果、留存提升与学校可用性仍未被验证，不得用自动化测试替代这些结论。
 
 > 基线日期：2026-07-15

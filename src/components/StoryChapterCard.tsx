@@ -98,6 +98,10 @@ function BookRow({ y, x, heights, tones }: { y: number; x: number; heights: numb
 const BUNTING: ReadonlyArray<readonly [number, number]> = [[36, 24], [76, 28], [116, 30], [156, 31], [196, 30], [236, 28], [276, 24]];
 /** [x, archY]: where each lantern cord meets the hall arch. */
 const LANTERNS: ReadonlyArray<readonly [number, number]> = [[96, 38.5], [160, 30], [224, 38.5]];
+/** Chapter 4 · [x, y]: where each paper lantern hangs from the market arch (a quadratic from gate top to gate top). */
+const ARCH_LANTERNS: ReadonlyArray<readonly [number, number]> = [[104, 50], [132, 43], [160, 41], [188, 43], [216, 50]];
+/** Chapter 4 · [x, y, r]: lanterns rising over the market at midnight. */
+const MIDNIGHT_LANTERNS: ReadonlyArray<readonly [number, number, number]> = [[60, 40, 5], [92, 70, 4], [124, 30, 4], [200, 34, 5], [232, 66, 4], [116, 96, 3.5], [212, 98, 3.5], [44, 96, 3.5], [280, 86, 3.5]];
 
 // --- Reusable motifs for the Chapter 2 / Chapter 3 vignettes (P11) -------------------------
 
@@ -623,6 +627,186 @@ const SCENE_ART: Record<StorySceneId, ReactNode> = {
             <g className="story-scene-silver" opacity={0.5}>
                 <ellipse cx={30} cy={110} rx={40} ry={22} />
                 <ellipse cx={16} cy={80} rx={30} ry={18} />
+            </g>
+        </>
+    ),
+    // --- Chapter 4 · Lantern Market of Irregular Verbs (V3 / Q02) ------------------------------
+    'lantern-arch': (
+        <>
+            <Star cx={34} cy={26} />
+            <Star cx={288} cy={34} r={1.6} />
+            <Star cx={252} cy={72} r={1.4} />
+            {/* Two stone gates with a violet-evening sky between them */}
+            <g className="story-scene-stone">
+                <rect x={40} y={52} width={26} height={98} rx={3} />
+                <rect x={254} y={52} width={26} height={98} rx={3} />
+            </g>
+            <g className="story-scene-window">
+                <rect x={48} y={72} width={10} height={22} rx={5} />
+                <rect x={262} y={72} width={10} height={22} rx={5} />
+            </g>
+            {/* The arch between the two gates */}
+            <path d="M66 66 Q160 16 254 66" fill="none" className="story-scene-stroke-stone" strokeWidth={6} strokeLinecap="round" />
+            {/* A string of paper lanterns; Hana has just lit the first one */}
+            {ARCH_LANTERNS.map(([x, y], index) => (
+                <g key={x}>
+                    <line x1={x} y1={y} x2={x} y2={y + 7} className="story-scene-stroke-ink" strokeWidth={1.2} />
+                    <rect x={x - 8} y={y + 7} width={16} height={20} rx={7} className={index === 2 ? 'story-scene-gold' : 'story-scene-brass'} />
+                    <rect x={x - 3} y={y + 5} width={6} height={3} className="story-scene-brass" />
+                </g>
+            ))}
+            <BreathingGlow cx={160} cy={58} r={30} opacity={0.5} />
+            {/* Hana lifting a taper to the lantern */}
+            <Person x={160} coat="story-scene-brass" />
+            <line x1={168} y1={132} x2={163} y2={78} className="story-scene-stroke-ink" strokeWidth={2} strokeLinecap="round" />
+            <circle cx={163} cy={76} r={2} className="story-scene-glow" />
+        </>
+    ),
+    'ink-stall': (
+        <>
+            <Star cx={36} cy={24} />
+            <Star cx={292} cy={30} r={1.6} />
+            {/* Stall posts */}
+            <g className="story-scene-stroke-ink" strokeWidth={3} strokeLinecap="round">
+                <line x1={72} y1={150} x2={72} y2={80} />
+                <line x1={248} y1={150} x2={248} y2={80} />
+            </g>
+            {/* Striped awning */}
+            <path d="M58 80 L262 80 L246 52 L74 52 Z" className="story-scene-brass story-scene-stroke-ink" strokeWidth={2} />
+            <g className="story-scene-gold">
+                <path d="M98 80 H122 L112 52 H88 Z" />
+                <path d="M158 80 H182 L178 52 H154 Z" />
+                <path d="M218 80 H242 L240 52 H216 Z" />
+            </g>
+            {/* Counter with the ink pot and the brush jar */}
+            <rect x={84} y={118} width={152} height={8} rx={2} className="story-scene-stone" />
+            <rect x={84} y={126} width={152} height={24} className="story-scene-stone" opacity={0.6} />
+            <circle cx={112} cy={112} r={6} className="story-scene-ink" />
+            <rect x={196} y={100} width={12} height={18} rx={2} className="story-scene-window story-scene-stroke-ink" strokeWidth={1.5} />
+            <g className="story-scene-stroke-ink" strokeWidth={2} strokeLinecap="round">
+                <line x1={199} y1={100} x2={195} y2={84} />
+                <line x1={204} y1={100} x2={206} y2={82} />
+            </g>
+            {/* The paper lantern Kai made, with a fish painted on it */}
+            <line x1={160} y1={0} x2={160} y2={14} className="story-scene-stroke-ink" strokeWidth={1.5} />
+            <rect x={148} y={14} width={24} height={32} rx={9} className="story-scene-gold story-scene-stroke-ink" strokeWidth={1.5} />
+            <path d="M153 30 q7 -6 12 0 q-5 6 -12 0 Z M165 30 l5 -4 v8 Z" className="story-scene-ink" />
+            <BreathingGlow cx={160} cy={30} r={26} opacity={0.4} />
+            {/* Old Bo with his brush */}
+            <Person x={52} coat="story-scene-gold" scale={0.9} />
+            <line x1={60} y1={130} x2={92} y2={116} className="story-scene-stroke-ink" strokeWidth={2} strokeLinecap="round" />
+        </>
+    ),
+    'tea-stall': (
+        <>
+            <Star cx={40} cy={26} />
+            <Star cx={280} cy={22} r={1.6} />
+            {/* The far gate, where the lanterns are dim */}
+            <g className="story-scene-stone">
+                <rect x={8} y={70} width={12} height={80} rx={2} />
+                <rect x={44} y={70} width={12} height={80} rx={2} />
+                <rect x={4} y={62} width={56} height={7} rx={2} />
+            </g>
+            <line x1={32} y1={69} x2={32} y2={74} className="story-scene-stroke-ink" strokeWidth={1.2} />
+            <rect x={26} y={74} width={12} height={15} rx={5} className="story-scene-brass" />
+            {/* Tea stall: posts, awning, counter */}
+            <g className="story-scene-stroke-ink" strokeWidth={3} strokeLinecap="round">
+                <line x1={128} y1={150} x2={128} y2={84} />
+                <line x1={292} y1={150} x2={292} y2={84} />
+            </g>
+            <path d="M116 84 L304 84 L290 58 L130 58 Z" className="story-scene-silver story-scene-stroke-ink" strokeWidth={2} />
+            <g className="story-scene-brass">
+                <path d="M150 84 H174 L170 58 H146 Z" />
+                <path d="M210 84 H234 L236 58 H212 Z" />
+                <path d="M266 84 H290 L292 58 H268 Z" />
+            </g>
+            <rect x={140} y={120} width={160} height={8} rx={2} className="story-scene-brass" />
+            <rect x={140} y={128} width={160} height={22} className="story-scene-brass" opacity={0.5} />
+            {/* Kettle with steam */}
+            <path d="M160 120 V106 A12 12 0 0 1 184 106 V120 Z" className="story-scene-silver story-scene-stroke-ink" strokeWidth={1.5} />
+            <path d="M184 110 L196 102 L194 112 Z" className="story-scene-silver story-scene-stroke-ink" strokeWidth={1} />
+            <g fill="none" className="story-scene-stroke-silver" strokeWidth={1.5} strokeLinecap="round" opacity={0.7}>
+                <path d="M168 98 q4 -6 0 -12" />
+                <path d="M176 98 q4 -6 0 -12" />
+            </g>
+            {/* The copper bell and the lamp on the counter */}
+            <path d="M218 120 V112 A6 6 0 0 1 230 112 V120 Z" className="story-scene-brass story-scene-stroke-ink" strokeWidth={1} />
+            <rect x={252} y={104} width={14} height={16} rx={4} className="story-scene-gold" />
+            <BreathingGlow cx={259} cy={112} r={20} opacity={0.45} />
+            {/* Kai with his coin pouch, Hana with her little lamp */}
+            <Person x={78} coat="story-scene-brass" />
+            <circle cx={90} cy={136} r={5} className="story-scene-gold story-scene-stroke-ink" strokeWidth={1} />
+            <Person x={104} headY={120} coat="story-scene-silver" scale={0.9} />
+            <rect x={112} y={126} width={10} height={14} rx={3} className="story-scene-gold" />
+            <BreathingGlow cx={117} cy={133} r={16} opacity={0.4} />
+        </>
+    ),
+    'ribbon-bridge': (
+        <>
+            <Star cx={30} cy={24} />
+            <Star cx={290} cy={30} r={1.6} />
+            <Star cx={258} cy={70} r={1.4} />
+            {/* Two gates on either side */}
+            <g className="story-scene-stone">
+                <rect x={28} y={56} width={22} height={94} rx={3} />
+                <rect x={270} y={56} width={22} height={94} rx={3} />
+            </g>
+            {/* The bridge deck between them */}
+            <path d="M50 118 Q160 96 270 118 L270 126 Q160 104 50 126 Z" className="story-scene-stone story-scene-stroke-ink" strokeWidth={1.5} />
+            <g className="story-scene-stroke-ink" strokeWidth={2} strokeLinecap="round">
+                <line x1={84} y1={126} x2={84} y2={150} />
+                <line x1={160} y1={118} x2={160} y2={150} />
+                <line x1={236} y1={126} x2={236} y2={150} />
+            </g>
+            {/* Ribbons woven between the gates */}
+            <g fill="none" strokeWidth={2.5} strokeLinecap="round">
+                <path d="M50 110 C110 70, 210 130, 270 92" className="story-scene-gold" />
+                <path d="M50 92 C110 130, 210 70, 270 110" className="story-scene-glow" />
+                <path d="M50 101 C120 60, 200 140, 270 101" className="story-scene-silver" />
+            </g>
+            <BreathingGlow cx={160} cy={100} r={56} opacity={0.3} />
+            {/* Wind rising */}
+            <g fill="none" className="story-scene-stroke-silver" strokeWidth={1.5} strokeLinecap="round" opacity={0.7}>
+                <path d="M96 40 q10 -8 24 0 q10 6 20 0" />
+                <path d="M186 30 q10 -8 24 0" />
+            </g>
+            {/* Lantern makers with armfuls of ribbon */}
+            <Person x={72} headY={120} coat="story-scene-brass" scale={0.85} />
+            <ellipse cx={84} cy={138} rx={12} ry={5} className="story-scene-gold" />
+            <Person x={248} headY={120} coat="story-scene-silver" scale={0.85} />
+            <ellipse cx={236} cy={138} rx={12} ry={5} className="story-scene-gold" />
+        </>
+    ),
+    'midnight-glow': (
+        <>
+            <BreathingGlow cx={160} cy={104} r={96} opacity={0.45} />
+            <Star cx={48} cy={22} />
+            <Star cx={276} cy={26} r={1.6} />
+            <circle cx={262} cy={44} r={12} className="story-scene-silver" />
+            {/* Lanterns rising over the market */}
+            {MIDNIGHT_LANTERNS.map(([x, y, r], index) => (
+                <g key={`${x}-${y}`}>
+                    <circle cx={x} cy={y} r={r * 2.2} className="story-scene-glow" opacity={0.35} />
+                    <rect x={x - r} y={y - r * 1.2} width={r * 2} height={r * 2.4} rx={r * 0.8} className={index % 3 === 0 ? 'story-scene-brass' : 'story-scene-gold'} />
+                </g>
+            ))}
+            {/* Market stalls below */}
+            <g className="story-scene-stone">
+                <rect x={0} y={128} width={60} height={22} />
+                <rect x={260} y={128} width={60} height={22} />
+            </g>
+            <path d="M0 128 L60 128 L52 112 L8 112 Z" className="story-scene-brass" />
+            <path d="M260 128 L320 128 L312 112 L268 112 Z" className="story-scene-brass" />
+            {/* Kai waving the green fish lantern, Hana beside him, the copper bell ringing */}
+            <Person x={146} coat="story-scene-brass" />
+            <line x1={156} y1={124} x2={176} y2={98} className="story-scene-stroke-ink" strokeWidth={2} strokeLinecap="round" />
+            <rect x={170} y={80} width={14} height={20} rx={6} className="story-scene-gold" />
+            <path d="M173 90 q4 -4 8 0 q-3 4 -8 0 Z" className="story-scene-ink" />
+            <Person x={190} headY={120} coat="story-scene-silver" scale={0.9} />
+            <path d="M218 150 V136 A8 8 0 0 1 234 136 V150 Z" className="story-scene-brass story-scene-stroke-ink" strokeWidth={1.5} />
+            <g fill="none" className="story-scene-stroke-ink" strokeWidth={1.5} strokeLinecap="round" opacity={0.7}>
+                <path d="M212 134 q-6 -8 0 -16" />
+                <path d="M240 134 q6 -8 0 -16" />
             </g>
         </>
     )

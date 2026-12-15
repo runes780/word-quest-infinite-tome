@@ -4,6 +4,7 @@ import { speakText, stopSpeech } from '@/lib/tts';
 import { translations } from '@/lib/translations';
 import {
     GOLDEN_STORY_CHAPTER,
+    LANTERN_MARKET_CHAPTER,
     MOONLIT_OBSERVATORY_CHAPTER,
     STORY_CHAPTERS,
     WHISPERING_HARBOR_CHAPTER,
@@ -284,7 +285,8 @@ describe('StoryChapterCard', () => {
 
     describe.each([
         ['Chapter 2 · Moonlit Botanical Observatory', MOONLIT_OBSERVATORY_CHAPTER],
-        ['Chapter 3 · Harbor of Whispering Maps', WHISPERING_HARBOR_CHAPTER]
+        ['Chapter 3 · Harbor of Whispering Maps', WHISPERING_HARBOR_CHAPTER],
+        ['Chapter 4 · Lantern Market of Irregular Verbs', LANTERN_MARKET_CHAPTER]
     ] as const)('%s', (_label, chapter) => {
         const restored = () => deriveStoryChapterProgress(chapter, { restoredCount: 6 });
 
@@ -324,8 +326,12 @@ describe('StoryChapterCard', () => {
                 goldenHtml.push(screen.getByTestId('story-scene').innerHTML);
             });
             html.forEach((scene) => expect(goldenHtml).not.toContain(scene));
-            // The fifteen scenes of the three chapters are fifteen distinct illustrations.
-            expect(STORY_CHAPTERS.flatMap((entry) => entry.pages.map((page) => page.sceneId))).toHaveLength(15);
+            // No scene repeats any other chapter's illustration either: four chapters, twenty pages, twenty distinct drawings.
+            const otherScenes = STORY_CHAPTERS.filter((entry) => entry !== chapter).flatMap((entry) => entry.pages.map((page) => page.sceneId));
+            expect(otherScenes).toHaveLength(15);
+            chapter.pages.forEach((page) => expect(otherScenes).not.toContain(page.sceneId));
+            expect(STORY_CHAPTERS.flatMap((entry) => entry.pages.map((page) => page.sceneId))).toHaveLength(20);
+            expect(new Set(STORY_CHAPTERS.flatMap((entry) => entry.pages.map((page) => page.sceneId))).size).toBe(20);
         });
 
         test('narrates the restored chapter, keeps the Chinese peek optional, and narrates nothing while fogged', () => {

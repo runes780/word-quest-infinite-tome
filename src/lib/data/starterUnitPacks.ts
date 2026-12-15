@@ -1,18 +1,24 @@
 import { buildReviewedUnitPack, serializeUnitPack, unitPackToMonsters, type BuildReviewedUnitPackInput, type ReviewedUnitPack, type UnitPackMonster } from './unitPack';
-import type { DistractorFeedbackMap } from './distractorFeedback';
 import { GOLDEN_UNIT_PACK } from './goldenUnitPack';
+import { BUILD_INSTRUCTION, CREATED_AT, IRREGULAR_PAST_HINT, type StarterItem } from './starterPackAuthoring';
+import { LANTERN_MARKET_PACK } from './lanternMarketPack';
 
 /**
- * Starter Curriculum Storybook Packs · Pedagogy V2 / P11.
+ * Starter Curriculum Storybook Packs · Pedagogy V2 / P11, V3 / Q02.
  *
  * Chapter 1 is the Golden Pack (`goldenUnitPack.ts`). This file authors Chapters 2 and 3 so a
- * learner or teacher with no API key has a three-chapter, ~60-item upper-primary library:
+ * learner or teacher with no API key has a four-chapter, ~85-item upper-primary library:
  *
  *   2. Moonlit Botanical Observatory — routines (third-person -s), place/time prepositions,
  *      vocabulary in context, reading for detail, with pronoun / inference / past-tense coverage.
  *   3. Harbor of Whispering Maps — pronoun reference, reading inference, and irregular past verbs
  *      (`found`, `took`, `gave`) with the overgeneralized forms (`finded`, `taked`, `gaved`) planted
  *      as traps beside one regular `-ed` verb, so both moves are taught together (P02).
+ *   4. Lantern Market of Irregular Verbs — four more shape-shifters (`made`, `wrote`, `bought`,
+ *      `came`) with their `-ed` traps, plus the reviewed `day-1` / `day-7` / `transfer` items that
+ *      complete the offline Gold-Seal matrix for all seven objectives (V3 / Q02). Authored in
+ *      `lanternMarketPack.ts` and re-exported here; the shared authoring primitives live in
+ *      `starterPackAuthoring.ts`.
  *
  * Every item is synthetic and original; nothing resembles a real student, class, or textbook
  * passage. Both packs are built through `buildReviewedUnitPack` with
@@ -39,39 +45,13 @@ import { GOLDEN_UNIT_PACK } from './goldenUnitPack';
  * items stay available as Twin Verification Check siblings and as Evidence Expedition node items.
  */
 
-interface StarterItem {
-    id: string;
-    type: 'vocab' | 'grammar' | 'reading';
-    question: string;
-    options: string[];
-    correctAnswer: string;
-    explanation: string;
-    hint: string;
-    skillTag: string;
-    difficulty?: 'easy' | 'medium' | 'hard';
-    questionMode: 'choice' | 'typing';
-    learningObjectiveId: string;
-    assessmentRole: 'practice' | 'delayed-probe' | 'transfer';
-    reviewerStatus?: 'system-reviewed' | 'educator-approved' | 'educator-edited';
-    supportLevel?: 0 | 1 | 2 | 3;
-    sourceContextSpan: string;
-    itemFamilyId: string;
-    contextId: string;
-    equivalenceGroup?: string;
-    probeStage?: 'day-1' | 'day-7';
-    transferDistance?: 'near' | 'far';
-    gremlinId?: string;
-    interactionPayload?: Record<string, unknown>;
-    /** Diagnostic coaching keyed by each wrong option (never the correct answer). */
-    distractorFeedback?: DistractorFeedbackMap;
-}
-
-// Mechanic items keep a self-contained, leak-free standard stem.
-const BUILD_INSTRUCTION = 'Choose the sentence that is built correctly.';
-// Irregular-verb scaffold: names the trap (no -ed) without ever printing the answer.
-const IRREGULAR_PAST_HINT = 'Find the past-time word first. This verb does not take -ed.';
-
-const CREATED_AT = '2026-12-08T00:00:00.000Z';
+export {
+    LANTERN_MARKET_PACK,
+    LANTERN_MARKET_PACK_ID,
+    LANTERN_MARKET_PACK_ITEM_COUNT,
+    LANTERN_MARKET_PACK_JSON,
+    lanternMarketMonsters
+} from './lanternMarketPack';
 
 // ---------------------------------------------------------------------------
 // Chapter 2 · Moonlit Botanical Observatory
@@ -976,13 +956,13 @@ export function whisperingHarborMonsters(): UnitPackMonster[] {
 }
 
 // ---------------------------------------------------------------------------
-// Catalog: the three-chapter starter library
+// Catalog: the four-chapter starter library
 // ---------------------------------------------------------------------------
 
 /** One built-in storybook chapter and the pack that restores it. */
 export interface StarterPackMeta {
     pack: ReviewedUnitPack;
-    chapterNumber: 1 | 2 | 3;
+    chapterNumber: 1 | 2 | 3 | 4;
     badge: string;
     badgeZh: string;
     /** The chapter's own name (the pack title before its colon), as the Storybook Shelf and the Pack Studio pills print it. */
@@ -992,7 +972,7 @@ export interface StarterPackMeta {
     focusSummaryZh: string;
 }
 
-/** Ordered chapter catalogue: 1. Lost Clockwork Library, 2. Moonlit Botanical Observatory, 3. Harbor of Whispering Maps. */
+/** Ordered chapter catalogue: 1. Lost Clockwork Library, 2. Moonlit Botanical Observatory, 3. Harbor of Whispering Maps, 4. Lantern Market of Irregular Verbs. */
 export const STARTER_UNIT_PACKS: readonly StarterPackMeta[] = [
     {
         pack: GOLDEN_UNIT_PACK,
@@ -1023,10 +1003,20 @@ export const STARTER_UNIT_PACKS: readonly StarterPackMeta[] = [
         shortTitleZh: '低语海港地图集',
         focusSummary: 'Pronouns, inference & irregular past',
         focusSummaryZh: '代词指代、推理与不规则过去式'
+    },
+    {
+        pack: LANTERN_MARKET_PACK,
+        chapterNumber: 4,
+        badge: 'Chapter 4',
+        badgeZh: '第 4 章',
+        shortTitle: 'Lantern Market of Irregular Verbs',
+        shortTitleZh: '不规则动词灯笼集市',
+        focusSummary: 'Irregular past, routines & reading clues',
+        focusSummaryZh: '不规则过去式、日常习惯与阅读线索'
     }
 ];
 
-/** Total items across the three built-in chapters (the "~60-item zero-key curriculum library"). */
+/** Total items across the four built-in chapters (the zero-key curriculum library). */
 export const STARTER_UNIT_PACK_ITEM_COUNT = STARTER_UNIT_PACKS.reduce((sum, meta) => sum + meta.pack.items.length, 0);
 
 /** Resolves a built-in starter pack by id; unknown, empty, or missing ids return `undefined`. */

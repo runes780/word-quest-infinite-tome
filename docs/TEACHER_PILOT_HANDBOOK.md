@@ -5,8 +5,8 @@
 
 > **Read this first · 先读这里**
 >
-> - **EN** — This handbook covers only what runs entirely on the device: the three built-in storybook chapters, the Pack Studio, the printable worksheet, and the anonymous class receipt. No account, no API key and no AI request is needed at any step. None of it is a claim about learning gains. The pilot *collects evidence*; it does not *prove* anything yet, and real students take part only after guardian consent and learner assent (Section 6).
-> - **中文** — 本手册只涉及完全在本机运行的内容：内置的三个故事章节、造包工坊、可打印练习单和匿名班级回执。全程无需账号、无需 API 密钥，也不会发出任何 AI 请求。这里没有任何“学习效果”的声明。试点只是**收集证据**，目前**不证明**任何结论；只有在取得监护人同意和学习者认可之后，真实学生才能参加（见第 6 节）。
+> - **EN** — This handbook covers only what runs entirely on the device: the four built-in storybook chapters, the Pack Studio, the printable worksheet, and the anonymous class receipt. No account, no API key and no AI request is needed at any step. None of it is a claim about learning gains. The pilot *collects evidence*; it does not *prove* anything yet, and real students take part only after guardian consent and learner assent (Section 6).
+> - **中文** — 本手册只涉及完全在本机运行的内容：内置的四个故事章节、造包工坊、可打印练习单和匿名班级回执。全程无需账号、无需 API 密钥，也不会发出任何 AI 请求。这里没有任何“学习效果”的声明。试点只是**收集证据**，目前**不证明**任何结论；只有在取得监护人同意和学习者认可之后，真实学生才能参加（见第 6 节）。
 
 Button names are quoted exactly as they appear in the app. The app language follows the browser; change it under ⚙ → **Language / 语言**.
 按钮名称均与界面原文一致。应用语言跟随浏览器，可在 ⚙ 设置 → **Language / 语言** 中切换。
@@ -28,7 +28,7 @@ Button names are quoted exactly as they appear in the app. The app language foll
 | --- | --- |
 | **Devices:** one browser per learner or per pair (iPad, Chromebook, laptop or phone). Everything is stored in that browser on that device. There are no accounts and no sync, so **the same learner should keep the same device** for two weeks. | **设备：** 每位学习者或每两人一台（iPad、Chromebook、笔记本或手机）。全部数据保存在该设备的这个浏览器里。没有账号，也没有同步，所以**两周内请让同一位学习者固定使用同一台设备**。 |
 | **Access:** open the app from your school network or a machine you control, or load the page before class. Once the page has loaded, nothing in this pilot needs the internet (one exception: some desktop browsers read aloud with an online voice — see Section 5). Nothing is ever sent to an AI provider. | **访问：** 通过校园网或你自己控制的电脑打开应用，或者课前先加载好页面。页面加载完成后，本试点不需要联网（唯一的例外：某些桌面浏览器会用在线语音朗读——见第 5 节）。任何内容都不会发送给 AI 服务商。 |
-| **Content:** built in, so there are no files to prepare. Chapter 1 *Lost Clockwork Library* (23 items), Chapter 2 *Moonlit Botanical Observatory* (18 items), Chapter 3 *Harbor of Whispering Maps* (18 items): 59 items and 15 illustrated story pages. | **内容：** 全部内置，无需准备文件。第 1 章《失落的发条图书馆》（23 题）、第 2 章《月光植物天文台》（18 题）、第 3 章《低语海港地图集》（18 题）：共 59 题、15 页插图故事。 |
+| **Content:** built in, so there are no files to prepare. Chapter 1 *Lost Clockwork Library* (23 items), Chapter 2 *Moonlit Botanical Observatory* (18 items), Chapter 3 *Harbor of Whispering Maps* (18 items), Chapter 4 *Lantern Market of Irregular Verbs* (25 items): 84 items and 20 illustrated story pages. | **内容：** 全部内置，无需准备文件。第 1 章《失落的发条图书馆》（23 题）、第 2 章《月光植物天文台》（18 题）、第 3 章《低语海港地图集》（18 题）、第 4 章《不规则动词灯笼集市》（25 题）：共 84 题、20 页插图故事。 |
 | **Teacher device:** the same app, plus one folder for the anonymous receipts (Section 4). | **教师设备：** 同一个应用，外加一个存放匿名回执的文件夹（见第 4 节）。 |
 
 ---
@@ -65,11 +65,11 @@ Every built-in item passes automated checks (no answer printed in a grammar stem
 
 ### Step 5 · Export the `.wqpack.json` · 导出 `.wqpack.json`
 
-- **EN** — Tap **Build & download .wqpack.json**. A file such as `lost-clockwork-library-past-tense-story-clues.wqpack.json` downloads; it contains lesson content only. Share it by AirDrop, USB or your class portal, and learners tap **Import Unit Pack (.wqpack.json)** on their home desk. Repeat for Chapters 2 and 3.
-  - If you changed nothing, you can skip the files: every device already has the three chapters.
+- **EN** — Tap **Build & download .wqpack.json**. A file such as `lost-clockwork-library-past-tense-story-clues.wqpack.json` downloads; it contains lesson content only. Share it by AirDrop, USB or your class portal, and learners tap **Import Unit Pack (.wqpack.json)** on their home desk. Repeat for Chapters 2 to 4.
+  - If you changed nothing, you can skip the files: every device already has the four chapters.
   - Edits live in the studio until you download, and switching chapters clears them — download before you move on.
-- **中文** — 点击 **生成并下载 .wqpack.json**。会下载一个如 `lost-clockwork-library-past-tense-story-clues.wqpack.json` 的文件，里面只有课时内容。通过 AirDrop、U 盘或班级平台分享，学生在首页点击 **导入单元包 (.wqpack.json)**。第 2、3 章重复同样的步骤。
-  - 如果你什么都没改，可以跳过文件：每台设备都已内置这三章。
+- **中文** — 点击 **生成并下载 .wqpack.json**。会下载一个如 `lost-clockwork-library-past-tense-story-clues.wqpack.json` 的文件，里面只有课时内容。通过 AirDrop、U 盘或班级平台分享，学生在首页点击 **导入单元包 (.wqpack.json)**。第 2–4 章重复同样的步骤。
+  - 如果你什么都没改，可以跳过文件：每台设备都已内置这四章。
   - 修改只保留在造包工坊里，直到你下载；切换章节会清空修改——请先下载再切换。
 
 ### Step 6 · Print the paper worksheet (optional) · 打印纸质练习单（可选）
@@ -98,7 +98,7 @@ Every built-in item passes automated checks (no answer printed in a grammar stem
 | **Week 1 · S3** | **Today's Learning Path → Start Evidence Expedition** · **今日学习路径 → 开始证据远征** | The path lists a 24-hour *Retention check* (Memory Echo) whenever one is due for anything answered independently yesterday, plus one or two practice steps. · 只要昨天有独立答对的内容，“今日学习路径”就会列出 24 小时 *延迟回忆*（记忆回声），另加一到两步练习。 | End with **Open Story Codex**: seals and lanterns are the motivation signal, not the learning signal. · 结束时打开 **故事图鉴**：印章和灯笼是动机信号，不是学习信号。 |
 | **Week 2 · S4** | Chapter 3 *Harbor of Whispering Maps* — **Storybook Shelf → Play this chapter** · 第 3 章《低语海港地图集》——**故事书架 → 玩这一章** | Pronoun reference (*he / she / they / it*); reading inference; irregular past *found / took / gave*. Mirror-Trick, Fog-Clue and Clock-Thief Gremlins. · 代词指代（*he / she / they / it*）；阅读推断；不规则过去式 *found / took / gave*。影子指代怪、迷雾线索怪、时光偷词怪。 | Do they tap the proof sentence before guessing? · 他们会先点出证据句再作答吗？ |
 | **Week 2 · S5** | **Start Evidence Expedition** · **开始证据远征** | Spaced delayed probes (24-hour and 7-day *Retention check*) and, once a skill has enough independent evidence, a **New Story Quest** (the same skill in a fresh context). · 间隔延迟探测（24 小时与 7 天 *延迟回忆*），以及在某个技能积累了足够的独立证据后出现的 **新故事挑战**（同一技能、全新语境）。 | Tell learners: answer first, no clues — that is what makes it a check. · 告诉学生：先独立作答、不用线索——这样才算一次“检测”。 |
-| **Week 2 · S6** | Learner's choice: a chapter, or **Practice beating this Gremlin** in the Story Codex · 学生自选：再玩一章，或在故事图鉴里 **练一练：打败这只捣蛋鬼** | Re-reading the restored chapters closes the story loop. · 重读已修复的章节，为故事画上句号。 | Wrap-up: Adult Three Questions per device (5 minutes), receipts, and a class read-aloud of all three chapters. · 收尾：逐台设备看“成人三问”（5 分钟）、导出回执、全班朗读三章故事。 |
+| **Week 2 · S6** | Learner's choice: a chapter, or **Practice beating this Gremlin** in the Story Codex · 学生自选：再玩一章，或在故事图鉴里 **练一练：打败这只捣蛋鬼** | Re-reading the restored chapters closes the story loop. · 重读已修复的章节，为故事画上句号。 | Wrap-up: Adult Three Questions per device (5 minutes), receipts, and a class read-aloud of all four chapters. · 收尾：逐台设备看“成人三问”（5 分钟）、导出回执、全班朗读四章故事。 |
 
 **Class rules that keep the evidence honest · 让证据保持诚实的课堂规则**
 

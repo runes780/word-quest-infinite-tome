@@ -24,9 +24,9 @@ import { objectiveTitle } from '@/lib/data/learningObjectives';
 import type { CachedQuestion } from '@/db/db';
 
 /**
- * `'golden'` is the built-in storybook library (Pedagogy V2 / P11): all three reviewed starter chapters,
- * with the Golden Pack as chapter 1 selected by default so the studio's original behaviour is unchanged.
- * `'reviews'` is the educator's own approved questions.
+ * `'golden'` is the built-in storybook library (Pedagogy V2 / P11, V3 / Q02): all four reviewed starter
+ * chapters, with the Golden Pack as chapter 1 selected by default so the studio's original behaviour is
+ * unchanged. `'reviews'` is the educator's own approved questions.
  */
 type PackSource = 'golden' | 'reviews';
 

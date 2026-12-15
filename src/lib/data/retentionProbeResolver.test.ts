@@ -8,7 +8,9 @@ import {
     MOONLIT_OBSERVATORY_PACK_ID,
     STARTER_UNIT_PACK_ITEM_COUNT,
     WHISPERING_HARBOR_PACK,
-    WHISPERING_HARBOR_PACK_ID
+    WHISPERING_HARBOR_PACK_ID,
+    LANTERN_MARKET_PACK,
+    LANTERN_MARKET_PACK_ID
 } from './starterUnitPacks';
 import { setActiveUnitPack } from './learningRunAdapter';
 import { buildDueRetentionProbes, type DueRetentionProbe } from './retentionProbes';
@@ -293,15 +295,31 @@ describe('resolveRetentionProbeItem · tier order', () => {
         expect(packItemIdOf(withOtherChapterActive)).toBe('harbor-past-took-day-1');
         expect(resolveRetentionProbeItem(tookProbe(), { activePack: null })).toEqual(withOtherChapterActive);
 
-        // A vocab echo learned in Chapter 3, with no pack active at all.
+        // A vocab echo learned in Chapter 3, with no pack active at all: Chapters 1–3 author no vocab probe, so
+        // Chapter 4's reviewed `dim` echo carries it as a cross-family stand-in, tagged with the scheduled family.
         const vocab = resolveRetentionProbeItem(probe({
             objectiveId: 'vocab_context_meaning',
             itemFamilyId: 'family_vocab_faded_context',
             equivalenceGroup: 'equiv_faded_hard_to_see',
             originalContextId: 'harbor_vocab_faded_context_1'
         }), { activePack: null });
-        // No chapter authors a vocab probe; the controlled pack has a different family only, so this echo waits.
-        expect(vocab).toBeNull();
+        expect(vocab).toEqual(expect.objectContaining({ sourceKind: 'starter-pack', sourcePackId: LANTERN_MARKET_PACK_ID }));
+        expect(vocab?.monster).toEqual(expect.objectContaining({
+            packItemId: 'lantern-vocab-dim-day-1',
+            contextId: 'lantern_vocab_dim_context_2',
+            itemFamilyId: 'family_vocab_faded_context',
+            equivalenceGroup: 'equiv_faded_hard_to_see',
+            assessmentRole: 'delayed-probe',
+            probeStage: 'day-1',
+            supportLevel: 0
+        }));
+        // Before Chapter 4 the same echo waited: the 13 slots Q02 filled were the whole reason.
+        expect(resolveRetentionProbeItem(probe({
+            objectiveId: 'vocab_context_meaning',
+            itemFamilyId: 'family_vocab_faded_context',
+            equivalenceGroup: 'equiv_faded_hard_to_see',
+            originalContextId: 'harbor_vocab_faded_context_1'
+        }), { activePack: null, starterPacks: [GOLDEN_UNIT_PACK, MOONLIT_OBSERVATORY_PACK, WHISPERING_HARBOR_PACK] })).toBeNull();
     });
 
     it('is deterministic and returns stable monster ids', () => {
@@ -547,6 +565,47 @@ describe('answering a resolved probe closes the due probe and earns retention ev
         expect(afterMiss.find((entry) => entry.stage === 'day-1')).toEqual(expect.objectContaining({ priorFailedAttempts: 1, overdueMs: 0 }));
         expect(sealTierForObjective('present_simple', [baseline, wrong])).toBe('bronze');
     });
+
+    it('Q02: every one of the seven objectives can earn a Gold Seal from the starter library alone, with no pack active and no API key', () => {
+        // One reviewed practice context per objective, taken from across the four chapters.
+        const starts: ReadonlyArray<[LearningObjectiveId, string, string, string]> = [
+            ['present_simple', WATERS, WATERS_EQUIV, 'observatory_present_waters_context_1'],
+            ['past_tense_basic', TOOK, TOOK_EQUIV, 'harbor_past_took_context_1'],
+            ['vocab_context_meaning', 'family_vocab_dim_context', 'equiv_dim_not_very_bright', 'lantern_vocab_dim_context_1'],
+            ['pronoun_reference', 'family_pronoun_subject_she', 'equiv_she_named_person', 'lantern_pronoun_she_context_1'],
+            ['preposition_place_time', 'family_preposition_place_between', 'equiv_between_place', 'lantern_prep_between_context_1'],
+            ['reading_detail', 'family_reading_detail_object', 'equiv_find_stated_thing', 'lantern_detail_bell_context_1'],
+            ['reading_inference', 'family_inference_saving_coins', 'equiv_saving_coins_small_choice', 'lantern_infer_coins_context_1']
+        ];
+        expect(starts.map(([objectiveId]) => objectiveId)).toEqual(LEARNING_OBJECTIVES.map((objective) => objective.objectiveId));
+
+        starts.forEach(([objectiveId, itemFamilyId, equivalenceGroup, contextId]) => {
+            const baseline = baselineEvent({ learningObjectiveId: objectiveId, itemFamilyId, equivalenceGroup, contextId });
+            const due = buildDueRetentionProbes([baseline], EIGHT_DAYS_LATER);
+            expect(due.map((entry) => entry.stage)).toEqual(['day-1', 'day-7']);
+
+            const events = [baseline];
+            due.forEach((entry) => {
+                const resolved = must(resolveRetentionProbeItem(entry, { activePack: null }), `${objectiveId} ${entry.stage} echo`);
+                expect(resolved.sourceKind).toBe('starter-pack');
+                expect(resolved.monster).toEqual(expect.objectContaining({
+                    learningObjectiveId: objectiveId,
+                    assessmentRole: 'delayed-probe',
+                    probeStage: entry.stage,
+                    supportLevel: 0,
+                    reviewerStatus: 'system-reviewed'
+                }));
+                // The learning sentence is never the probe, and the two echoes are two different pages.
+                expect(resolved.monster.contextId).not.toBe(contextId);
+                events.push(answerEvent(resolved.monster, EIGHT_DAYS_LATER));
+            });
+            expect(new Set(events.slice(1).map((event) => event.contextId)).size).toBe(2);
+            expect(events.slice(1).every((event) => event.evidenceStrength === 'delayed-independent')).toBe(true);
+            // Both echoes closed and the objective's seal is gold: the whole loop ran on built-in content.
+            expect(buildDueRetentionProbes(events, EIGHT_DAYS_LATER)).toEqual([]);
+            expect(sealTierForObjective(objectiveId, events)).toBe('gold');
+        });
+    });
 });
 
 // --- Memory Echo launch -----------------------------------------------------------
@@ -661,33 +720,64 @@ describe('buildMemoryEchoLaunch', () => {
 // --- Offline measurement coverage audit ---------------------------------------------
 
 describe('summarizeOfflineMeasurementCoverage', () => {
-    it('reports all 7 canonical objectives in catalog order with reviewed practice, day-1, day-7 and transfer counts for the starter library', () => {
+    it('reports all 7 canonical objectives in catalog order with reviewed practice, day-1, day-7 and transfer counts for the four-chapter starter library', () => {
         const coverage = summarizeOfflineMeasurementCoverage();
         expect(coverage.objectives.map((entry) => entry.objectiveId)).toEqual(LEARNING_OBJECTIVES.map((objective) => objective.objectiveId));
-        expect(coverage.packCount).toBe(3);
-        expect(coverage.itemCount).toBe(59);
+        expect(coverage.packCount).toBe(4);
+        expect(coverage.itemCount).toBe(84);
         expect(coverage.itemCount).toBe(STARTER_UNIT_PACK_ITEM_COUNT);
-        expect(coverage.totals).toEqual({ practice: 45, 'day-1': 4, 'day-7': 3, transfer: 7 });
-        expect(coverage.packs.map((pack) => pack.packId)).toEqual([GOLDEN_UNIT_PACK_ID, MOONLIT_OBSERVATORY_PACK_ID, WHISPERING_HARBOR_PACK_ID]);
+        expect(coverage.totals).toEqual({ practice: 57, 'day-1': 9, 'day-7': 7, transfer: 11 });
+        expect(coverage.packs.map((pack) => pack.packId)).toEqual([GOLDEN_UNIT_PACK_ID, MOONLIT_OBSERVATORY_PACK_ID, WHISPERING_HARBOR_PACK_ID, LANTERN_MARKET_PACK_ID]);
 
         const countsByObjective = Object.fromEntries(coverage.objectives.map((entry) => [entry.objectiveId, entry.counts]));
         expect(countsByObjective).toEqual({
-            present_simple: { practice: 9, 'day-1': 2, 'day-7': 0, transfer: 0 },
-            past_tense_basic: { practice: 14, 'day-1': 2, 'day-7': 1, transfer: 2 },
-            vocab_context_meaning: { practice: 3, 'day-1': 0, 'day-7': 0, transfer: 0 },
-            pronoun_reference: { practice: 4, 'day-1': 0, 'day-7': 1, transfer: 0 },
-            preposition_place_time: { practice: 9, 'day-1': 0, 'day-7': 1, transfer: 0 },
-            reading_detail: { practice: 3, 'day-1': 0, 'day-7': 0, transfer: 2 },
-            reading_inference: { practice: 3, 'day-1': 0, 'day-7': 0, transfer: 3 }
+            present_simple: { practice: 11, 'day-1': 2, 'day-7': 1, transfer: 1 },
+            past_tense_basic: { practice: 18, 'day-1': 2, 'day-7': 1, transfer: 2 },
+            vocab_context_meaning: { practice: 4, 'day-1': 1, 'day-7': 1, transfer: 1 },
+            pronoun_reference: { practice: 5, 'day-1': 1, 'day-7': 1, transfer: 1 },
+            preposition_place_time: { practice: 11, 'day-1': 1, 'day-7': 1, transfer: 1 },
+            reading_detail: { practice: 4, 'day-1': 1, 'day-7': 1, transfer: 2 },
+            reading_inference: { practice: 4, 'day-1': 1, 'day-7': 1, transfer: 3 }
         });
         expect(coverage.objectives.find((entry) => entry.objectiveId === 'past_tense_basic')).toEqual(expect.objectContaining({
             title: 'Basic Past Tense',
-            counts: { practice: 14, 'day-1': 2, 'day-7': 1, transfer: 2 },
-            families: { practice: 8, 'day-1': 2, 'day-7': 1, transfer: 2 },
+            counts: { practice: 18, 'day-1': 2, 'day-7': 1, transfer: 2 },
+            families: { practice: 12, 'day-1': 2, 'day-7': 1, transfer: 2 },
             missingSlots: []
         }));
+        expect(coverage.objectives.find((entry) => entry.objectiveId === 'preposition_place_time')?.families).toEqual({ practice: 6, 'day-1': 1, 'day-7': 1, transfer: 1 });
 
-        // Three chapters leave exactly these 13 (objective, slot) pairs without content; Q02 (Chapter 4) fills them.
+        // Q02 (Chapter 4) filled the 13 slots the first three chapters lacked: the 7 × 4 offline Gold-Seal matrix is complete.
+        expect(coverage.missingSlots).toEqual([]);
+        expect(coverage.complete).toBe(true);
+        expect(coverage.objectives.every((entry) => entry.missingSlots.length === 0)).toBe(true);
+        // Every objective can be learned, echoed at 24 hours, echoed at 7 days, and transferred without an API key.
+        coverage.objectives.forEach((entry) => {
+            expect(Object.values(entry.counts).every((count) => count >= 1)).toBe(true);
+            expect(Object.values(entry.families).every((count) => count >= 1)).toBe(true);
+        });
+        // Chapter 4 alone carries the slots nobody else had: every one of its 13 measurement items lands in a slot that is empty without it.
+        const withoutChapter4 = summarizeOfflineMeasurementCoverage([GOLDEN_UNIT_PACK, MOONLIT_OBSERVATORY_PACK, WHISPERING_HARBOR_PACK]);
+        const chapter4 = coverage.packs.find((pack) => pack.packId === LANTERN_MARKET_PACK_ID)!;
+        expect(chapter4.itemCount).toBe(25);
+        const filled = LEARNING_OBJECTIVES.flatMap((objective) => (['practice', 'day-1', 'day-7', 'transfer'] as const)
+            .filter((slot) => withoutChapter4.objectives.find((entry) => entry.objectiveId === objective.objectiveId)!.counts[slot] === 0)
+            .map((slot) => ({ objectiveId: objective.objectiveId, slot })));
+        expect(filled).toHaveLength(13);
+        const chapter4Measurement = LEARNING_OBJECTIVES.reduce((sum, objective) => {
+            const counts = chapter4.objectives[objective.objectiveId];
+            return sum + counts['day-1'] + counts['day-7'] + counts.transfer;
+        }, 0);
+        expect(chapter4Measurement).toBe(13);
+        expect(new Set(filled.map((slot) => `${slot.objectiveId}:${slot.slot}`)).size).toBe(13);
+    });
+
+    it('still reports the 13 missing slots for the first three chapters alone, so the audit keeps its teeth', () => {
+        const coverage = summarizeOfflineMeasurementCoverage([GOLDEN_UNIT_PACK, MOONLIT_OBSERVATORY_PACK, WHISPERING_HARBOR_PACK]);
+        expect(coverage.packCount).toBe(3);
+        expect(coverage.itemCount).toBe(59);
+        expect(coverage.totals).toEqual({ practice: 45, 'day-1': 4, 'day-7': 3, transfer: 7 });
+        expect(coverage.objectives.every((entry) => entry.missingSlots.length === coverage.missingSlots.filter((slot) => slot.objectiveId === entry.objectiveId).length)).toBe(true);
         expect(coverage.missingSlots).toEqual([
             { objectiveId: 'present_simple', slot: 'day-7' },
             { objectiveId: 'present_simple', slot: 'transfer' },
@@ -704,7 +794,21 @@ describe('summarizeOfflineMeasurementCoverage', () => {
             { objectiveId: 'reading_inference', slot: 'day-7' }
         ]);
         expect(coverage.complete).toBe(false);
-        expect(coverage.objectives.every((entry) => entry.missingSlots.length === coverage.missingSlots.filter((slot) => slot.objectiveId === entry.objectiveId).length)).toBe(true);
+        // Chapter 4 on its own is not complete either: it carries only the slots the first three chapters lacked
+        // (plus the day-7 / transfer partners its own probes needed), so the complete matrix is a property of the
+        // four-chapter library, not of any one chapter.
+        const chapter4Only = summarizeOfflineMeasurementCoverage([LANTERN_MARKET_PACK]);
+        expect(chapter4Only.complete).toBe(false);
+        expect(chapter4Only.missingSlots).toEqual([
+            { objectiveId: 'present_simple', slot: 'day-1' },
+            { objectiveId: 'past_tense_basic', slot: 'day-1' },
+            { objectiveId: 'past_tense_basic', slot: 'day-7' },
+            { objectiveId: 'past_tense_basic', slot: 'transfer' },
+            { objectiveId: 'pronoun_reference', slot: 'day-7' },
+            { objectiveId: 'preposition_place_time', slot: 'day-7' },
+            { objectiveId: 'reading_detail', slot: 'transfer' },
+            { objectiveId: 'reading_inference', slot: 'transfer' }
+        ]);
     });
 
     it('audits any pack list: dedupes packs and items, counts only reviewed items, ignores unknown objectives, handles no packs', () => {

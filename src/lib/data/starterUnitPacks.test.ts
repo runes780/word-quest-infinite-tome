@@ -1,4 +1,7 @@
 import {
+    LANTERN_MARKET_PACK,
+    LANTERN_MARKET_PACK_ID,
+    LANTERN_MARKET_PACK_JSON,
     MOONLIT_OBSERVATORY_PACK,
     MOONLIT_OBSERVATORY_PACK_ID,
     MOONLIT_OBSERVATORY_PACK_JSON,
@@ -9,12 +12,13 @@ import {
     WHISPERING_HARBOR_PACK_JSON,
     getStarterPackMeta,
     getStarterUnitPack,
+    lanternMarketMonsters,
     moonlitObservatoryMonsters,
     whisperingHarborMonsters
 } from './starterUnitPacks';
 import { GOLDEN_UNIT_PACK, GOLDEN_UNIT_PACK_ID, GOLDEN_UNIT_PACK_JSON } from './goldenUnitPack';
 import { MAX_UNIT_PACK_JSON_CHARS, parseUnitPackJson, selectSessionItems, unitPackToMonsters, type ReviewedUnitPack, type UnitPackItem } from './unitPack';
-import type { SentenceBuildPayload, SpotFixPayload } from './questionInteractions';
+import type { ListenFirstPayload, SentenceBuildPayload, SpotFixPayload } from './questionInteractions';
 import { GRAMMAR_FORM_OBJECTIVE_IDS, questionStemLeaksAnswer } from './controlledContentPack';
 import { evaluateGeneratedQuestion } from './generatedContentEval';
 import { lookupDistractorFeedback, MAX_DISTRACTOR_TIP_CHARS, sanitizeDistractorFeedback } from './distractorFeedback';
@@ -24,6 +28,8 @@ import { LEARNING_OBJECTIVES } from './learningObjectives';
 import { normalizeMissionMonsters } from './missionSanitizer';
 import { getStoryChapterForPack, STORY_CHAPTERS } from './storyChapter';
 import { validateLearningTaskContract } from './learningTaskContract';
+import { availableStrategiesForQuestion } from './linguisticStrategies';
+import { selectTwinRepairCandidate } from './twinRepair';
 import { applyLearningMetadataForSource } from '@/store/modules/questionFlow';
 
 const ALL_PACKS: readonly ReviewedUnitPack[] = STARTER_UNIT_PACKS.map((meta) => meta.pack);
@@ -35,6 +41,7 @@ const packItem = (pack: ReviewedUnitPack, id: string) => {
 };
 const observatoryItem = (id: string) => packItem(MOONLIT_OBSERVATORY_PACK, id);
 const harborItem = (id: string) => packItem(WHISPERING_HARBOR_PACK, id);
+const lanternItem = (id: string) => packItem(LANTERN_MARKET_PACK, id);
 const monstersOf = (pack: ReviewedUnitPack) => unitPackToMonsters(pack);
 const countByMechanic = (pack: ReviewedUnitPack, kind: string) => pack.items.filter((item) => item.interactionPayload?.kind === kind).length;
 const practiceOf = (pack: ReviewedUnitPack) => pack.items.filter((item) => item.assessmentRole === 'practice');
@@ -56,21 +63,48 @@ const HARBOR_DEFAULT_SESSION = [
     'harbor-prep-at-spot-fix', 'harbor-detail-compass-evidence', 'harbor-present-checks-listen', 'harbor-past-gave-build',
     'harbor-infer-ferry-evidence', 'harbor-past-visited-listen'
 ];
+const LANTERN_DEFAULT_SESSION = [
+    'lantern-past-made-spot-fix', 'lantern-pronoun-she-evidence', 'lantern-vocab-dim-listen', 'lantern-present-lights-build',
+    'lantern-past-wrote-spot-fix', 'lantern-prep-between-build', 'lantern-past-bought-listen', 'lantern-detail-bell-evidence',
+    'lantern-past-came-listen', 'lantern-infer-coins-evidence'
+];
+
+/** What one chapter is shaped like, so the shared integrity blocks below can pin every chapter exactly. */
+interface ChapterShape {
+    items: number;
+    practice: number;
+    measurement: number;
+    /** `probeStage` of every delayed probe, sorted. */
+    probeStages: string[];
+    transfers: number;
+    /** Practice items outside the default ten-page session (twin siblings and extra exposures). */
+    leftovers: number;
+    /** The fewest items any one of the four mechanics ships with in this chapter. */
+    minPerMechanic: number;
+    builders: number;
+}
+const OBSERVATORY_SHAPE: ChapterShape = { items: 18, practice: 14, measurement: 4, probeStages: ['day-1', 'day-7'], transfers: 2, leftovers: 4, minPerMechanic: 3, builders: 3 };
+const HARBOR_SHAPE: ChapterShape = { items: 18, practice: 14, measurement: 4, probeStages: ['day-1', 'day-7'], transfers: 2, leftovers: 4, minPerMechanic: 3, builders: 3 };
+/** Chapter 4 spends its twelve practice slots on four irregular verbs and seven objectives, so two mechanics ship twice. */
+const LANTERN_SHAPE: ChapterShape = { items: 25, practice: 12, measurement: 13, probeStages: ['day-1', 'day-1', 'day-1', 'day-1', 'day-1', 'day-7', 'day-7', 'day-7', 'day-7'], transfers: 4, leftovers: 2, minPerMechanic: 2, builders: 2 };
 
 const NEW_CHAPTERS: ReadonlyArray<{ pack: ReviewedUnitPack; packId: string; json: string; itemIds: Array<(id: string) => UnitPackItem>; monsters: () => ReturnType<typeof unitPackToMonsters>; session: string[] }> = [
     { pack: MOONLIT_OBSERVATORY_PACK, packId: MOONLIT_OBSERVATORY_PACK_ID, json: MOONLIT_OBSERVATORY_PACK_JSON, itemIds: [observatoryItem], monsters: moonlitObservatoryMonsters, session: OBSERVATORY_DEFAULT_SESSION },
-    { pack: WHISPERING_HARBOR_PACK, packId: WHISPERING_HARBOR_PACK_ID, json: WHISPERING_HARBOR_PACK_JSON, itemIds: [harborItem], monsters: whisperingHarborMonsters, session: HARBOR_DEFAULT_SESSION }
+    { pack: WHISPERING_HARBOR_PACK, packId: WHISPERING_HARBOR_PACK_ID, json: WHISPERING_HARBOR_PACK_JSON, itemIds: [harborItem], monsters: whisperingHarborMonsters, session: HARBOR_DEFAULT_SESSION },
+    { pack: LANTERN_MARKET_PACK, packId: LANTERN_MARKET_PACK_ID, json: LANTERN_MARKET_PACK_JSON, itemIds: [lanternItem], monsters: lanternMarketMonsters, session: LANTERN_DEFAULT_SESSION }
 ];
 
 describe('starter curriculum storybook packs · catalogue', () => {
-    test('is a three-chapter, 59-item library ordered 1 → 2 → 3 with unique pack ids', () => {
-        expect(STARTER_UNIT_PACKS.map((meta) => meta.chapterNumber)).toEqual([1, 2, 3]);
-        expect(STARTER_UNIT_PACKS.map((meta) => meta.pack.packId)).toEqual([GOLDEN_UNIT_PACK_ID, MOONLIT_OBSERVATORY_PACK_ID, WHISPERING_HARBOR_PACK_ID]);
-        expect(new Set(STARTER_UNIT_PACKS.map((meta) => meta.pack.packId)).size).toBe(3);
+    test('is a four-chapter, 84-item library ordered 1 → 2 → 3 → 4 with unique pack ids', () => {
+        expect(STARTER_UNIT_PACKS.map((meta) => meta.chapterNumber)).toEqual([1, 2, 3, 4]);
+        expect(STARTER_UNIT_PACKS.map((meta) => meta.pack.packId)).toEqual([GOLDEN_UNIT_PACK_ID, MOONLIT_OBSERVATORY_PACK_ID, WHISPERING_HARBOR_PACK_ID, LANTERN_MARKET_PACK_ID]);
+        expect(new Set(STARTER_UNIT_PACKS.map((meta) => meta.pack.packId)).size).toBe(4);
         expect(STARTER_UNIT_PACKS[0].pack).toBe(GOLDEN_UNIT_PACK);
-        expect(STARTER_UNIT_PACK_ITEM_COUNT).toBe(59);
-        expect(STARTER_UNIT_PACKS.map((meta) => meta.pack.items.length)).toEqual([23, 18, 18]);
-        expect(ALL_ITEMS).toHaveLength(59);
+        expect(STARTER_UNIT_PACKS[3].pack).toBe(LANTERN_MARKET_PACK);
+        expect(LANTERN_MARKET_PACK_ID).toBe('starter-lantern-market');
+        expect(STARTER_UNIT_PACK_ITEM_COUNT).toBe(84);
+        expect(STARTER_UNIT_PACKS.map((meta) => meta.pack.items.length)).toEqual([23, 18, 18, 25]);
+        expect(ALL_ITEMS).toHaveLength(84);
     });
 
     test('every chapter badge, short title, and focus summary is bilingual and matches its pack and story chapter', () => {
@@ -93,9 +127,9 @@ describe('starter curriculum storybook packs · catalogue', () => {
         expect(STORY_CHAPTERS.map((chapter) => chapter.packId)).toEqual(STARTER_UNIT_PACKS.map((meta) => meta.pack.packId));
     });
 
-    test('context ids and item ids are unique across all 59 items, not just inside each pack', () => {
-        expect(new Set(ALL_ITEMS.map((item) => item.contextId)).size).toBe(59);
-        expect(new Set(ALL_ITEMS.map((item) => item.id)).size).toBe(59);
+    test('context ids and item ids are unique across all 84 items, not just inside each pack', () => {
+        expect(new Set(ALL_ITEMS.map((item) => item.contextId)).size).toBe(84);
+        expect(new Set(ALL_ITEMS.map((item) => item.id)).size).toBe(84);
         ALL_PACKS.forEach((pack) => {
             expect(new Set(pack.items.map((item) => item.contextId)).size).toBe(pack.items.length);
             expect(pack.items.every((item) => item.sourceContextSpan.trim().length > 0)).toBe(true);
@@ -115,7 +149,7 @@ describe('starter curriculum storybook packs · catalogue', () => {
         });
     });
 
-    test('the two new chapters serialise to JSON that round-trips through the validator with zero warnings and zero quarantined items', () => {
+    test('the three later chapters serialise to JSON that round-trips through the validator with zero warnings and zero quarantined items', () => {
         NEW_CHAPTERS.forEach(({ pack, json }) => {
             expect(json.length).toBeLessThan(MAX_UNIT_PACK_JSON_CHARS);
             const parsed = parseUnitPackJson(json);
@@ -135,18 +169,19 @@ describe('starter curriculum storybook packs · catalogue', () => {
 });
 
 describe.each([
-    ['Chapter 2 · Moonlit Botanical Observatory', MOONLIT_OBSERVATORY_PACK],
-    ['Chapter 3 · Harbor of Whispering Maps', WHISPERING_HARBOR_PACK]
-] as const)('%s · content integrity', (_label, pack) => {
-    test('carries 18 synthetic items: 14 mechanic practice items plus 4 reviewed measurement items across all seven objectives', () => {
-        expect(pack.items).toHaveLength(18);
+    ['Chapter 2 · Moonlit Botanical Observatory', MOONLIT_OBSERVATORY_PACK, OBSERVATORY_SHAPE],
+    ['Chapter 3 · Harbor of Whispering Maps', WHISPERING_HARBOR_PACK, HARBOR_SHAPE],
+    ['Chapter 4 · Lantern Market of Irregular Verbs', LANTERN_MARKET_PACK, LANTERN_SHAPE]
+] as const)('%s · content integrity', (_label, pack, shape) => {
+    test(`carries ${shape.items} synthetic items: ${shape.practice} mechanic practice items plus ${shape.measurement} reviewed measurement items across all seven objectives`, () => {
+        expect(pack.items).toHaveLength(shape.items);
         const practice = practiceOf(pack);
         const measurement = pack.items.filter((entry) => entry.assessmentRole !== 'practice');
-        expect(practice).toHaveLength(14);
-        expect(measurement).toHaveLength(4);
+        expect(practice).toHaveLength(shape.practice);
+        expect(measurement).toHaveLength(shape.measurement);
         // Every practice item is a mechanic item and every mechanic item is a practice item.
         expect(practice.every((entry) => entry.interactionPayload)).toBe(true);
-        expect(pack.items.filter((entry) => entry.interactionPayload)).toHaveLength(14);
+        expect(pack.items.filter((entry) => entry.interactionPayload)).toHaveLength(shape.practice);
         expect(measurement.every((entry) => entry.interactionPayload === undefined)).toBe(true);
         practice.forEach((entry) => {
             expect(entry.supportLevel).toBe(1);
@@ -156,9 +191,9 @@ describe.each([
         LEARNING_OBJECTIVES.forEach((objective) => expect(objectives.has(objective.objectiveId)).toBe(true));
     });
 
-    test('ships every one of the four interactive mechanics at least three times, with construct-scoped skill tags', () => {
+    test('ships every one of the four interactive mechanics (at least the chapter minimum), with construct-scoped skill tags', () => {
         (['evidence-highlight', 'spot-fix', 'sentence-build', 'listen-first'] as const).forEach((kind) => {
-            expect(countByMechanic(pack, kind)).toBeGreaterThanOrEqual(3);
+            expect(countByMechanic(pack, kind)).toBeGreaterThanOrEqual(shape.minPerMechanic);
         });
         pack.items.forEach((entry) => {
             // `construct:target`, e.g. `past_tense:irregular_took` or `preposition_time:at`.
@@ -291,8 +326,8 @@ describe.each([
         const transfers = pack.items.filter((entry) => entry.assessmentRole === 'transfer');
         const practiceObjectives = objectivesOf(practiceOf(pack));
 
-        expect(probes.map((probe) => probe.probeStage).sort()).toEqual(['day-1', 'day-7']);
-        expect(transfers).toHaveLength(2);
+        expect(probes.map((probe) => probe.probeStage).sort()).toEqual(shape.probeStages);
+        expect(transfers).toHaveLength(shape.transfers);
         expect(transfers.every((entry) => entry.transferDistance === 'near')).toBe(true);
         [...probes, ...transfers].forEach((entry) => {
             expect(practiceContexts.has(entry.contextId)).toBe(false);
@@ -314,7 +349,7 @@ describe.each([
 
     test('sentence builders keep tiles as an exact permutation and trap tiles are coached misconceptions of the same construct', () => {
         const builds = pack.items.filter((entry) => entry.interactionPayload?.kind === 'sentence-build');
-        expect(builds).toHaveLength(3);
+        expect(builds).toHaveLength(shape.builders);
         builds.forEach((entry) => {
             const payload = entry.interactionPayload as SentenceBuildPayload;
             expect([...payload.tiles].sort()).toEqual([...payload.correctOrder].sort());
@@ -465,10 +500,168 @@ describe('Chapter 3 · Harbor of Whispering Maps · authoring', () => {
     });
 });
 
+describe('Chapter 4 · Lantern Market of Irregular Verbs · authoring', () => {
+    const pack = LANTERN_MARKET_PACK;
+    const IRREGULAR = [
+        { base: 'make', past: 'made', trap: 'maked', itemId: 'lantern-past-made-spot-fix', mechanic: 'spot-fix' },
+        { base: 'write', past: 'wrote', trap: 'writed', itemId: 'lantern-past-wrote-spot-fix', mechanic: 'spot-fix' },
+        { base: 'buy', past: 'bought', trap: 'buyed', itemId: 'lantern-past-bought-listen', mechanic: 'listen-first' },
+        { base: 'come', past: 'came', trap: 'comed', itemId: 'lantern-past-came-listen', mechanic: 'listen-first' }
+    ] as const;
+
+    test('teaches four shape-shifting verbs (make / write / buy / come) with their -ed traps, the Clock-Thief, and coaching for every wrong option', () => {
+        const pastItems = pack.items.filter((entry) => entry.learningObjectiveId === 'past_tense_basic');
+        expect(pastItems.map((entry) => entry.id)).toEqual(IRREGULAR.map((entry) => entry.itemId));
+
+        IRREGULAR.forEach(({ base, past, trap, itemId, mechanic }) => {
+            const item = lanternItem(itemId);
+            expect(item.type).toBe('grammar');
+            expect(item.gremlinId).toBe('clock-thief');
+            expect(item.skillTag).toBe(`past_tense:irregular_${past}`);
+            expect(item.itemFamilyId).toBe(`family_past_irregular_${past}`);
+            // The stem supplies the base form and withholds the irregular answer; the trap is an explicit option.
+            expect(item.question).toMatch(new RegExp(`___ \\(${base}\\)`));
+            expect(questionStemLeaksAnswer(item.question, past)).toBe(false);
+            expect(item.options[item.correctIndex]).toBe(past);
+            expect(item.options).toContain(trap);
+            expect(REGULAR_ED_WORD.test(past)).toBe(false);
+            expect(item.hint).toContain('-ed');
+            expect(questionStemLeaksAnswer(item.hint, past)).toBe(false);
+            expect(item.explanation).toMatch(/shape-shift/i);
+            expect(item.explanation).toContain(`never ${trap}`);
+            expect(questionStemLeaksAnswer(item.sourceContextSpan, past)).toBe(true);
+            // Bilingual coaching for every wrong option; the trap is coached as the -ed overgeneralization it is.
+            expect(Object.keys(item.distractorFeedback as object).sort()).toEqual(item.options.filter((option) => option !== past).sort());
+            const coaching = lookupDistractorFeedback(item.distractorFeedback, trap, 'en');
+            expect(coaching?.causeTag).toBe('distractor_trap');
+            expect(coaching?.tip).toMatch(/-ed/);
+            expect(coaching?.tip).toMatch(/shape-shift/i);
+            expect(lookupDistractorFeedback(item.distractorFeedback, trap, 'zh')?.tip).toContain('不加 -ed');
+            item.options.filter((option) => option !== past).forEach((option) => {
+                expect(lookupDistractorFeedback(item.distractorFeedback, option, 'en')).not.toBeNull();
+                expect(lookupDistractorFeedback(item.distractorFeedback, option, 'zh')).not.toBeNull();
+            });
+
+            expect(item.interactionPayload?.kind).toBe(mechanic);
+            if (mechanic === 'spot-fix') {
+                // The Clock-Thief's disguised token, the past-time clue flagged, and L0 free production (P10):
+                // the learner may type the fix from memory, so a typed trap still meets its coaching.
+                const payload = item.interactionPayload as SpotFixPayload;
+                expect(payload.gremlinId).toBe('clock-thief');
+                expect(payload.tokens[payload.bugIndex]).toBe(trap);
+                expect(payload.correctFix).toBe(past);
+                expect(payload.clueIndex).not.toBe(payload.bugIndex);
+                expect(payload.tokens.join(' ')).not.toMatch(new RegExp(`(^|[^A-Za-z])${past}([^A-Za-z]|$)`, 'i'));
+                expect(payload.allowFreeInput).toBe(true);
+                expect([...payload.fixOptions].sort()).toEqual([...item.options].sort());
+            } else {
+                // A Listen First retrieval: hear the real past form before the blanked transcript appears.
+                const payload = item.interactionPayload as ListenFirstPayload;
+                expect(payload.spokenText).toBe(item.sourceContextSpan);
+                expect(payload.transcriptHint).toContain(`___ (${base})`);
+                expect(payload.transcriptHint).not.toContain(past);
+                expect(payload.hideTextByDefault).toBe(true);
+            }
+        });
+
+        // Exactly the two irregular Spot & Fix items and the routine Spot & Fix opt into free typing (P10), and nothing else.
+        const freeInput = pack.items.filter((entry) => (entry.interactionPayload as SpotFixPayload | undefined)?.allowFreeInput === true).map((entry) => entry.id).sort();
+        expect(freeInput).toEqual(['lantern-past-made-spot-fix', 'lantern-past-wrote-spot-fix', 'lantern-present-lights-spot-fix']);
+    });
+
+    test('plants each Sentence Builder trap as a coached wrong option of its own Spot & Fix sibling of the same family (P10 / P11)', () => {
+        const builds = pack.items.filter((entry) => entry.interactionPayload?.kind === 'sentence-build');
+        expect(builds.map((entry) => entry.id)).toEqual(['lantern-present-lights-build', 'lantern-prep-between-build']);
+        builds.forEach((build) => {
+            const payload = build.interactionPayload as SentenceBuildPayload;
+            // The sibling is the family's Spot & Fix: its fix is the very word the builder needs.
+            const sibling = pack.items.find((entry) =>
+                entry.id !== build.id
+                && entry.itemFamilyId === build.itemFamilyId
+                && entry.interactionPayload?.kind === 'spot-fix'
+                && payload.correctOrder.includes((entry.interactionPayload as SpotFixPayload).correctFix)
+            ) as UnitPackItem;
+            expect(sibling).toBeTruthy();
+            expect(sibling.equivalenceGroup).toBe(build.equivalenceGroup);
+            expect(sibling.skillTag).toBe(build.skillTag);
+            // Every trap is a wrong option the sibling Spot & Fix coaches, never a random word.
+            (payload.distractorTiles ?? []).forEach((trap) => {
+                expect(sibling.options).toContain(trap);
+                expect(lookupDistractorFeedback(sibling.distractorFeedback, trap, 'en')).not.toBeNull();
+                expect(lookupDistractorFeedback(sibling.distractorFeedback, trap, 'zh')).not.toBeNull();
+            });
+            // The builder prints the real form in its own standard options; every other option is a real error.
+            expect(build.options[build.correctIndex]).toBe(build.correctAnswer);
+            build.options.filter((option) => option !== build.correctAnswer).forEach((option) => {
+                expect(option).not.toBe(build.correctAnswer);
+            });
+        });
+        expect((lanternItem('lantern-present-lights-build').interactionPayload as SentenceBuildPayload).distractorTiles).toEqual(['light']);
+        expect(lanternItem('lantern-present-lights-build').options[0]).toContain('lights');
+        expect(lanternItem('lantern-present-lights-build').options[1]).toContain('light the');
+        expect((lanternItem('lantern-prep-between-build').interactionPayload as SentenceBuildPayload).distractorTiles).toEqual(['in', 'on']);
+        expect(lanternItem('lantern-prep-between-build').options[0]).toContain('between');
+        expect(lanternItem('lantern-prep-between-build').options[1]).toContain('on the two old gates');
+    });
+
+    test('rounds out the six other objectives with the Gremlin that owns each one', () => {
+        const byObjective = (objectiveId: string) => pack.items.filter((entry) => entry.learningObjectiveId === objectiveId);
+        expect(byObjective('present_simple').map((entry) => entry.gremlinId)).toEqual(['echo-skip', 'echo-skip', 'echo-skip', 'echo-skip']);
+        expect(byObjective('preposition_place_time').map((entry) => entry.skillTag)).toEqual([
+            'preposition_place:between', 'preposition_place:between', 'preposition_place:between', 'preposition_place:between'
+        ]);
+        expect(byObjective('preposition_place_time').every((entry) => entry.gremlinId === 'signpost')).toBe(true);
+        const pronouns = byObjective('pronoun_reference');
+        expect(pronouns.map((entry) => entry.skillTag).sort()).toEqual(['pronoun_reference:she', 'pronoun_reference:she', 'pronoun_reference:she']);
+        pronouns.forEach((entry) => {
+            expect(entry.gremlinId).toBe('mirror-trick');
+            expect(entry.question).toMatch(/Who does She refer to\?/);
+        });
+        expect(byObjective('vocab_context_meaning').map((entry) => entry.skillTag)).toEqual(['vocab_context:dim', 'vocab_context:dim', 'vocab_context:dim', 'vocab_context:dim']);
+        expect(byObjective('vocab_context_meaning').every((entry) => entry.gremlinId === 'word-swap' && entry.correctAnswer === 'not very bright')).toBe(true);
+        expect(byObjective('reading_detail').every((entry) => entry.gremlinId === 'fog-clue' && entry.type === 'reading')).toBe(true);
+        expect(byObjective('reading_inference').every((entry) => entry.gremlinId === 'fog-clue' && entry.type === 'reading')).toBe(true);
+    });
+
+    test('the two Spot & Fix items outside the default session are true twins of served builders, ready for the Twin Verification Check', () => {
+        const practice = unitPackToMonsters(pack).filter((monster) => monster.assessmentRole === 'practice');
+        const served = practice.filter((monster) => LANTERN_DEFAULT_SESSION.includes(monster.packItemId));
+        const twins = [
+            { repaired: 'lantern-present-lights-build', twin: 'lantern-present-lights-spot-fix' },
+            { repaired: 'lantern-prep-between-build', twin: 'lantern-prep-between-spot-fix' }
+        ];
+        twins.forEach(({ repaired, twin }) => {
+            const repairedQuestion = served.find((monster) => monster.packItemId === repaired)!;
+            expect(repairedQuestion).toBeTruthy();
+            const candidate = selectTwinRepairCandidate({
+                repairedQuestion: { ...repairedQuestion, isImmediateRepair: true, isTwinRepairCheck: false },
+                sessionQuestions: served,
+                candidatePool: practice
+            });
+            expect(candidate?.packItemId).toBe(twin);
+            expect(candidate?.equivalenceGroup).toBe(repairedQuestion.equivalenceGroup);
+            expect(candidate?.contextId).not.toBe(repairedQuestion.contextId);
+        });
+    });
+
+    test('never offers the Time-Lens for the place-preposition items (their cue is a quantity word, not a time word), and every tool runs somewhere in the chapter', () => {
+        const monsters = unitPackToMonsters(pack);
+        const between = monsters.filter((monster) => monster.skillTag === 'preposition_place:between');
+        expect(between).toHaveLength(4);
+        between.forEach((monster) => expect(availableStrategiesForQuestion(monster).map((definition) => definition.id)).not.toContain('time-lens'));
+        const offered = (itemId: string) => availableStrategiesForQuestion(monsters.find((monster) => monster.packItemId === itemId)!).map((definition) => definition.id);
+        expect(offered('lantern-past-made-spot-fix')).toContain('time-lens');
+        expect(offered('lantern-present-lights-spot-fix')).toEqual(expect.arrayContaining(['time-lens', 'subject-link']));
+        expect(offered('lantern-prep-between-spot-fix')).toContain('eliminate-trap');
+        expect(offered('lantern-past-bought-listen')).toContain('echo-read');
+    });
+});
+
 describe.each([
-    ['Chapter 2', MOONLIT_OBSERVATORY_PACK, OBSERVATORY_DEFAULT_SESSION],
-    ['Chapter 3', WHISPERING_HARBOR_PACK, HARBOR_DEFAULT_SESSION]
-] as const)('%s · default ten-page session', (_label, pack, pinned) => {
+    ['Chapter 2', MOONLIT_OBSERVATORY_PACK, OBSERVATORY_DEFAULT_SESSION, OBSERVATORY_SHAPE],
+    ['Chapter 3', WHISPERING_HARBOR_PACK, HARBOR_DEFAULT_SESSION, HARBOR_SHAPE],
+    ['Chapter 4', LANTERN_MARKET_PACK, LANTERN_DEFAULT_SESSION, LANTERN_SHAPE]
+] as const)('%s · default ten-page session', (_label, pack, pinned, shape) => {
     test('serves exactly these ten practice items, in this order: one per family, every mechanic, every objective', () => {
         expect(defaultSession(pack)).toEqual(pinned);
         const session = selectSessionItems(practiceOf(pack), 10);
@@ -488,11 +681,11 @@ describe.each([
         });
     });
 
-    test('keeps the other four practice items out of the default session as twin siblings and extra exposures', () => {
+    test('keeps the other practice items out of the default session as twin siblings and extra exposures', () => {
         const rest = practiceOf(pack).filter((entry) => !pinned.includes(entry.id));
-        expect(rest).toHaveLength(4);
+        expect(rest).toHaveLength(shape.leftovers);
         // Nothing outside the ten is ever served, and nothing inside is duplicated by family.
-        expect(new Set([...pinned, ...rest.map((entry) => entry.id)]).size).toBe(14);
+        expect(new Set([...pinned, ...rest.map((entry) => entry.id)]).size).toBe(shape.practice);
         // At least two leftovers are true twins (same family) of a served item, ready for the Twin Verification Check.
         const twins = rest.filter((entry) => pack.items.some((served) => pinned.includes(served.id) && served.itemFamilyId === entry.itemFamilyId));
         expect(twins.length).toBeGreaterThanOrEqual(2);
@@ -503,10 +696,10 @@ describe.each([
 });
 
 describe('starter packs through the monster pipeline', () => {
-    test('every monster in the two new chapters keeps its pack id, item id, and reviewed status', () => {
+    test('every monster in the three later chapters keeps its pack id, item id, and reviewed status', () => {
         NEW_CHAPTERS.forEach(({ pack, monsters }) => {
             const list = monsters();
-            expect(list).toHaveLength(18);
+            expect(list).toHaveLength(pack.items.length);
             list.forEach((monster) => {
                 expect(monster.contentPackId).toBe(pack.packId);
                 expect(pack.items.some((entry) => entry.id === monster.packItemId)).toBe(true);
