@@ -3,7 +3,7 @@
   "branch": "feat/pedagogy-mastery-v3",
   "stackedOn": "feat/pedagogy-joy-v2",
   "baselineCommit": "5499810",
-  "updatedAt": "2026-12-16T00:31:00+08:00",
+  "updatedAt": "2026-12-16T01:18:00+08:00",
   "tasks": [
     {
       "id": "Q01",
@@ -17,16 +17,17 @@
       "id": "Q02",
       "wave": "W1",
       "title": "Chapter 4 (Lantern Market) & complete 7-objective offline Gold-Seal matrix",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Delegating to GLM-5.4."
+      "status": "done",
+      "commit": "a733127",
+      "notes": "Authored Chapter 4 (Lantern Market of Irregular Verbs, 25 items + 5 illustrated story pages) completing all 13 missing measurement slots across 7 canonical objectives (summarizeOfflineMeasurementCoverage().complete === true; 84 total items, 20 story pages). Full Jest gate 123 suites / 1381 tests + lint + build green."
     },
     {
       "id": "Q03",
       "wave": "W1",
       "title": "Learner desk Memory Echo Ready card & SRSDashboard V3 overhaul",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     },
     {
       "id": "Q04",
