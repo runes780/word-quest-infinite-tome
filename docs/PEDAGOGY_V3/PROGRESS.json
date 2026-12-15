@@ -3,7 +3,7 @@
   "branch": "feat/pedagogy-mastery-v3",
   "stackedOn": "feat/pedagogy-joy-v2",
   "baselineCommit": "5499810",
-  "updatedAt": "2026-12-16T07:11:00+08:00",
+  "updatedAt": "2026-12-16T07:37:00+08:00",
   "tasks": [
     {
       "id": "Q01",
@@ -89,16 +89,17 @@
       "id": "Q11",
       "wave": "W4",
       "title": "Expand pedagogyInvariants & 4-pack x 500-seed simulation for V3 guarantees",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Delegating to GLM-5.4."
+      "status": "done",
+      "commit": "87e6e8d",
+      "notes": "Expanded pedagogyInvariants.test.ts (47->60 tests: 57 practice->day-1->day-7->Gold Seal walks, 730 Daily Warm-Up queues, 6-Gremlin Casebook + 500-record fuzzer, 20-page Read-Along, 8-key receipt allowlist) & learningRunSimulation (28->52 tests, 4-pack cross-pack measurement). Hardened gremlinCasebook.ts against corrupted placeholder correctAnswer. Full Jest 140 suites / 1858 tests + test:sim 52 + test:eval 5 + lint + build green."
     },
     {
       "id": "Q12",
       "wave": "W4",
       "title": "V3 Playwright E2E flows, docs sync & final 6-command release gate",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     }
   ]
 }
