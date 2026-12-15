@@ -3,7 +3,7 @@
   "branch": "feat/pedagogy-mastery-v3",
   "stackedOn": "feat/pedagogy-joy-v2",
   "baselineCommit": "5499810",
-  "updatedAt": "2026-12-16T01:18:00+08:00",
+  "updatedAt": "2026-12-16T01:39:00+08:00",
   "tasks": [
     {
       "id": "Q01",
@@ -25,16 +25,17 @@
       "id": "Q03",
       "wave": "W1",
       "title": "Learner desk Memory Echo Ready card & SRSDashboard V3 overhaul",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Delegating to GLM-5.4."
+      "status": "done",
+      "commit": "7c20fdf",
+      "notes": "Added MemoryEchoCard.tsx on Learner Desk (visible in Kid Focus + Full mode) and overhauled SRSDashboard.tsx into unified Memory Echo + FSRS Review Hub with WCAG AA, Escape/focus-trap, useReducedMotion. Full Jest gate 124 suites / 1403 tests + lint + build green."
     },
     {
       "id": "Q04",
       "wave": "W2",
       "title": "Replace 60s timed DailyChallenge with untimed Daily Warm-Up & Memory Quest",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     },
     {
       "id": "Q05",
