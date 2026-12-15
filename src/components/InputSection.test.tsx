@@ -11,7 +11,8 @@ import {
 } from '@/lib/data/starterUnitPacks';
 import { buildReviewedUnitPack, selectSessionItems, serializeUnitPack, type ReviewedUnitPack } from '@/lib/data/unitPack';
 import { getActiveUnitPack, setActiveUnitPack } from '@/lib/data/learningRunAdapter';
-import { db } from '@/db/db';
+import { db, type LearningEvent } from '@/db/db';
+import { buildMemoryEchoLaunch, type MemoryEchoLaunch } from '@/lib/data/retentionProbeResolver';
 
 const startGame = jest.fn();
 const startLearningRun = jest.fn();
@@ -128,9 +129,12 @@ jest.mock('./DailyChallenge', () => ({
     DailyChallenge: () => null
 }));
 
+// The hub itself has its own suite; here it is a prop recorder so the desk's wiring can be asserted.
 jest.mock('./SRSDashboard', () => ({
-    SRSDashboard: () => null
+    SRSDashboard: jest.fn(() => null)
 }));
+
+const srsDashboardMock = (jest.requireMock('./SRSDashboard') as { SRSDashboard: jest.Mock }).SRSDashboard;
 
 jest.mock('./BlessingSelection', () => ({
     BlessingSelection: () => null
@@ -563,6 +567,11 @@ describe('InputSection unit pack import and Story Codex shortcuts', () => {
 
     test('opens the Story Codex from local evidence and closes it with Escape', async () => {
         const localDb = db as unknown as { learningEvents: { toArray: jest.Mock }; objectiveMastery: { toArray: jest.Mock } };
+        render(<InputSection />);
+        const openCodex = await screen.findByRole('button', { name: 'Open Story Codex' });
+        // The desk reads learning events on mount (Memory Echo readiness, Q03); queue the codex evidence
+        // only after that first read so it is the Codex, not the desk, that sees the Gold-Seal answer.
+        await waitFor(() => expect(localDb.learningEvents.toArray).toHaveBeenCalled());
         localDb.learningEvents.toArray.mockResolvedValueOnce([{
             eventType: 'answer',
             result: 'correct',
@@ -572,9 +581,8 @@ describe('InputSection unit pack import and Story Codex shortcuts', () => {
             source: 'srs',
             timestamp: Date.now()
         }]);
-        render(<InputSection />);
 
-        fireEvent.click(await screen.findByRole('button', { name: 'Open Story Codex' }));
+        fireEvent.click(openCodex);
 
         const dialog = await screen.findByRole('dialog');
         expect(dialog).toHaveAccessibleName('Story Codex');
@@ -985,5 +993,222 @@ describe('InputSection Anti-Gremlin Playbook counter-attack (zero-AI targeted pr
         await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
         expect(startGame).not.toHaveBeenCalled();
         expect(getActiveUnitPack()).toBeNull();
+    });
+});
+
+describe('InputSection Memory Echo Ready card (Q03: one calm tap to due 24h/7d retention checks)', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const localDb = db as unknown as { learningEvents: { toArray: jest.Mock } };
+    // jsdom ships no `fetch`: install a spy so any network call fails the test loudly.
+    const fetchSpy = jest.fn();
+    const originalFetch = (globalThis as { fetch?: unknown }).fetch;
+
+    /** A reviewed, independent, correct practice answer: the only kind of event that schedules a Memory Echo. */
+    const independentAnswer = (overrides: Partial<LearningEvent> = {}): LearningEvent => ({
+        eventType: 'answer',
+        source: 'battle',
+        result: 'correct',
+        learningObjectiveId: 'present_simple',
+        itemFamilyId: 'family_present_routine_waters',
+        equivalenceGroup: 'equiv_present_routine_waters_s',
+        contextId: 'observatory_present_waters_context_1',
+        assessmentRole: 'practice',
+        reviewerStatus: 'system-reviewed',
+        evidenceStrength: 'independent',
+        supportLevel: 1,
+        timestamp: Date.now() - 8 * DAY_MS,
+        ...overrides
+    });
+
+    const awaitDeskRead = async () => {
+        await waitFor(() => expect(localDb.learningEvents.toArray).toHaveBeenCalled());
+    };
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        setActiveUnitPack(null);
+        mockApiKey = '';
+        mockLanguage = 'en';
+        mockLearnerFocusMode = false;
+        // Reset (not just clear) so no `mockResolvedValueOnce` left by an earlier test can leak in.
+        localDb.learningEvents.toArray.mockReset().mockResolvedValue([]);
+        fetchSpy.mockReset();
+        (globalThis as { fetch?: unknown }).fetch = fetchSpy;
+    });
+
+    afterEach(() => {
+        (globalThis as { fetch?: unknown }).fetch = originalFetch;
+        localDb.learningEvents.toArray.mockReset().mockResolvedValue([]);
+        setActiveUnitPack(null);
+    });
+
+    test('is hidden while no retention probe is due, even right after independent practice', async () => {
+        // Learned an hour ago: the 24-hour echo is scheduled but not due yet.
+        localDb.learningEvents.toArray.mockResolvedValueOnce([independentAnswer({ timestamp: Date.now() - 60 * 60 * 1000 })]);
+        render(<InputSection />);
+
+        expect(await screen.findByText("Today's Learning Path")).toBeInTheDocument();
+        await awaitDeskRead();
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Open Story Codex' })).not.toBeDisabled());
+        expect(screen.queryByTestId('launch-memory-echo')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('memory-echo-card')).not.toBeInTheDocument();
+        // The desk did read real evidence; there was simply nothing due.
+        expect(localDb.learningEvents.toArray).toHaveBeenCalledTimes(1);
+        expect(screen.getByTestId('pack-shortcuts')).toBeInTheDocument();
+        expect(startGame).not.toHaveBeenCalled();
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+    });
+
+    test.each([
+        ['Full Mode', false],
+        ['Kid Focus Mode', true]
+    ])('appears in %s when a 24h and a 7d probe are due, naming the skill and stages', async (_label, focusMode) => {
+        mockLearnerFocusMode = focusMode as boolean;
+        localDb.learningEvents.toArray.mockResolvedValueOnce([independentAnswer()]);
+        render(<InputSection />);
+
+        const card = await screen.findByTestId('memory-echo-card');
+        expect(screen.getByRole('heading', { level: 2, name: 'Memory Echo Ready' })).toBeInTheDocument();
+        expect(screen.getByTestId('memory-echo-count')).toHaveTextContent('2 ready');
+        expect(screen.getByTestId('memory-echo-stage-day-1')).toHaveTextContent('24h');
+        expect(screen.getByTestId('memory-echo-stage-day-7')).toHaveTextContent('7d');
+        expect(card).toHaveAttribute('data-stage-day-1', 'true');
+        expect(card).toHaveAttribute('data-stage-day-7', 'true');
+        expect(screen.getByTestId('memory-echo-skills')).toHaveTextContent('Present Simple');
+        expect(screen.getByTestId('memory-echo-skills')).toHaveTextContent('一般现在时');
+        expect(card).toHaveTextContent(/Gold Seal/);
+        expect(card).toHaveTextContent(/nothing is lost by trying/i);
+        expect(card).not.toHaveTextContent(/streak|fail|punish/i);
+        const launch = screen.getByTestId('launch-memory-echo');
+        expect(launch).toHaveClass('min-h-[44px]');
+        expect(launch).toHaveTextContent('Start Memory Echo (2)');
+
+        // It sits on the desk right above the pack shortcuts, in both modes, and never touches the toggle.
+        const shortcuts = screen.getByTestId('pack-shortcuts');
+        expect(card.compareDocumentPosition(shortcuts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(setLearnerFocusMode).not.toHaveBeenCalled();
+        if (focusMode) {
+            expect(screen.getByTestId('learner-focus-desk')).toBeInTheDocument();
+            expect(screen.queryByLabelText('Learning material composer')).not.toBeInTheDocument();
+        } else {
+            expect(screen.getByLabelText('Learning material composer')).toBeInTheDocument();
+        }
+        expect(startGame).not.toHaveBeenCalled();
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+    });
+
+    test('one tap starts the sitting with reviewed, zero-support delayed-probe monsters on the srs source, with zero AI or network calls', async () => {
+        localDb.learningEvents.toArray.mockResolvedValueOnce([independentAnswer()]);
+        render(<InputSection />);
+
+        fireEvent.click(await screen.findByTestId('launch-memory-echo'));
+
+        await waitFor(() => expect(startGame).toHaveBeenCalledTimes(1));
+        expect(startGame.mock.calls[0]).toHaveLength(3);
+        const [monsters, context, source] = startGame.mock.calls[0] as [
+            Array<Record<string, unknown>>,
+            string,
+            string
+        ];
+        expect(source).toBe('srs');
+        expect(context).toContain('Memory Echo: 2 retention checks ready');
+        expect(context).toContain('No-hint, zero-support checks of skills you already learned');
+        expect(context).toContain('Skills: Present Simple');
+        expect(context).toContain('Stages: 24-hour ×1, 7-day ×1');
+        expect(context).not.toMatch(/studentName|guardianEmail|schoolName/);
+        expect(monsters).toHaveLength(2);
+        expect(new Set(monsters.map((monster) => monster.probeStage))).toEqual(new Set(['day-1', 'day-7']));
+        monsters.forEach((monster) => {
+            expect(monster).toEqual(expect.objectContaining({
+                assessmentRole: 'delayed-probe',
+                supportLevel: 0,
+                attemptKind: 'review',
+                reviewerStatus: 'system-reviewed',
+                learningObjectiveId: 'present_simple'
+            }));
+            // The sentence the skill was learned in is never the probe.
+            expect(monster.contextId).not.toBe('observatory_present_waters_context_1');
+            expect(monster.packItemId).toBeTruthy();
+        });
+
+        // Zero AI: no provider request, no network, no settings prompt, no learning-run launch.
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+        expect(fetchSpy).not.toHaveBeenCalled();
+        expect(setSettingsOpen).not.toHaveBeenCalled();
+        expect(startLearningRun).not.toHaveBeenCalled();
+        // The cross-pack launch never re-points the active pack.
+        expect(getActiveUnitPack()).toBeNull();
+    });
+
+    test('hands the same zero-AI launcher to the Review Dashboard hub', async () => {
+        render(<InputSection />);
+        await awaitDeskRead();
+
+        const lastCall = srsDashboardMock.mock.calls[srsDashboardMock.mock.calls.length - 1] as [
+            { onStartMemoryEcho?: (launch: MemoryEchoLaunch) => void; onStartReview: unknown }
+        ];
+        expect(lastCall[0].onStartMemoryEcho).toEqual(expect.any(Function));
+        expect(lastCall[0].onStartReview).toEqual(expect.any(Function));
+
+        const launch = buildMemoryEchoLaunch([independentAnswer()], { activePack: null });
+        expect(launch.monsters).toHaveLength(2);
+        act(() => {
+            lastCall[0].onStartMemoryEcho?.(launch);
+        });
+
+        await waitFor(() => expect(startGame).toHaveBeenCalledTimes(1));
+        expect(startGame.mock.calls[0][0]).toBe(launch.monsters);
+        expect(startGame.mock.calls[0][1]).toBe(launch.context);
+        expect(startGame.mock.calls[0][2]).toBe('srs');
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+    });
+
+    test('refreshes when learning evidence is updated, without a reload', async () => {
+        render(<InputSection />);
+        await awaitDeskRead();
+        expect(screen.queryByTestId('memory-echo-card')).not.toBeInTheDocument();
+
+        localDb.learningEvents.toArray.mockResolvedValueOnce([independentAnswer()]);
+        act(() => {
+            window.dispatchEvent(new Event('wordquest:learning-evidence-updated'));
+        });
+
+        expect(await screen.findByTestId('memory-echo-card')).toBeInTheDocument();
+        expect(localDb.learningEvents.toArray).toHaveBeenCalledTimes(2);
+        expect(startGame).not.toHaveBeenCalled();
+    });
+
+    test('a failing local read never takes the desk down: the card simply stays hidden', async () => {
+        const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+        localDb.learningEvents.toArray.mockRejectedValueOnce(new Error('IndexedDB closed'));
+        render(<InputSection />);
+
+        expect(await screen.findByText("Today's Learning Path")).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Open Story Codex' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Play the Golden Storybook Pack' })).toBeInTheDocument();
+        expect(screen.queryByTestId('memory-echo-card')).not.toBeInTheDocument();
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        expect(consoleError).toHaveBeenCalledTimes(1);
+        expect(startGame).not.toHaveBeenCalled();
+        consoleError.mockRestore();
+    });
+
+    test('uses the bilingual labels the spec names in Chinese', async () => {
+        mockLanguage = 'zh';
+        localDb.learningEvents.toArray.mockResolvedValueOnce([independentAnswer()]);
+        render(<InputSection />);
+
+        const card = await screen.findByTestId('memory-echo-card');
+        expect(screen.getByRole('heading', { level: 2, name: '记忆回声已就绪' })).toBeInTheDocument();
+        expect(screen.getByTestId('memory-echo-count')).toHaveTextContent('2 项就绪');
+        expect(screen.getByTestId('memory-echo-stage-day-1')).toHaveTextContent('24小时');
+        expect(screen.getByTestId('memory-echo-stage-day-7')).toHaveTextContent('7天');
+        expect(screen.getByTestId('memory-echo-skills')).toHaveTextContent('一般现在时');
+        expect(screen.getByTestId('memory-echo-skills')).toHaveTextContent('Present Simple');
+        expect(card).toHaveTextContent('黄金印章');
+        expect(card).toHaveTextContent('不会失去任何东西');
+        expect(screen.getByTestId('launch-memory-echo')).toHaveTextContent('开始记忆回声（2 题）');
+        expect(card).not.toHaveTextContent('Memory Echo Ready');
+        expect(startGame).not.toHaveBeenCalled();
     });
 });

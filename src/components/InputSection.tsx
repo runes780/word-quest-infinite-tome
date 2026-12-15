@@ -5,7 +5,9 @@
  * boundary, local quest launching and the blessing hand-off to the game store. Its extracted
  * pieces live under `./input/`: pure helpers (`inputHelpers.ts`), the attachment-intake hook
  * (`useMaterialAttachments.ts`), and the presentational Kid Focus toggle, practice plan,
- * zero-AI shortcuts and studio tools card.
+ * zero-AI shortcuts and studio tools card. Pedagogy V3 / Q03 adds the Memory Echo Ready card
+ * (`./input/MemoryEchoCard.tsx`): the desk reads local learning evidence on every refresh and, when a
+ * 24h / 7d retention probe is due, offers it as one calm, zero-AI `startGame(..., 'srs')` tap.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -31,6 +33,7 @@ import { TomeCompanion } from './TomeCompanion';
 import { getDailyPracticePlan, PracticePlan } from '@/lib/data/dailyPracticePlan';
 import { buildDailyFlameStatus, DailyFlameStatus } from '@/lib/data/dailyFlame';
 import type { LearningObjectiveId } from '@/lib/data/learningObjectives';
+import { buildMemoryEchoLaunch, type MemoryEchoLaunch } from '@/lib/data/retentionProbeResolver';
 import { DailyFlameCard } from './DailyFlameCard';
 import type { AIProvider } from '@/lib/ai/modelOptions';
 import { analyzeLocalMaterial, planLocalQuest } from '@/lib/data/localMaterialPlanner';
@@ -41,6 +44,7 @@ import { LearnerFocusToggle } from './input/LearnerFocusToggle';
 import { PracticePlanPanel } from './input/PracticePlanPanel';
 import { PackShortcutsSection } from './input/PackShortcutsSection';
 import { MaterialComposerPanel } from './input/MaterialComposerPanel';
+import { MemoryEchoCard } from './input/MemoryEchoCard';
 
 // Store blessing effect for the current run (passed to game state)
 let currentBlessingEffect: BlessingEffect | null = null;
@@ -59,6 +63,9 @@ export function InputSection() {
     const [dailyFlameStatus, setDailyFlameStatus] = useState<DailyFlameStatus | null>(null);
     const [isPlanLoading, setIsPlanLoading] = useState(false);
     const [planError, setPlanError] = useState('');
+    // Pedagogy V3 / Q03: the due 24h / 7d Memory Echo plan for this desk, or null when nothing is due
+    // (or local evidence could not be read, which must never take the desk down with it).
+    const [memoryEcho, setMemoryEcho] = useState<MemoryEchoLaunch | null>(null);
     const { startGame, startLearningRun } = useGameStore();
     const { apiKey, apiProvider, model, setSettingsOpen, language, learnerFocusMode, setLearnerFocusMode } = useSettingsStore();
     const t = translations[language];
@@ -73,9 +80,26 @@ export function InputSection() {
         handleRemoveAttachment
     } = useMaterialAttachments({ t, setInput });
 
+    // Memory Echo readiness (Q03) is derived purely from local learning events and reviewed story
+    // packs: no AI provider, no network, and no write. A failing read (fresh profile, private mode,
+    // a closed database) simply leaves the card hidden instead of crashing the desk.
+    const refreshMemoryEcho = useCallback(async () => {
+        let events: LearningEvent[] = [];
+        try {
+            events = await db.learningEvents.toArray();
+        } catch (error) {
+            console.error(error);
+            setMemoryEcho(null);
+            return;
+        }
+        setMemoryEcho(buildMemoryEchoLaunch(Array.isArray(events) ? events : []));
+    }, []);
+
     const refreshPracticePlan = useCallback(async () => {
         setIsPlanLoading(true);
         setPlanError('');
+        // Rides along on every desk refresh: mount and `wordquest:learning-evidence-updated`.
+        void refreshMemoryEcho();
         try {
             const [nextPlan, profile] = await Promise.all([
                 getDailyPracticePlan(),
@@ -89,7 +113,7 @@ export function InputSection() {
         } finally {
             setIsPlanLoading(false);
         }
-    }, [language]);
+    }, [language, refreshMemoryEcho]);
 
     useEffect(() => {
         refreshPracticePlan();
@@ -105,6 +129,15 @@ export function InputSection() {
             window.removeEventListener('wordquest:learning-evidence-updated', handleEvidenceUpdate);
         };
     }, [refreshPracticePlan]);
+
+    // Memory Echo (Pedagogy V3 / Q01 + Q03): the launch already holds reviewed, zero-support
+    // `delayed-probe` monsters and a privacy-safe banner context, so it starts exactly like the
+    // spaced-review path (`source: 'srs'`). No AI request, no pack switch, no blessing carried over.
+    const handleLaunchMemoryEcho = useCallback((launch: MemoryEchoLaunch) => {
+        if (!launch || launch.monsters.length === 0) return;
+        currentBlessingEffect = null;
+        startGame(launch.monsters, launch.context, 'srs');
+    }, [startGame]);
 
     const handleStartLearningRun = useCallback(async () => {
         setIsPlanLoading(true);
@@ -371,6 +404,7 @@ export function InputSection() {
                         startGame(normalized, 'SRS Review', 'srs');
                     }
                 }}
+                onStartMemoryEcho={handleLaunchMemoryEcho}
             />
 
             <div className="w-full max-w-2xl mx-auto p-6">
@@ -402,6 +436,12 @@ export function InputSection() {
                     onOpenSrs={() => setShowSRSDashboard(true)}
                     onOpenDaily={() => setShowDailyChallenge(true)}
                 />
+
+                {/*
+                 * Memory Echo Ready (Q03): sits above the pack shortcuts, so it stays on the desk in both Kid
+                 * Focus Mode and Full Mode, and renders nothing at all while no echo is due.
+                 */}
+                <MemoryEchoCard launch={memoryEcho} language={language} onLaunch={handleLaunchMemoryEcho} />
 
                 <PackShortcutsSection
                     t={t}
