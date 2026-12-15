@@ -1,4 +1,7 @@
-import type { PlayerStats } from '@/store/gameStore';
+import type { PlayerStats } from '@/store/types';
+
+/** Correct answers in a row needed to break a boss shield. */
+export const BOSS_COMBO_THRESHOLD = 2;
 
 interface SkillStat {
     correct: number;

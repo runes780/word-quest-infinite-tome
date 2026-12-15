@@ -1,4 +1,4 @@
-import type { Monster, QuestionMode } from '@/store/gameStore';
+import type { Monster, QuestionInput, QuestionMode } from '@/store/types';
 import type { LearningEventSource, SkillMasteryRecord } from '@/db/db';
 import {
     modeForSupportLevel,
@@ -14,14 +14,7 @@ import {
     resolveAssessmentRole
 } from '@/lib/data/learningEvidenceContract';
 
-export type QuestionInput = Partial<Monster> & {
-    id: number;
-    type: Monster['type'];
-    question: string;
-    options: string[];
-    correct_index: number;
-    explanation: string;
-};
+export type { QuestionInput } from '@/store/types';
 
 export type SkillStatsMap = Record<string, { correct: number; total: number }>;
 

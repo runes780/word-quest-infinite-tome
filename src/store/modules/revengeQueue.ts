@@ -1,8 +1,9 @@
-import type { Monster } from '@/store/gameStore';
+import type { Monster, RevengeEntry } from '@/store/types';
 
 // `distractorFeedback` rides along so a later revenge round can still name why the
 // chosen trap tempted the learner; it is question content, never learner data.
-export type RevengeEntry = Pick<Monster, 'id' | 'type' | 'question' | 'options' | 'correct_index' | 'explanation' | 'hint' | 'skillTag' | 'difficulty' | 'questionMode' | 'correctAnswer' | 'sourceContextSpan' | 'distractorFeedback'>;
+// `RevengeEntry` is declared in `@/store/types` (it is part of `GameState`).
+export type { RevengeEntry };
 
 const REVENGE_STORAGE_KEY = 'word-quest-revenge';
 

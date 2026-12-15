@@ -1,6 +1,6 @@
 import type { StateCreator } from 'zustand';
 import type { PlayerAchievementStats } from '@/components/AchievementSystem';
-import type { GameState } from '@/store/gameStore';
+import type { GameState } from '@/store/types';
 import { applyGoldBonus } from '@/store/modules/economyRewards';
 
 export interface EconomySliceDependencies {

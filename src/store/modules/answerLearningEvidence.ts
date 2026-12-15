@@ -8,7 +8,7 @@ import type {
 } from '@/db/db';
 import type { LogMistakeArgs } from '@/lib/data/mistakes';
 import type { LearningProgressReward } from '@/lib/data/learningProgressRewards';
-import type { Monster, UserAnswer } from '@/store/gameStore';
+import type { Monster, UserAnswer } from '@/store/types';
 import type { AdaptiveScaffoldDecision } from '@/lib/data/adaptiveScaffolding';
 import {
     buildLearningEvidenceMetadata,

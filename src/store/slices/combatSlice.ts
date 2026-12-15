@@ -1,5 +1,5 @@
 import type { StateCreator } from 'zustand';
-import type { GameState } from '@/store/gameStore';
+import type { GameState } from '@/store/types';
 
 export type CombatSlice = Pick<
     GameState,

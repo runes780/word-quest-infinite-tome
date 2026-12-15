@@ -1,4 +1,4 @@
-import type { Monster, QuestionMode } from '@/store/gameStore';
+import type { Monster, QuestionMode } from '@/store/types';
 import {
     mapSkillTagToObjectiveId,
     type AttemptKind,

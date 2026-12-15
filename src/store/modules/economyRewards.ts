@@ -1,5 +1,5 @@
 import { findBreakthroughSkill, formatSkillLabel, type SkillStatsMap } from '@/store/modules/questionFlow';
-import type { Item, ItemType, PlayerStats, Reward } from '@/store/gameStore';
+import type { Item, ItemType, PlayerStats, Reward } from '@/store/types';
 
 export const RELICS: Item[] = [
     {

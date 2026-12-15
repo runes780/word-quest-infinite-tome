@@ -14,12 +14,10 @@ import {
     loadLearningRunSnapshot,
     saveLearningRunSnapshot
 } from '@/lib/data/learningRunPersistence';
-import type { GameState } from '@/store/gameStore';
+import type { GameState, LearningRunStartOptions } from '@/store/types';
 
-export interface LearningRunStartOptions {
-    seed?: number | string;
-    now?: number;
-}
+// `LearningRunStartOptions` is declared in `@/store/types` (it is part of `GameState`).
+export type { LearningRunStartOptions };
 
 export type LearningRunSlice = Pick<
     GameState,

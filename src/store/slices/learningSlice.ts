@@ -1,5 +1,5 @@
 import type { StateCreator } from 'zustand';
-import type { GameState } from '@/store/gameStore';
+import type { GameState } from '@/store/types';
 import { applyLearningMetadataForSource, applyQuestionDefaults, getSkillKey } from '@/store/modules/questionFlow';
 import { loadInitialRevengeQueue, persistRevengeQueue, sanitizeForQueue } from '@/store/modules/revengeQueue';
 
