@@ -354,6 +354,212 @@ describe('EducatorPackStudio', () => {
         });
     });
 
+    describe('Measurement Readiness Matrix (V3 / Q07)', () => {
+        const cell = (objectiveId: string, slot: string) => screen.getByTestId(`coverage-cell-${objectiveId}-${slot}`);
+        const DAY7_PROBE_ID = GOLDEN_UNIT_PACK.items.find((item) => item.assessmentRole === 'delayed-probe' && item.probeStage === 'day-7')!.id;
+
+        test('audits the live selection: a checkbox toggle moves the count at once, in both scopes', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+
+            // Chapter 1 untouched: 13 of the 28 slots, exactly what the library audit reports for the Golden Pack.
+            const matrix = screen.getByTestId('coverage-matrix');
+            expect(matrix).toHaveAttribute('data-export-private', 'true');
+            expect(screen.getByTestId('coverage-count')).toHaveTextContent('13 / 28 slots covered');
+            expect(screen.getByTestId('coverage-badge')).toHaveTextContent('15 slots still open');
+            expect(screen.getByTestId('coverage-library-hint')).toHaveTextContent('With the built-in 4 chapters: 28 / 28 slots covered.');
+            expect(cell('past_tense_basic', 'practice')).toHaveTextContent('6');
+            expect(cell('present_simple', 'day-7')).toHaveTextContent(/^0$/);
+
+            // Toggling one past-tense practice item off drops its cell at once; the slot stays filled by its five
+            // siblings, so the slot summary holds — the matrix counts covered slots, not items.
+            const toggled = screen.getByTestId('studio-item-past-visited-spot-fix');
+            fireEvent.click(within(toggled).getByRole('checkbox'));
+            expect(cell('past_tense_basic', 'practice')).toHaveTextContent('5');
+            expect(cell('past_tense_basic', 'practice')).toHaveAttribute('data-filled', 'true');
+            expect(screen.getByTestId('coverage-count')).toHaveTextContent('13 / 28 slots covered');
+            expect(screen.getByTestId('coverage-badge')).toHaveTextContent('15 slots still open');
+            expect(screen.getByTestId('coverage-library-hint')).toHaveTextContent('With the built-in 4 chapters: 28 / 28 slots covered.');
+            fireEvent.click(within(toggled).getByRole('checkbox'));
+            expect(cell('past_tense_basic', 'practice')).toHaveTextContent('6');
+            expect(screen.getByTestId('coverage-count')).toHaveTextContent('13 / 28 slots covered');
+
+            // The chapter's only 7-day past-tense echo is the one slot no other chapter supplies: without it the
+            // library itself drops to 27 / 28, and the matrix says so in both scopes instead of hiding the gap.
+            fireEvent.click(within(screen.getByTestId(`studio-item-${DAY7_PROBE_ID}`)).getByRole('checkbox'));
+            expect(cell('past_tense_basic', 'day-7')).toHaveTextContent(/^0$/);
+            expect(screen.getByTestId('coverage-count')).toHaveTextContent('12 / 28 slots covered');
+            expect(screen.getByTestId('coverage-library-hint')).toHaveTextContent('With the built-in 4 chapters: 27 / 28 slots covered.');
+            fireEvent.click(screen.getByTestId('coverage-scope-library'));
+            expect(screen.getByTestId('coverage-count')).toHaveTextContent('27 / 28 slots covered');
+            expect(screen.getByTestId('coverage-badge')).toHaveAttribute('data-state', 'partial');
+            expect(screen.getByTestId('coverage-badge')).toHaveTextContent(/^1 slot still open$/);
+            expect(cell('past_tense_basic', 'day-7')).toHaveTextContent(/^0$/);
+
+            // Clear all: the pack is empty, the library is still missing that one slot, and the badge stays calm.
+            fireEvent.click(screen.getByTestId('coverage-scope-pack'));
+            fireEvent.click(screen.getByText('Clear all'));
+            expect(screen.getByTestId('coverage-count')).toHaveTextContent('0 / 28 slots covered');
+            expect(screen.getByTestId('coverage-badge')).toHaveAttribute('data-state', 'empty');
+            expect(screen.getByTestId('coverage-badge')).toHaveTextContent('No slots covered yet');
+            screen.getAllByRole('cell').forEach((element) => expect(element).toHaveTextContent(/^0$/));
+            fireEvent.click(screen.getByText('Select all'));
+            expect(screen.getByTestId('coverage-count')).toHaveTextContent('13 / 28 slots covered');
+        });
+
+        test('shows the full 4-chapter library at 28 / 28 with the edited chapter marked and the others one tap away', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+
+            fireEvent.click(screen.getByTestId('coverage-scope-library'));
+            expect(screen.getByTestId('coverage-scope-library')).toHaveAttribute('aria-pressed', 'true');
+            expect(screen.getByTestId('coverage-count')).toHaveTextContent('28 / 28 slots covered');
+            const badge = screen.getByTestId('coverage-badge');
+            expect(badge).toHaveAttribute('data-state', 'complete');
+            expect(badge).toHaveTextContent('All 7 Gold Seals Ready Offline');
+            expect(badge).toHaveClass('text-emerald-700');
+            screen.getAllByRole('cell').forEach((element) => expect(element).toHaveAttribute('data-filled', 'true'));
+            expect(cell('past_tense_basic', 'practice')).toHaveTextContent('18');
+            expect(cell('vocab_context_meaning', 'transfer')).toHaveTextContent('1');
+
+            const rows = screen.getAllByTestId(/^coverage-chapter-/);
+            expect(rows).toHaveLength(4);
+            STARTER_UNIT_PACKS.forEach((meta, index) => {
+                expect(rows[index]).toHaveTextContent(meta.badge);
+                expect(rows[index]).toHaveTextContent(meta.shortTitle);
+            });
+            expect(rows[0]).toHaveAttribute('data-active', 'true');
+            expect(rows[0]).toHaveTextContent('Editing');
+            expect(within(rows[0]).queryByRole('button')).not.toBeInTheDocument();
+            [1, 2, 3].forEach((index) => expect(within(rows[index]).getByRole('button')).toHaveClass('min-h-[44px]'));
+            // Switching back is instant and keeps the chapter's own view.
+            fireEvent.click(screen.getByTestId('coverage-scope-pack'));
+            expect(screen.getByTestId('coverage-count')).toHaveTextContent('13 / 28 slots covered');
+        });
+
+        test('a saved editor edit keeps the item counted, and the matrix never changes a studio control', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+
+            // The matrix adds no checkbox of its own: the item list is still the only set of checkboxes.
+            const matrix = screen.getByTestId('coverage-matrix');
+            expect(within(matrix).queryByRole('checkbox')).not.toBeInTheDocument();
+            expect(screen.getAllByRole('checkbox')).toHaveLength(GOLDEN_UNIT_PACK_ITEM_COUNT);
+
+            // Promoting an item to educator-approved through the editor: still a reviewed practice item, still counted.
+            fireEvent.click(screen.getByTestId('studio-edit-past-visited-spot-fix'));
+            fireEvent.change(screen.getByTestId('studio-edit-status-past-visited-spot-fix'), { target: { value: 'educator-approved' } });
+            fireEvent.click(screen.getByTestId('studio-edit-save-past-visited-spot-fix'));
+            expect(screen.getByTestId('studio-edited-past-visited-spot-fix')).toHaveTextContent('Edited');
+            expect(cell('past_tense_basic', 'practice')).toHaveTextContent('6');
+            expect(screen.getByTestId('coverage-count')).toHaveTextContent('13 / 28 slots covered');
+
+            // Collapsing and re-expanding is a 44px toggle that never touches the item list.
+            const toggle = screen.getByTestId('coverage-toggle');
+            expect(toggle).toHaveClass('min-h-[44px]');
+            fireEvent.click(toggle);
+            expect(screen.queryByRole('table')).not.toBeInTheDocument();
+            expect(screen.getAllByRole('checkbox')).toHaveLength(GOLDEN_UNIT_PACK_ITEM_COUNT);
+            expect(screen.getByTestId('studio-item-past-visited-spot-fix')).toHaveAttribute('data-edited', 'true');
+            fireEvent.click(toggle);
+            expect(cell('past_tense_basic', 'practice')).toHaveTextContent('6');
+        });
+
+        test('clicking a chapter in the breakdown switches the studio to that chapter cleanly and keeps the library view', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+            // Leave state behind on Chapter 1 so the switch has something to clean up.
+            fireEvent.click(within(screen.getByTestId('studio-item-past-visited-spot-fix')).getByRole('checkbox'));
+            fireEvent.click(screen.getByTestId('coverage-scope-library'));
+
+            fireEvent.click(screen.getByTestId(`coverage-inspect-${MOONLIT_OBSERVATORY_PACK_ID}`));
+
+            // The studio follows: Chapter 2 pressed, its metadata, its 18 items all enabled, the stale build and toggles gone.
+            expect(screen.getByTestId(`studio-starter-${MOONLIT_OBSERVATORY_PACK_ID}`)).toHaveAttribute('aria-pressed', 'true');
+            expect(screen.getByTestId(`studio-starter-${GOLDEN_UNIT_PACK_ID}`)).toHaveAttribute('aria-pressed', 'false');
+            expect(screen.getByTestId('studio-title')).toHaveValue(MOONLIT_OBSERVATORY_PACK.title);
+            expect(within(screen.getByTestId('studio-items')).getAllByRole('checkbox')).toHaveLength(MOONLIT_OBSERVATORY_PACK.items.length);
+            expect(screen.getByText(`Items · ${MOONLIT_OBSERVATORY_PACK.items.length} of ${MOONLIT_OBSERVATORY_PACK.items.length} items selected`)).toBeInTheDocument();
+            expect(screen.queryByTestId('studio-item-past-visited-spot-fix')).not.toBeInTheDocument();
+
+            // The matrix stays on the library scope and now marks Chapter 2 as the one being edited.
+            expect(screen.getByTestId('coverage-scope-library')).toHaveAttribute('aria-pressed', 'true');
+            expect(screen.getByTestId('coverage-count')).toHaveTextContent('28 / 28 slots covered');
+            expect(screen.getByTestId(`coverage-chapter-${MOONLIT_OBSERVATORY_PACK_ID}`)).toHaveAttribute('data-active', 'true');
+            expect(screen.getByTestId(`coverage-chapter-${MOONLIT_OBSERVATORY_PACK_ID}`)).toHaveTextContent('Editing');
+            expect(screen.queryByTestId(`coverage-inspect-${MOONLIT_OBSERVATORY_PACK_ID}`)).not.toBeInTheDocument();
+            expect(screen.getByTestId(`coverage-inspect-${GOLDEN_UNIT_PACK_ID}`)).toHaveTextContent('Inspect Chapter 1');
+
+            // This Pack now audits Chapter 2 (11 / 28), and its live selection feeds the library: toggle off its
+            // only 7-day preposition echo and the library drops to 27 / 28 — the one slot only Chapter 2 supplies.
+            fireEvent.click(screen.getByTestId('coverage-scope-pack'));
+            expect(screen.getByTestId('coverage-count')).toHaveTextContent('11 / 28 slots covered');
+            fireEvent.click(within(screen.getByTestId('studio-item-observatory-prep-in-day-7')).getByRole('checkbox'));
+            expect(cell('preposition_place_time', 'day-7')).toHaveTextContent(/^0$/);
+            expect(screen.getByTestId('coverage-count')).toHaveTextContent('10 / 28 slots covered');
+            fireEvent.click(screen.getByTestId('coverage-scope-library'));
+            expect(screen.getByTestId('coverage-count')).toHaveTextContent('27 / 28 slots covered');
+            expect(screen.getByTestId(`coverage-chapter-${MOONLIT_OBSERVATORY_PACK_ID}`)).toHaveTextContent('17 items · 7/7 objectives · 10/28 slots');
+        });
+
+        test('audits the approved-questions list as a custom pack layered beside the four chapters, and Inspect returns to the library', async () => {
+            mockGetContentReviewQueue.mockResolvedValue([
+                approvedQuestion(),
+                approvedQuestion({ id: 502, assessmentRole: 'delayed-probe', probeStage: 'day-1', contextId: 'review_context_2' })
+            ]);
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+            fireEvent.click(screen.getByRole('button', { name: 'My approved questions' }));
+            await waitFor(() => expect(screen.getByText('Items · 2 of 2 items selected')).toBeInTheDocument());
+
+            // This Pack: two past-tense items fill two slots.
+            expect(screen.getByTestId('coverage-count')).toHaveTextContent('2 / 28 slots covered');
+            expect(cell('past_tense_basic', 'practice')).toHaveTextContent('1');
+            expect(cell('past_tense_basic', 'day-1')).toHaveTextContent('1');
+            expect(screen.getByTestId('coverage-badge')).toHaveTextContent('26 slots still open');
+            expect(screen.getByTestId('coverage-library-hint')).toHaveTextContent('With the built-in 4 chapters: 28 / 28 slots covered.');
+
+            // The library scope lists the custom pack first (under its export slug), then the four untouched chapters.
+            fireEvent.click(screen.getByTestId('coverage-scope-library'));
+            expect(screen.getByTestId('coverage-count')).toHaveTextContent('28 / 28 slots covered');
+            const rows = screen.getAllByTestId(/^coverage-chapter-/);
+            expect(rows).toHaveLength(5);
+            expect(rows[0]).toHaveAttribute('data-testid', `coverage-chapter-${slugifyPackId(GOLDEN_UNIT_PACK.title)}`);
+            expect(rows[0]).toHaveAttribute('data-active', 'true');
+            expect(rows[0]).toHaveTextContent('This pack');
+            expect(rows[0]).toHaveTextContent('2 items · 1/7 objectives · 2/28 slots');
+            STARTER_UNIT_PACKS.forEach((meta) => expect(screen.getByTestId(`coverage-inspect-${meta.pack.packId}`)).toBeInTheDocument());
+
+            // Inspect brings the studio back to the built-in chapters with Chapter 3 open, the approved list closed.
+            fireEvent.click(screen.getByTestId(`coverage-inspect-${WHISPERING_HARBOR_PACK_ID}`));
+            expect(screen.getByRole('button', { name: 'Golden Storybook Pack' })).toHaveAttribute('aria-pressed', 'true');
+            expect(screen.getByRole('button', { name: 'My approved questions' })).toHaveAttribute('aria-pressed', 'false');
+            expect(screen.getByTestId('studio-title')).toHaveValue(WHISPERING_HARBOR_PACK.title);
+            expect(within(screen.getByTestId('studio-items')).getAllByRole('checkbox')).toHaveLength(WHISPERING_HARBOR_PACK.items.length);
+            expect(screen.queryByTestId('studio-item-review-501')).not.toBeInTheDocument();
+            expect(screen.getByTestId('coverage-scope-library')).toHaveAttribute('aria-pressed', 'true');
+            expect(screen.getByTestId(`coverage-chapter-${WHISPERING_HARBOR_PACK_ID}`)).toHaveAttribute('data-active', 'true');
+            expect(screen.getAllByTestId(/^coverage-chapter-/)).toHaveLength(4);
+            expect(screen.getByTestId('coverage-count')).toHaveTextContent('28 / 28 slots covered');
+        });
+
+        test('renders the matrix in Chinese inside a zh studio', async () => {
+            render(<EducatorPackStudio t={translations.zh as unknown as (typeof translations)['en']} language="zh" />);
+            await screen.findByTestId('studio-items');
+            expect(screen.getByRole('heading', { name: '测量就绪矩阵' })).toBeInTheDocument();
+            expect(screen.getByTestId('coverage-count')).toHaveTextContent('已覆盖 13 / 28 个测量位');
+            expect(screen.getByTestId('coverage-badge')).toHaveTextContent('还有 15 个测量位空缺');
+            expect(cell('past_tense_basic', 'practice')).toHaveTextContent('6');
+            fireEvent.click(within(screen.getByTestId('studio-item-past-visited-spot-fix')).getByRole('checkbox'));
+            expect(cell('past_tense_basic', 'practice')).toHaveTextContent('5');
+            fireEvent.click(screen.getByTestId('coverage-scope-library'));
+            expect(screen.getByTestId('coverage-count')).toHaveTextContent('已覆盖 28 / 28 个测量位');
+            expect(screen.getByTestId('coverage-badge')).toHaveTextContent('7 枚黄金印章均可离线获得');
+            expect(screen.getByTestId(`coverage-chapter-${GOLDEN_UNIT_PACK_ID}`)).toHaveTextContent('第 1 章');
+            expect(screen.getByTestId(`coverage-inspect-${MOONLIT_OBSERVATORY_PACK_ID}`)).toHaveTextContent('查看第 2 章');
+        });
+    });
+
     test('shows locally approved questions with their measurement roles kept only when approved', async () => {
         mockGetContentReviewQueue.mockResolvedValue([
             approvedQuestion(),

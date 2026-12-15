@@ -13,11 +13,12 @@ import {
     type UnitPackItem
 } from '@/lib/data/unitPack';
 import { GOLDEN_UNIT_PACK, GOLDEN_UNIT_PACK_ID } from '@/lib/data/goldenUnitPack';
-import { STARTER_UNIT_PACKS } from '@/lib/data/starterUnitPacks';
+import { STARTER_UNIT_PACKS, getStarterPackMeta } from '@/lib/data/starterUnitPacks';
 import { getStoryChapterForPack } from '@/lib/data/storyChapter';
 import { applyStudioItemDraft, buildPrintableWorksheet, type PrintableWorksheet, type StudioItemDraft } from '@/lib/data/printableWorksheet';
 import { StudioItemEditor } from './StudioItemEditor';
 import { PrintableWorksheetModal } from './PrintableWorksheetModal';
+import { StudioCoverageMatrix } from './StudioCoverageMatrix';
 import { getContentReviewQueue, isMeasurementApproved } from '@/lib/data/contentReview';
 import { gremlinForObjective, gremlinName, type GremlinProfile } from '@/lib/data/gremlins';
 import { objectiveTitle } from '@/lib/data/learningObjectives';
@@ -184,6 +185,11 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
         [baseItems, itemEdits]
     );
     const enabledItems = useMemo(() => activeItems.filter((entry) => !disabledKeys.has(entry.key)), [activeItems, disabledKeys]);
+    // The Measurement Readiness Matrix (V3 / Q07) audits exactly what an export would carry.
+    const selectedItems = useMemo<UnitPackItem[]>(() => enabledItems.map((entry) => entry.item), [enabledItems]);
+    // A built-in chapter is edited in place, so its chapter id names the draft; a custom pack (approved
+    // questions) is identified by the slug its export would carry and sits beside the library.
+    const coveragePackId = source === 'golden' ? starterPack.packId : slugifyPackId(title);
 
     const worksheet = useMemo<PrintableWorksheet>(
         () => buildPrintableWorksheet({
@@ -208,6 +214,15 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
         setItemEdits({});
         setEditingKey(null);
         setBuild(null);
+    };
+
+    /** Chapter switch from the Coverage Matrix inspector: the library tab may be showing while the approved-questions source is active, so the studio returns to the built-in chapters first. */
+    const inspectStarterPack = (packId: string) => {
+        const meta = getStarterPackMeta(packId);
+        if (!meta) return;
+        setSource('golden');
+        setBuild(null);
+        selectStarterPack(meta.pack);
     };
 
     /** Closes the open editor and hands focus back to the Edit button that opened it (the focused Save/Cancel button is about to unmount). */
@@ -462,6 +477,18 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                     );
                 })}
             </ul>
+
+            {/* Measurement Readiness Matrix (V3 / Q07): live per-objective slot counts for the selection above, and the
+                full four-chapter library with this chapter's edits in place. Pure counts of reviewed items; nothing here reads
+                or stores learner data, and it is marked export-private like the rest of the educator controls. */}
+            <StudioCoverageMatrix
+                t={t}
+                language={language}
+                items={selectedItems}
+                packId={coveragePackId}
+                title={title.trim() || 'Untitled pack'}
+                onSelectStarterPack={inspectStarterPack}
+            />
 
             <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs font-semibold leading-relaxed text-amber-800 dark:text-amber-200" data-export-private="true" data-testid="studio-privacy">
                 <ShieldCheck className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden="true" />

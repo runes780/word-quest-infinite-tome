@@ -505,6 +505,35 @@ export const translations = {
                 trapTipLabel: "If a student picks a trap:",
                 gremlinLabel: "Gremlin",
                 privacyNote: "Privacy: the Name and Date lines are blank by design. This sheet stores and prints no student data, API keys, or learning records."
+            },
+            coverage: {
+                title: "Measurement Readiness Matrix",
+                toggleHide: "Hide matrix",
+                toggleShow: "Show matrix",
+                scopeLabel: "Coverage scope",
+                scopePack: "This Pack",
+                scopeLibrary: "Full 4-Chapter Library",
+                summary: "{filled} / {total} slots covered",
+                badgeComplete: "All 7 Gold Seals Ready Offline",
+                badgePartial: "{missing} slot{plural} still open",
+                badgeEmpty: "No slots covered yet",
+                libraryHint: "With the built-in 4 chapters: {filled} / {total} slots covered.",
+                explainer: "Practice builds the skill; the 24h and 7d Memory Echoes and a Transfer item are what let a learner earn each Gold Seal offline. These count reviewed items, never student results.",
+                tableLabel: "Measurement readiness by objective (scrolls): {title}",
+                columns: {
+                    objective: "Objective",
+                    practice: "Practice",
+                    day1: "24h Echo",
+                    day7: "7d Echo",
+                    transfer: "Transfer"
+                },
+                chaptersTitle: "What each chapter contributes",
+                chaptersHint: "Inspect opens that chapter in the studio; the chapter you are editing shows your live selection.",
+                chapterBadge: "Chapter {number}",
+                draftBadge: "This pack",
+                editingBadge: "Editing",
+                chapterStats: "{items} items · {objectives}/7 objectives · {slots}/28 slots",
+                inspect: "Inspect Chapter {number}"
             }
         },
         classroom: {
@@ -1075,6 +1104,35 @@ export const translations = {
                 trapTipLabel: "如果学生选了陷阱项：",
                 gremlinLabel: "捣蛋鬼",
                 privacyNote: "隐私说明：姓名和日期行留空是有意为之。本练习单不会保存或打印任何学生数据、API 密钥或学习记录。"
+            },
+            coverage: {
+                title: "测量就绪矩阵",
+                toggleHide: "收起矩阵",
+                toggleShow: "展开矩阵",
+                scopeLabel: "覆盖范围",
+                scopePack: "本包",
+                scopeLibrary: "完整 4 章库",
+                summary: "已覆盖 {filled} / {total} 个测量位",
+                badgeComplete: "7 枚黄金印章均可离线获得",
+                badgePartial: "还有 {missing} 个测量位空缺",
+                badgeEmpty: "尚未覆盖任何测量位",
+                libraryHint: "加上内置 4 章：已覆盖 {filled} / {total} 个测量位。",
+                explainer: "Practice 练习建立技能，24 小时与 7 天记忆回声加上 Transfer 迁移题让学生离线就能获得每枚黄金印章。这里只统计已审核的题目，不代表学生的学习结果。",
+                tableLabel: "按目标查看测量就绪度（可滚动）：{title}",
+                columns: {
+                    objective: "目标",
+                    practice: "Practice 练习",
+                    day1: "24 小时回声",
+                    day7: "7 天回声",
+                    transfer: "Transfer 迁移"
+                },
+                chaptersTitle: "各章节的贡献",
+                chaptersHint: "点击“查看”会在工坊中打开该章节；正在编辑的章节显示你当前的选题。",
+                chapterBadge: "第 {number} 章",
+                draftBadge: "本包",
+                editingBadge: "编辑中",
+                chapterStats: "{items} 题 · {objectives}/7 个目标 · {slots}/28 个测量位",
+                inspect: "查看第 {number} 章"
             }
         },
         classroom: {
