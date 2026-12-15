@@ -3,22 +3,23 @@
   "branch": "feat/pedagogy-mastery-v3",
   "stackedOn": "feat/pedagogy-joy-v2",
   "baselineCommit": "5499810",
-  "updatedAt": "2026-12-16T00:05:00+08:00",
+  "updatedAt": "2026-12-16T00:31:00+08:00",
   "tasks": [
     {
       "id": "Q01",
       "wave": "W1",
       "title": "Cross-pack Memory Echo (24h/7d retention) resolver & multi-pack adapter support",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Delegating to GLM-5.4."
+      "status": "done",
+      "commit": "72745bc",
+      "notes": "Added retentionProbeResolver.ts + multi-pack selectCrossPackItemsForStep in learningRunAdapter.ts; 95 focused tests + lint + build green; audited 13 missing offline measurement slots for Q02."
     },
     {
       "id": "Q02",
       "wave": "W1",
       "title": "Chapter 4 (Lantern Market) & complete 7-objective offline Gold-Seal matrix",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     },
     {
       "id": "Q03",
