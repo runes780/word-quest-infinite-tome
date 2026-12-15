@@ -7,6 +7,9 @@ import {
   HeroSection,
   ProblemSection,
   SolutionSection,
+  StrategyPouchSection,
+  GremlinsSection,
+  StorybookSection,
   LearningLoopSection,
   ProductPreviewSection,
   GuardianEvidenceSection,
@@ -27,10 +30,15 @@ export function LandingPage() {
     <LandingCopyProvider language={language}>
       <ThemeScript />
       <StickyNav />
-      <main className="min-h-screen bg-background text-foreground pt-14">
+      {/* An intentionally light editorial page with dark bands. The surface is
+          pinned so the hardcoded slate palette stays WCAG AA in both themes. */}
+      <main className="min-h-screen bg-white text-slate-900 pt-14">
         <HeroSection />
         <ProblemSection />
         <SolutionSection />
+        <StrategyPouchSection />
+        <GremlinsSection />
+        <StorybookSection />
         <LearningLoopSection />
         <ProductPreviewSection />
         <GuardianEvidenceSection />

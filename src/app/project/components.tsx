@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { motion, type Transition } from 'framer-motion';
+import { motion, useReducedMotion, type Transition } from 'framer-motion';
 import { Languages, Menu, X } from 'lucide-react';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useLandingCopy } from './landingI18n';
@@ -37,6 +37,22 @@ export const springSoft: Transition = {
 };
 
 // ---------------------------------------------------------------------------
+// Contrast tokens
+// ----------------------------------------------------------------------------
+// WCAG 2.1/2.2 AA (4.5:1 for body text). Measured on the Tailwind slate palette:
+//   slate-600 on white = 7.58:1 · on slate-50 = 7.24:1 · on slate-100 = 6.92:1
+//   slate-300 on slate-950 = 13.59:1 · slate-200 on slate-950 = 16.36:1
+// slate-400 as a text colour (2.56:1 on white) and slate-500 on slate-950 (4.24:1)
+// are deliberately not used anywhere on this page.
+// ----------------------------------------------------------------------------
+const TEXT_SECONDARY_LIGHT = 'text-slate-600';
+const TEXT_SECONDARY_DARK = 'text-slate-300';
+const FOCUS_RING_LIGHT =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2';
+const FOCUS_RING_DARK =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950';
+
+// ---------------------------------------------------------------------------
 // Eyebrow — refined editorial label
 // ---------------------------------------------------------------------------
 interface EyebrowProps {
@@ -46,15 +62,23 @@ interface EyebrowProps {
 }
 
 export function Eyebrow({ children, className = '', dark = false }: EyebrowProps) {
+  const reduceMotion = useReducedMotion();
+  const classes = `inline-block text-[11px] md:text-xs font-medium uppercase tracking-[0.3em] mb-6 font-mono-label ${
+    dark ? TEXT_SECONDARY_DARK : TEXT_SECONDARY_LIGHT
+  } ${className}`;
+
+  // Motion-sensitive visitors get the label instantly, with no entrance fade.
+  if (reduceMotion) {
+    return <span className={classes}>{children}</span>;
+  }
+
   return (
     <motion.span
       initial={{ opacity: 0 }}
       whileInView={{ opacity: 1 }}
       viewport={{ once: true, margin: '-80px' }}
       transition={{ duration: 0.8, ease: 'easeOut' }}
-      className={`inline-block text-[10px] md:text-[11px] font-medium uppercase tracking-[0.3em] mb-6 font-mono-label ${
-        dark ? 'text-slate-500' : 'text-slate-400'
-      } ${className}`}
+      className={classes}
     >
       {children}
     </motion.span>
@@ -81,6 +105,14 @@ export function ScrollReveal({
   distance = 24,
   spring = false,
 }: ScrollRevealProps) {
+  const reduceMotion = useReducedMotion();
+
+  // `prefers-reduced-motion: reduce` → render a plain wrapper. No opacity:0
+  // initial state, no transform, nothing for an IntersectionObserver to unlock.
+  if (reduceMotion) {
+    return <div className={className}>{children}</div>;
+  }
+
   const directionMap = {
     up: { y: distance, x: 0 },
     down: { y: -distance, x: 0 },
@@ -125,7 +157,20 @@ export function SplitText({
   stagger = 0.06,
   as: Tag = 'h1',
 }: SplitTextProps) {
+  const reduceMotion = useReducedMotion();
   const words = text.split(' ');
+
+  if (reduceMotion) {
+    return (
+      <Tag className={`font-display ${className}`}>
+        {words.map((word, i) => (
+          <span key={i} className="inline-block mr-[0.18em]">
+            {word}
+          </span>
+        ))}
+      </Tag>
+    );
+  }
 
   return (
     <Tag className={`font-display ${className}`}>
@@ -158,6 +203,15 @@ interface StaggerContainerProps {
 }
 
 export function StaggerContainer({ children, className, staggerDelay = 0.08 }: StaggerContainerProps) {
+  const reduceMotion = useReducedMotion();
+
+  // The container and its items read the same preference, so a reduced-motion
+  // container is always paired with reduced-motion items (never an item stuck
+  // waiting for a `visible` variant that no plain parent will ever send).
+  if (reduceMotion) {
+    return <div className={className}>{children}</div>;
+  }
+
   return (
     <motion.div
       initial="hidden"
@@ -185,6 +239,15 @@ export function StaggerItem({
   children: React.ReactNode;
   className?: string;
 }) {
+  const reduceMotion = useReducedMotion();
+  // `min-w-0` lets grid/flex children shrink instead of forcing horizontal
+  // overflow at 375px when a long token (a file name, an objective id) appears.
+  const classes = `min-w-0 ${className ?? ''}`.trim();
+
+  if (reduceMotion) {
+    return <div className={classes}>{children}</div>;
+  }
+
   return (
     <motion.div
       variants={{
@@ -195,7 +258,7 @@ export function StaggerItem({
           transition: { ...springSoft },
         },
       }}
-      className={className}
+      className={classes}
     >
       {children}
     </motion.div>
@@ -223,14 +286,14 @@ export function SectionHeader({
   className = '',
 }: SectionHeaderProps) {
   const alignClass = align === 'center' ? 'text-center' : 'text-left';
-  const descColor = dark ? 'text-slate-400' : 'text-slate-500';
+  const descColor = dark ? TEXT_SECONDARY_DARK : TEXT_SECONDARY_LIGHT;
 
   return (
-    <div className={`${alignClass} mb-14 md:mb-20 ${className}`}>
+    <div className={`${alignClass} mb-14 md:mb-20 min-w-0 ${className}`}>
       {eyebrow && <Eyebrow dark={dark}>{eyebrow}</Eyebrow>}
       <ScrollReveal delay={eyebrow ? 0.1 : 0}>
         <h2
-          className={`font-display text-3xl md:text-4xl lg:text-5xl font-semibold tracking-tight ${
+          className={`font-display text-3xl md:text-4xl lg:text-5xl font-semibold tracking-tight break-words ${
             dark ? 'text-white' : 'text-slate-900'
           } mb-5 leading-[1.1]`}
         >
@@ -239,7 +302,11 @@ export function SectionHeader({
       </ScrollReveal>
       {description && (
         <ScrollReveal delay={eyebrow ? 0.2 : 0.1}>
-          <p className={`text-base md:text-lg ${descColor} max-w-2xl mx-auto leading-relaxed font-light`}>
+          <p
+            className={`text-base md:text-lg ${descColor} max-w-2xl mx-auto leading-relaxed font-light break-words ${
+              align === 'center' ? '' : 'mx-auto lg:mx-0'
+            }`}
+          >
             {description}
           </p>
         </ScrollReveal>
@@ -264,6 +331,11 @@ const NAV_ITEMS = [
 ] as const;
 
 const DARK_SECTION_IDS = ['learning-loop', 'differentiators', 'tech-stack'];
+
+// Every interactive control in the nav is ≥ 44px tall (WCAG 2.5.5 target size,
+// the project-wide standard) and shows a visible focus ring on keyboard focus.
+const NAV_LINK_BASE = 'inline-flex items-center min-h-[44px] transition-colors duration-300 rounded-full';
+const NAV_FOCUS = (dark: boolean) => (dark ? FOCUS_RING_DARK : FOCUS_RING_LIGHT);
 
 export function StickyNav() {
   const { language, copy } = useLandingCopy();
@@ -335,22 +407,26 @@ export function StickyNav() {
     }
   };
 
+  // The landing page is an intentionally light editorial page with dark bands,
+  // in both themes, so the nav always sits on a known surface.
   const navBg = overDark
     ? 'bg-slate-950/80 backdrop-blur-xl border-b border-slate-800'
     : scrolled
-      ? 'bg-background/80 backdrop-blur-xl border-b border-slate-100'
+      ? 'bg-white/80 backdrop-blur-xl border-b border-slate-100'
       : 'bg-transparent';
 
   const brandColor = overDark ? 'text-white' : 'text-slate-900';
-  const linkIdle = overDark ? 'text-slate-500 hover:text-slate-300' : 'text-slate-400 hover:text-slate-700';
+  const linkIdle = overDark ? 'text-slate-300 hover:text-white' : 'text-slate-600 hover:text-slate-900';
   const linkActive = overDark ? 'text-white' : 'text-slate-900';
-  const mobileMenuBg = overDark ? 'bg-slate-950/95 border-slate-800' : 'bg-background/95 border-slate-100';
+  const mobileMenuBg = overDark ? 'bg-slate-950/95 border-slate-800' : 'bg-white/95 border-slate-100';
   const mobileLinkActive = overDark ? 'text-white bg-slate-800' : 'text-slate-900 bg-slate-50';
-  const mobileLinkIdle = overDark ? 'text-slate-400 hover:text-slate-300' : 'text-slate-400 hover:text-slate-700';
+  const mobileLinkIdle = overDark ? 'text-slate-300 hover:text-white' : 'text-slate-600 hover:text-slate-900';
   const menuBtnHover = overDark ? 'hover:bg-slate-800' : 'hover:bg-slate-50';
+  const menuIconColor = overDark ? 'text-white' : 'text-slate-900';
   const languageToggleBorder = overDark ? 'border-slate-800 bg-slate-900/70' : 'border-slate-200 bg-white/70';
-  const languageToggleIdle = overDark ? 'text-slate-500 hover:text-slate-300' : 'text-slate-400 hover:text-slate-700';
+  const languageToggleIdle = overDark ? 'text-slate-300 hover:text-white' : 'text-slate-600 hover:text-slate-900';
   const languageToggleActive = overDark ? 'bg-white text-slate-950' : 'bg-slate-900 text-white';
+  const focusRing = NAV_FOCUS(overDark);
 
   return (
     <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${navBg}`}>
@@ -359,7 +435,7 @@ export function StickyNav() {
           <a
             href="#hero"
             onClick={(e) => handleClick(e, '#hero')}
-            className={`font-display text-base font-semibold tracking-tight transition-colors duration-500 ${brandColor}`}
+            className={`font-display text-base font-semibold tracking-tight transition-colors duration-500 px-2 -ml-2 rounded-full min-h-[44px] inline-flex items-center ${brandColor} ${focusRing}`}
           >
             Word Quest
           </a>
@@ -374,9 +450,7 @@ export function StickyNav() {
                   key={link.href}
                   href={link.href}
                   onClick={(e) => handleClick(e, link.href)}
-                  className={`px-3 py-1.5 rounded-full text-[13px] font-medium transition-all duration-300 ${
-                    isActive ? linkActive : linkIdle
-                  }`}
+                  className={`${NAV_LINK_BASE} px-3 text-[13px] font-medium ${isActive ? linkActive : linkIdle} ${focusRing}`}
                 >
                   {link.label}
                 </a>
@@ -385,13 +459,14 @@ export function StickyNav() {
           </div>
 
           <div className="flex items-center gap-2">
-            <div className={`hidden sm:inline-flex items-center gap-1 rounded-full border p-1 transition-colors ${languageToggleBorder}`}>
-              <Languages className={`ml-1.5 w-3.5 h-3.5 ${languageToggleIdle}`} />
+            <div className={`hidden sm:inline-flex items-center gap-0.5 rounded-full border p-0.5 transition-colors ${languageToggleBorder}`}>
+              <Languages aria-hidden="true" className={`ml-1.5 w-3.5 h-3.5 ${languageToggleIdle}`} />
               <button
                 type="button"
                 onClick={() => setLanguage('en')}
                 aria-label={copy.nav.toggleToEnglish}
-                className={`rounded-full px-2 py-1 text-[11px] font-semibold transition-colors ${
+                aria-pressed={language === 'en'}
+                className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-full px-2 text-xs font-semibold transition-colors ${focusRing} ${
                   language === 'en' ? languageToggleActive : languageToggleIdle
                 }`}
               >
@@ -401,7 +476,8 @@ export function StickyNav() {
                 type="button"
                 onClick={() => setLanguage('zh')}
                 aria-label={copy.nav.toggleToChinese}
-                className={`rounded-full px-2 py-1 text-[11px] font-semibold transition-colors ${
+                aria-pressed={language === 'zh'}
+                className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-full px-2 text-xs font-semibold transition-colors ${focusRing} ${
                   language === 'zh' ? languageToggleActive : languageToggleIdle
                 }`}
               >
@@ -412,10 +488,11 @@ export function StickyNav() {
             {/* Mobile menu button */}
             <button
               onClick={() => setMobileOpen((p) => !p)}
-              className={`lg:hidden p-2 rounded-lg transition-colors ${menuBtnHover}`}
+              className={`lg:hidden inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg transition-colors ${menuBtnHover} ${focusRing}`}
               aria-label={copy.nav.menu}
+              aria-expanded={mobileOpen}
             >
-              {mobileOpen ? <X className={`w-5 h-5 ${overDark ? 'text-white' : 'text-slate-900'}`} /> : <Menu className={`w-5 h-5 ${overDark ? 'text-white' : 'text-slate-900'}`} />}
+              {mobileOpen ? <X className={`w-5 h-5 ${menuIconColor}`} /> : <Menu className={`w-5 h-5 ${menuIconColor}`} />}
             </button>
           </div>
         </div>
@@ -426,12 +503,13 @@ export function StickyNav() {
         <div className={`lg:hidden border-t backdrop-blur-xl ${mobileMenuBg}`}>
           <div className="px-4 py-3 space-y-0.5">
             <div className={`mb-3 inline-flex w-full items-center justify-center gap-1 rounded-xl border p-1 ${languageToggleBorder}`}>
-              <Languages className={`w-3.5 h-3.5 ${languageToggleIdle}`} />
+              <Languages aria-hidden="true" className={`w-3.5 h-3.5 ${languageToggleIdle}`} />
               <button
                 type="button"
                 onClick={() => setLanguage('en')}
                 aria-label={copy.nav.toggleToEnglish}
-                className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                aria-pressed={language === 'en'}
+                className={`flex-1 inline-flex items-center justify-center min-h-[44px] rounded-lg px-3 text-xs font-semibold transition-colors ${focusRing} ${
                   language === 'en' ? languageToggleActive : languageToggleIdle
                 }`}
               >
@@ -441,7 +519,8 @@ export function StickyNav() {
                 type="button"
                 onClick={() => setLanguage('zh')}
                 aria-label={copy.nav.toggleToChinese}
-                className={`flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                aria-pressed={language === 'zh'}
+                className={`flex-1 inline-flex items-center justify-center min-h-[44px] rounded-lg px-3 text-xs font-semibold transition-colors ${focusRing} ${
                   language === 'zh' ? languageToggleActive : languageToggleIdle
                 }`}
               >
@@ -457,7 +536,7 @@ export function StickyNav() {
                   key={link.href}
                   href={link.href}
                   onClick={(e) => handleClick(e, link.href)}
-                  className={`block px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  className={`flex items-center min-h-[44px] px-3 rounded-lg text-sm font-medium transition-colors ${focusRing} ${
                     isActive ? mobileLinkActive : mobileLinkIdle
                   }`}
                 >

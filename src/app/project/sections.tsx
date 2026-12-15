@@ -6,16 +6,25 @@ import {
   BookOpen,
   EyeOff,
   TrendingDown,
-  Swords,
-  Timer,
-  Target,
-  BarChart3,
+  Highlighter,
+  Wrench,
+  Blocks,
+  Ear,
+  Search,
+  Link2,
+  Eraser,
+  Volume2,
+  ShieldCheck,
+  BadgeCheck,
+  Sparkles,
+  BookMarked,
+  History,
   Shield,
+  Database,
+  WifiOff,
   Cpu,
   Lock,
   CheckCircle,
-  UserX,
-  Eye,
   GraduationCap,
   Presentation,
   HeartHandshake,
@@ -23,8 +32,6 @@ import {
   Microscope,
   MessageCircle,
   LayoutDashboard,
-  Bot,
-  Settings2,
   Play,
   Github,
   ExternalLink,
@@ -32,6 +39,7 @@ import {
   AlertTriangle,
   Mail,
   ArrowRight,
+  Quote,
 } from 'lucide-react';
 import {
   ScrollReveal,
@@ -46,6 +54,24 @@ const GITHUB_URL = 'https://github.com/runes780/word-quest-infinite-tome';
 const FEEDBACK_URL = process.env.NEXT_PUBLIC_WORDQUEST_FEEDBACK_URL ?? '#feedback';
 
 // ---------------------------------------------------------------------------
+// Shared accessibility tokens
+// ----------------------------------------------------------------------------
+// Contrast (WCAG 2.1/2.2 AA, measured on the Tailwind slate palette):
+//   light surfaces  → `text-slate-600` secondary (7.58:1 on white, 7.24:1 on
+//                     slate-50), `text-slate-900` primary.
+//   dark bands      → `text-slate-300` secondary (13.59:1 on slate-950),
+//                     `text-white` primary.
+//   slate-400 as a text colour is never used: 2.56:1 on white, and it is banned by test.
+// Targets: every link and button is ≥ 44px tall and shows a visible focus ring.
+// ----------------------------------------------------------------------------
+const FOCUS_RING_LIGHT =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2';
+const CTA_PRIMARY = `inline-flex min-h-[44px] items-center justify-center gap-2.5 px-6 rounded-full bg-slate-900 text-white font-medium text-sm hover:bg-slate-800 transition-colors ${FOCUS_RING_LIGHT}`;
+const CTA_SECONDARY = `inline-flex min-h-[44px] items-center justify-center gap-2.5 px-6 rounded-full border border-slate-300 text-slate-800 font-medium text-sm hover:border-slate-500 hover:bg-slate-50 transition-colors ${FOCUS_RING_LIGHT}`;
+const TEXT_SECONDARY = 'text-slate-600';
+const TEXT_SECONDARY_DARK = 'text-slate-300';
+
+// ---------------------------------------------------------------------------
 // Hero — Product-first, compact, no decorative noise
 // ---------------------------------------------------------------------------
 export function HeroSection() {
@@ -54,56 +80,49 @@ export function HeroSection() {
 
   return (
     <section id="hero" className="relative overflow-hidden">
-      <div className="max-w-6xl mx-auto px-6 sm:px-8 lg:px-12 pt-24 pb-8 md:pt-28 md:pb-10 w-full">
-        <div className="text-center max-w-3xl mx-auto">
+      <div className="max-w-6xl mx-auto px-4 sm:px-8 lg:px-12 pt-24 pb-8 md:pt-28 md:pb-10 w-full">
+        <div className="text-center max-w-3xl mx-auto min-w-0">
           {/* Eyebrow */}
           <ScrollReveal delay={0.1}>
-            <span className="inline-block text-[10px] font-medium uppercase tracking-[0.4em] text-slate-400 mb-6 font-mono-label">
+            <span className="inline-block text-[11px] md:text-xs font-medium uppercase tracking-[0.35em] text-slate-600 mb-6 font-mono-label">
               {t.eyebrow}
             </span>
           </ScrollReveal>
 
           {/* Main title */}
           <ScrollReveal delay={0.2}>
-            <h1 className="font-display text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight text-slate-900 leading-[1.05] mb-5">
+            <h1 className="font-display text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight text-slate-900 leading-[1.05] mb-5 break-words">
               {t.title}
             </h1>
           </ScrollReveal>
 
           {/* Description */}
           <ScrollReveal delay={0.3}>
-            <p className="text-base md:text-lg text-slate-500 leading-relaxed mb-8 max-w-xl mx-auto">
-              {t.descriptionStart} — <span className="text-slate-800 font-medium">{t.descriptionEmphasis}</span>.
+            <p className="text-base md:text-lg text-slate-600 leading-relaxed mb-8 max-w-xl mx-auto break-words">
+              {t.descriptionStart} — <span className="text-slate-800 font-medium">{t.descriptionEmphasis}</span>
+              {t.descriptionEnd}
             </p>
           </ScrollReveal>
 
           {/* Buttons */}
           <ScrollReveal delay={0.4}>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-              <Link
-                href="/demo"
-                className="group inline-flex items-center gap-2.5 px-6 py-3 rounded-full bg-slate-900 text-white font-medium text-sm hover:bg-slate-800 transition-all duration-300 active:scale-[0.97]"
-              >
-                <Play className="w-4 h-4" />
+              <Link href="/demo" className={CTA_PRIMARY}>
+                <Play className="w-4 h-4" aria-hidden="true" />
                 {t.tryDemo}
-                <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300" />
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </Link>
-              <a
-                href={GITHUB_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2.5 px-6 py-3 rounded-full border border-slate-200 text-slate-700 font-medium text-sm hover:border-slate-300 hover:bg-slate-50 transition-all duration-300 active:scale-[0.97]"
-              >
-                <Github className="w-4 h-4" />
+              <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className={CTA_SECONDARY}>
+                <Github className="w-4 h-4" aria-hidden="true" />
                 {t.github}
               </a>
             </div>
           </ScrollReveal>
         </div>
 
-        {/* Hero image — product-first, visible immediately */}
+        {/* Hero image — concept illustration, labelled as such */}
         <ScrollReveal delay={0.5} className="mt-10 md:mt-12">
-          <div className="relative max-w-5xl mx-auto">
+          <figure className="relative max-w-5xl mx-auto min-w-0">
             <div className="relative rounded-xl overflow-hidden border border-slate-200 shadow-[0_2px_40px_-12px_rgba(0,0,0,0.08)]">
               <div className="relative w-full aspect-[16/9]">
                 <Image
@@ -116,7 +135,8 @@ export function HeroSection() {
                 />
               </div>
             </div>
-          </div>
+            <figcaption className="mt-3 text-center text-xs text-slate-600">{t.imageCaption}</figcaption>
+          </figure>
         </ScrollReveal>
       </div>
     </section>
@@ -130,18 +150,9 @@ export function ProblemSection() {
   const { copy } = useLandingCopy();
   const t = copy.problem;
   const problemMeta = [
-    {
-      icon: BookOpen,
-      iconColor: 'text-amber-600',
-    },
-    {
-      icon: EyeOff,
-      iconColor: 'text-slate-500',
-    },
-    {
-      icon: TrendingDown,
-      iconColor: 'text-rose-500',
-    },
+    { icon: BookOpen, iconColor: 'text-amber-700' },
+    { icon: EyeOff, iconColor: 'text-slate-600' },
+    { icon: TrendingDown, iconColor: 'text-rose-600' },
   ];
   const problems = t.items.map((item, index) => ({
     ...item,
@@ -162,10 +173,10 @@ export function ProblemSection() {
             <StaggerItem key={p.title}>
               <div className="h-full">
                 <div className="flex items-center gap-3 mb-4">
-                  {(() => { const Icon = p.icon; return <Icon className={`w-5 h-5 ${p.iconColor}`} />; })()}
-                  <h3 className="text-lg font-semibold text-slate-900">{p.title}</h3>
+                  {(() => { const Icon = p.icon; return <Icon className={`w-5 h-5 ${p.iconColor}`} aria-hidden="true" />; })()}
+                  <h3 className="text-lg font-semibold text-slate-900 break-words">{p.title}</h3>
                 </div>
-                <p className="text-slate-500 leading-relaxed text-sm">{p.body}</p>
+                <p className={`${TEXT_SECONDARY} leading-relaxed text-sm break-words`}>{p.body}</p>
               </div>
             </StaggerItem>
           ))}
@@ -176,7 +187,7 @@ export function ProblemSection() {
 }
 
 // ---------------------------------------------------------------------------
-// Solution — Numbered modules, real screenshots, no gradient noise
+// Solution — The four authentic mechanics, concept illustrations labelled as such
 // ---------------------------------------------------------------------------
 export function SolutionSection() {
   const { copy } = useLandingCopy();
@@ -184,26 +195,22 @@ export function SolutionSection() {
   const featureMeta = [
     {
       num: '01',
-      icon: Swords,
-      iconColor: 'text-slate-700',
+      icon: Highlighter,
       image: '/wordquest/solution-battle.png',
     },
     {
       num: '02',
-      icon: Timer,
-      iconColor: 'text-slate-700',
+      icon: Wrench,
       image: '/wordquest/solution-srs.png',
     },
     {
       num: '03',
-      icon: Target,
-      iconColor: 'text-slate-700',
+      icon: Blocks,
       image: '/wordquest/solution-mastery.png',
     },
     {
       num: '04',
-      icon: BarChart3,
-      iconColor: 'text-slate-700',
+      icon: Ear,
       image: '/wordquest/solution-evidence.png',
     },
   ];
@@ -218,6 +225,7 @@ export function SolutionSection() {
         <SectionHeader
           eyebrow={t.eyebrow}
           title={t.title}
+          description={t.description}
         />
 
         <div className="space-y-20 md:space-y-28">
@@ -229,33 +237,238 @@ export function SolutionSection() {
             >
               <div className={`flex flex-col ${i % 2 === 0 ? 'lg:flex-row' : 'lg:flex-row-reverse'} gap-8 lg:gap-16 items-center`}>
                 {/* Text block */}
-                <div className="w-full lg:w-1/2">
-                  <span className="inline-block font-mono text-[11px] text-slate-400 tracking-wider mb-3">
-                    {f.num}
+                <div className="w-full lg:w-1/2 min-w-0">
+                  <span className="inline-block font-mono text-xs text-slate-600 tracking-wider mb-3">
+                    {f.num} / 04
                   </span>
                   <div className="flex items-center gap-3 mb-4">
-                    {(() => { const Icon = f.icon; return <Icon className={`w-5 h-5 ${f.iconColor}`} />; })()}
-                    <h3 className="text-2xl md:text-3xl font-bold text-slate-900">{f.title}</h3>
+                    {(() => { const Icon = f.icon; return <Icon className="w-5 h-5 text-slate-700" aria-hidden="true" />; })()}
+                    <h3 className="text-2xl md:text-3xl font-bold text-slate-900 break-words">{f.title}</h3>
                   </div>
-                  <p className="text-base md:text-lg text-slate-500 leading-relaxed">{f.body}</p>
+                  <p className={`text-base md:text-lg ${TEXT_SECONDARY} leading-relaxed break-words`}>{f.body}</p>
                 </div>
 
-                {/* Feature screenshot */}
-                <div className="w-full lg:w-1/2">
-                  <div className="relative aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 shadow-[0_2px_24px_-8px_rgba(0,0,0,0.06)] group">
-                    <Image
-                      src={f.image}
-                      alt={f.imageAlt}
-                      fill
-                      className="object-cover group-hover:scale-[1.02] transition-transform duration-700 ease-out"
-                      sizes="(max-width: 1024px) 100vw, 50vw"
-                    />
-                  </div>
+                {/* Feature illustration */}
+                <div className="w-full lg:w-1/2 min-w-0">
+                  <figure>
+                    <div className="relative aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 shadow-[0_2px_24px_-8px_rgba(0,0,0,0.06)]">
+                      <Image
+                        src={f.image}
+                        alt={f.imageAlt}
+                        fill
+                        className="object-cover"
+                        sizes="(max-width: 1024px) 100vw, 50vw"
+                      />
+                      <span className="absolute bottom-3 left-3 rounded-full bg-white/95 px-3 py-1 text-xs font-medium text-slate-700 shadow-sm">
+                        {f.imageCaption}
+                      </span>
+                    </div>
+                  </figure>
                 </div>
               </div>
             </ScrollReveal>
           ))}
         </div>
+
+        <ScrollReveal>
+          <p className={`mt-14 text-center text-sm ${TEXT_SECONDARY}`}>{t.note}</p>
+        </ScrollReveal>
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Strategy Pouch — M2 tools with honest `supported` evidence + Twin check
+// ---------------------------------------------------------------------------
+export function StrategyPouchSection() {
+  const { copy } = useLandingCopy();
+  const t = copy.strategyPouch;
+  const toolMeta = [
+    { icon: Search },
+    { icon: Link2 },
+    { icon: Eraser },
+    { icon: Volume2 },
+  ];
+  const tools = t.tools.map((tool, index) => ({
+    ...tool,
+    ...toolMeta[index],
+  }));
+
+  return (
+    <section id="strategy-pouch" className="py-20 md:py-28 px-4 sm:px-6 lg:px-8 bg-white">
+      <div className="max-w-6xl mx-auto">
+        <SectionHeader
+          eyebrow={t.eyebrow}
+          title={t.title}
+          description={t.description}
+        />
+
+        <StaggerContainer className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8">
+          {tools.map((tool) => (
+            <StaggerItem key={tool.title}>
+              <div className="h-full rounded-xl border border-slate-200 bg-slate-50/60 p-6">
+                <div className="flex items-center gap-3 mb-3">
+                  {(() => { const Icon = tool.icon; return <Icon className="w-5 h-5 text-slate-700" aria-hidden="true" />; })()}
+                  <h3 className="text-base font-semibold text-slate-900 break-words">{tool.title}</h3>
+                </div>
+                <p className={`${TEXT_SECONDARY} leading-relaxed text-sm break-words`}>{tool.body}</p>
+              </div>
+            </StaggerItem>
+          ))}
+        </StaggerContainer>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <ScrollReveal direction="left" spring>
+            <div className="h-full rounded-xl border border-slate-200 bg-white p-6">
+              <div className="flex items-center gap-3 mb-3">
+                <ShieldCheck className="w-5 h-5 text-slate-700" aria-hidden="true" />
+                <h3 className="text-base font-semibold text-slate-900 break-words">{t.leakGuard.title}</h3>
+              </div>
+              <p className={`${TEXT_SECONDARY} leading-relaxed text-sm break-words`}>{t.leakGuard.body}</p>
+            </div>
+          </ScrollReveal>
+          <ScrollReveal direction="right" spring>
+            <div className="h-full rounded-xl border border-slate-200 bg-white p-6">
+              <div className="flex items-center gap-3 mb-3">
+                <BadgeCheck className="w-5 h-5 text-slate-700" aria-hidden="true" />
+                <h3 className="text-base font-semibold text-slate-900 break-words">{t.twin.title}</h3>
+              </div>
+              <p className={`${TEXT_SECONDARY} leading-relaxed text-sm break-words`}>{t.twin.body}</p>
+            </div>
+          </ScrollReveal>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Lumi & the six Misconception Gremlins + Gremlin Casebook
+// ---------------------------------------------------------------------------
+export function GremlinsSection() {
+  const { copy } = useLandingCopy();
+  const t = copy.gremlins;
+
+  return (
+    <section id="gremlins" className="py-20 md:py-28 px-4 sm:px-6 lg:px-8 bg-slate-50/50">
+      <div className="max-w-6xl mx-auto">
+        <SectionHeader
+          eyebrow={t.eyebrow}
+          title={t.title}
+          description={t.description}
+        />
+
+        {/* Lumi */}
+        <ScrollReveal spring className="mb-10">
+          <div className="rounded-xl border border-amber-200/70 bg-amber-50/70 p-6 md:p-8">
+            <div className="flex items-center gap-3 mb-3">
+              <Sparkles className="w-5 h-5 text-amber-800" aria-hidden="true" />
+              <h3 className="text-lg font-semibold text-slate-900 break-words">{t.companion.title}</h3>
+            </div>
+            <p className={`${TEXT_SECONDARY} leading-relaxed text-sm md:text-base break-words`}>{t.companion.body}</p>
+          </div>
+        </ScrollReveal>
+
+        {/* Six Gremlins */}
+        <StaggerContainer className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+          {t.list.map((gremlin) => (
+            <StaggerItem key={gremlin.name}>
+              <div className="h-full rounded-xl border border-slate-200 bg-white p-6">
+                <span className="inline-flex max-w-full items-center rounded-md bg-slate-100 px-2 py-1 font-mono text-xs font-semibold text-slate-800 break-all">
+                  {gremlin.glyph}
+                </span>
+                <h4 className="mt-3 text-base font-semibold text-slate-900 break-words">{gremlin.name}</h4>
+                <p className={`mt-2 ${TEXT_SECONDARY} leading-relaxed text-sm break-words`}>{gremlin.body}</p>
+              </div>
+            </StaggerItem>
+          ))}
+        </StaggerContainer>
+
+        {/* Casebook */}
+        <ScrollReveal direction="up" spring>
+          <div className="rounded-xl border border-slate-200 bg-white p-6">
+            <div className="flex items-center gap-3 mb-3">
+              <BookMarked className="w-5 h-5 text-slate-700" aria-hidden="true" />
+              <h3 className="text-base font-semibold text-slate-900 break-words">{t.casebook.title}</h3>
+            </div>
+            <p className={`${TEXT_SECONDARY} leading-relaxed text-sm break-words`}>{t.casebook.body}</p>
+          </div>
+        </ScrollReveal>
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Storybook Curriculum — 4 chapters, 84 items, 20 pages, 28/28 slots
+// ---------------------------------------------------------------------------
+export function StorybookSection() {
+  const { copy } = useLandingCopy();
+  const t = copy.storybook;
+  const featureMeta = [
+    { icon: Volume2 },
+    { icon: BadgeCheck },
+    { icon: History },
+  ];
+  const features = [t.readAlong, t.goldSeal, t.memoryEcho].map((feature, index) => ({
+    ...feature,
+    ...featureMeta[index],
+  }));
+
+  return (
+    <section id="storybook" className="py-20 md:py-28 px-4 sm:px-6 lg:px-8 bg-white">
+      <div className="max-w-6xl mx-auto">
+        <SectionHeader
+          eyebrow={t.eyebrow}
+          title={t.title}
+          description={t.description}
+        />
+
+        {/* Content counts — verified facts, not adoption metrics */}
+        <StaggerContainer className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-12">
+          {t.stats.map((stat) => (
+            <StaggerItem key={stat.label}>
+              <div className="h-full rounded-xl border border-slate-200 bg-slate-50/60 p-6 text-center">
+                <p className="font-display text-4xl font-bold tracking-tight text-slate-900 break-words">{stat.value}</p>
+                <p className={`mt-2 text-sm ${TEXT_SECONDARY} leading-relaxed break-words`}>{stat.label}</p>
+              </div>
+            </StaggerItem>
+          ))}
+        </StaggerContainer>
+
+        {/* Four chapters */}
+        <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
+          {t.chapters.map((chapter) => (
+            <StaggerItem key={chapter.title}>
+              <div className="h-full rounded-xl border border-slate-200 bg-white p-6 shadow-[0_2px_24px_-12px_rgba(15,23,42,0.18)]">
+                <div className="flex items-start gap-3">
+                  <BookOpen className="w-5 h-5 text-slate-700 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <h3 className="text-lg font-semibold text-slate-900 leading-snug break-words">{chapter.title}</h3>
+                    <p className="mt-1 font-mono text-xs text-slate-600">{chapter.meta}</p>
+                    <p className={`mt-3 ${TEXT_SECONDARY} leading-relaxed text-sm break-words`}>{chapter.focus}</p>
+                  </div>
+                </div>
+              </div>
+            </StaggerItem>
+          ))}
+        </StaggerContainer>
+
+        {/* Read-Along · Gold-Seal matrix · Memory Echo & Daily Warm-Up */}
+        <StaggerContainer className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {features.map((f) => (
+            <StaggerItem key={f.title}>
+              <div className="h-full">
+                <div className="flex items-center gap-3 mb-3">
+                  {(() => { const Icon = f.icon; return <Icon className="w-5 h-5 text-slate-700" aria-hidden="true" />; })()}
+                  <h3 className="text-base font-semibold text-slate-900 break-words">{f.title}</h3>
+                </div>
+                <p className={`${TEXT_SECONDARY} leading-relaxed text-sm break-words`}>{f.body}</p>
+              </div>
+            </StaggerItem>
+          ))}
+        </StaggerContainer>
       </div>
     </section>
   );
@@ -285,8 +498,8 @@ export function LearningLoopSection() {
         />
 
         <div className="flex flex-col lg:flex-row gap-10 lg:gap-16 items-center">
-          <ScrollReveal className="w-full lg:w-1/2" spring>
-            <div className="relative w-full aspect-square max-w-md mx-auto rounded-xl overflow-hidden border border-slate-800 bg-slate-900">
+          <ScrollReveal className="w-full lg:w-1/2 min-w-0" spring>
+            <figure className="relative w-full aspect-square max-w-md mx-auto rounded-xl overflow-hidden border border-slate-800 bg-slate-900">
               <Image
                 src="/wordquest/learning-loop-engine.png"
                 alt={t.imageAlt}
@@ -294,19 +507,19 @@ export function LearningLoopSection() {
                 className="object-cover"
                 sizes="(max-width: 1024px) 100vw, 50vw"
               />
-            </div>
+            </figure>
           </ScrollReveal>
 
-          <div className="w-full lg:w-1/2 space-y-5">
+          <div className="w-full lg:w-1/2 min-w-0 space-y-5">
             {steps.map((s, i) => (
               <ScrollReveal key={s.num} delay={i * 0.1} direction="right">
                 <div className="flex gap-4 items-start">
                   <div className={`flex-shrink-0 w-8 h-8 rounded-full ${s.color} text-white flex items-center justify-center text-xs font-bold`}>
                     {s.num}
                   </div>
-                  <div className="flex-1 pb-5 border-b border-slate-800/50">
-                    <h4 className="font-semibold text-white mb-1 text-sm">{s.title}</h4>
-                    <p className="text-slate-400 leading-relaxed text-sm">{s.body}</p>
+                  <div className="flex-1 min-w-0 pb-5 border-b border-slate-800/50">
+                    <h4 className="font-semibold text-white mb-1 text-sm break-words">{s.title}</h4>
+                    <p className={`${TEXT_SECONDARY_DARK} leading-relaxed text-sm break-words`}>{s.body}</p>
                   </div>
                 </div>
               </ScrollReveal>
@@ -319,21 +532,15 @@ export function LearningLoopSection() {
 }
 
 // ---------------------------------------------------------------------------
-// Product Preview — Light product showcase with real screenshots
+// Product Preview — Real screenshots from the core loop (earlier build)
 // ---------------------------------------------------------------------------
 export function ProductPreviewSection() {
   const { copy } = useLandingCopy();
   const t = copy.preview;
   const previewImages = [
-    {
-      src: '/wordquest/app-current-overview.png',
-    },
-    {
-      src: '/wordquest/app-current-battle-focus.png',
-    },
-    {
-      src: '/wordquest/app-current-dashboard.png',
-    },
+    { src: '/wordquest/app-current-overview.png' },
+    { src: '/wordquest/app-current-battle-focus.png' },
+    { src: '/wordquest/guardian-dashboard-screenshot.png' },
   ];
   const previews = t.items.map((item, index) => ({
     ...item,
@@ -346,13 +553,14 @@ export function ProductPreviewSection() {
         <SectionHeader
           eyebrow={t.eyebrow}
           title={t.title}
+          description={t.description}
         />
 
         <StaggerContainer className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {previews.map((p) => (
             <StaggerItem key={p.src}>
-              <div className="group">
-                <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-white shadow-[0_24px_70px_-42px_rgba(15,23,42,0.35)] transition-all duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_28px_80px_-40px_rgba(15,23,42,0.45)]">
+              <figure className="min-w-0">
+                <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-white shadow-[0_24px_70px_-42px_rgba(15,23,42,0.35)] transition-shadow duration-300 hover:shadow-[0_28px_80px_-40px_rgba(15,23,42,0.45)]">
                   {/* Window title bar */}
                   <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-200 bg-slate-50">
                     <div className="w-3 h-3 rounded-full bg-rose-400/80" />
@@ -365,13 +573,15 @@ export function ProductPreviewSection() {
                       src={p.src}
                       alt={p.alt}
                       fill
-                      className="object-cover group-hover:scale-[1.02] transition-transform duration-700 ease-out"
+                      className="object-cover"
                       sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
                     />
                   </div>
                 </div>
-                <p className="mt-4 text-sm text-slate-600 text-center leading-relaxed">{p.caption}</p>
-              </div>
+                <figcaption className={`mt-4 text-sm ${TEXT_SECONDARY} text-center leading-relaxed break-words`}>
+                  {p.caption}
+                </figcaption>
+              </figure>
             </StaggerItem>
           ))}
         </StaggerContainer>
@@ -381,7 +591,7 @@ export function ProductPreviewSection() {
 }
 
 // ---------------------------------------------------------------------------
-// Guardian Evidence — Flat, trust-first, no cards inside cards
+// Educator Studio & Evidence — Pack Studio, Readiness Matrix, 8-key receipts
 // ---------------------------------------------------------------------------
 export function GuardianEvidenceSection() {
   const { copy } = useLandingCopy();
@@ -396,35 +606,52 @@ export function GuardianEvidenceSection() {
         />
 
         <div className="flex flex-col lg:flex-row-reverse gap-10 lg:gap-16 items-center">
-          <ScrollReveal className="w-full lg:w-1/2" spring>
-            <div className="relative w-full aspect-video rounded-xl overflow-hidden border border-slate-200 shadow-[0_2px_24px_-8px_rgba(0,0,0,0.06)]">
-              <Image
-                src="/wordquest/dashboard-preview.png"
-                alt={t.imageAlt}
-                fill
-                className="object-cover"
-                sizes="(max-width: 1024px) 100vw, 50vw"
-              />
-            </div>
+          <ScrollReveal className="w-full lg:w-1/2 min-w-0" spring>
+            <figure>
+              <div className="relative w-full aspect-video rounded-xl overflow-hidden border border-slate-200 shadow-[0_2px_24px_-8px_rgba(0,0,0,0.06)]">
+                <Image
+                  src="/wordquest/dashboard-preview.png"
+                  alt={t.imageAlt}
+                  fill
+                  className="object-cover"
+                  sizes="(max-width: 1024px) 100vw, 50vw"
+                />
+              </div>
+              <figcaption className={`mt-3 text-xs ${TEXT_SECONDARY} leading-relaxed break-words`}>
+                {t.imageCaption}
+              </figcaption>
+            </figure>
           </ScrollReveal>
 
-          <div className="w-full lg:w-1/2">
+          <div className="w-full lg:w-1/2 min-w-0">
             <ul className="space-y-4 list-none pl-0">
               {t.features.map((f, i) => (
-                <ScrollReveal key={i} delay={i * 0.08} direction="left">
+                <ScrollReveal key={f} delay={i * 0.08} direction="left">
                   <li className="flex items-start gap-3">
-                    <CheckCircle className="w-4 h-4 text-slate-400 flex-shrink-0 mt-0.5" />
-                    <span className="text-slate-600 leading-relaxed text-sm">{f}</span>
+                    <CheckCircle className="w-4 h-4 text-slate-600 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                    <span className={`${TEXT_SECONDARY} leading-relaxed text-sm break-words`}>{f}</span>
                   </li>
                 </ScrollReveal>
               ))}
             </ul>
 
             <ScrollReveal delay={0.4}>
-              <p className="mt-8 text-sm text-slate-500 leading-relaxed flex items-start gap-2">
-                <Shield className="w-4 h-4 text-slate-400 flex-shrink-0 mt-0.5" />
-                {t.privacy}
-              </p>
+              <div className="mt-8 rounded-xl border border-slate-200 bg-white p-5">
+                <p className={`${TEXT_SECONDARY} leading-relaxed text-sm break-words font-medium`}>{t.receiptLabel}</p>
+                <ul className="mt-3 flex flex-wrap gap-2 list-none pl-0" aria-label={t.receiptLabel}>
+                  {t.receiptKeys.map((key) => (
+                    <li key={key}>
+                      <code className="inline-block max-w-full break-all rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-xs text-slate-800">
+                        {key}
+                      </code>
+                    </li>
+                  ))}
+                </ul>
+                <p className={`mt-4 ${TEXT_SECONDARY} leading-relaxed text-sm break-words flex items-start gap-2`}>
+                  <Shield className="w-4 h-4 text-slate-600 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{t.privacy}</span>
+                </p>
+              </div>
             </ScrollReveal>
           </div>
         </div>
@@ -440,12 +667,12 @@ export function ResponsibleAISection() {
   const { copy } = useLandingCopy();
   const t = copy.responsibleAI;
   const principleMeta = [
-    { icon: Shield },
+    { icon: Database },
+    { icon: WifiOff },
     { icon: Cpu },
     { icon: Lock },
-    { icon: CheckCircle },
-    { icon: UserX },
-    { icon: Eye },
+    { icon: GraduationCap },
+    { icon: Microscope },
   ];
   const principles = t.principles.map((principle, index) => ({
     ...principle,
@@ -453,7 +680,7 @@ export function ResponsibleAISection() {
   }));
 
   return (
-    <section id="responsible-ai" className="py-20 md:py-28 px-4 sm:px-6 lg:px-8">
+    <section id="responsible-ai" className="py-20 md:py-28 px-4 sm:px-6 lg:px-8 bg-white">
       <div className="max-w-6xl mx-auto">
         <SectionHeader
           eyebrow={t.eyebrow}
@@ -465,10 +692,10 @@ export function ResponsibleAISection() {
             <StaggerItem key={p.title}>
               <div className="h-full">
                 <div className="flex items-center gap-3 mb-3">
-                  {(() => { const Icon = p.icon; return <Icon className="w-4 h-4 text-slate-500" />; })()}
-                  <h3 className="text-base font-semibold text-slate-900">{p.title}</h3>
+                  {(() => { const Icon = p.icon; return <Icon className="w-4 h-4 text-slate-600" aria-hidden="true" />; })()}
+                  <h3 className="text-base font-semibold text-slate-900 break-words">{p.title}</h3>
                 </div>
-                <p className="text-slate-500 leading-relaxed text-sm">{p.body}</p>
+                <p className={`${TEXT_SECONDARY} leading-relaxed text-sm break-words`}>{p.body}</p>
               </div>
             </StaggerItem>
           ))}
@@ -479,14 +706,14 @@ export function ResponsibleAISection() {
 }
 
 // ---------------------------------------------------------------------------
-// Current Status — Flat warning panel, no decorative corner accent
+// Current Status — Flat warning panel, explicit research boundary
 // ---------------------------------------------------------------------------
 export function StatusSection() {
   const { copy } = useLandingCopy();
   const t = copy.status;
 
   return (
-    <section id="status" className="py-20 md:py-28 px-4 sm:px-6 lg:px-8">
+    <section id="status" className="py-20 md:py-28 px-4 sm:px-6 lg:px-8 bg-slate-50/50">
       <div className="max-w-4xl mx-auto">
         <SectionHeader
           eyebrow={t.eyebrow}
@@ -496,24 +723,24 @@ export function StatusSection() {
         <ScrollReveal spring>
           <div className="rounded-xl border border-amber-200/60 bg-amber-50/60 p-8 md:p-10">
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-100 text-amber-800 text-sm font-semibold mb-6">
-              <AlertTriangle className="w-4 h-4" />
+              <AlertTriangle className="w-4 h-4" aria-hidden="true" />
               {t.badge}
             </div>
 
-            <p className="text-slate-800 leading-relaxed mb-6 text-lg">
+            <p className="text-slate-800 leading-relaxed mb-6 text-lg break-words">
               {t.intro}
             </p>
 
-            <ul className="space-y-3 text-slate-600 list-none pl-0">
+            <ul className="space-y-3 text-slate-700 list-none pl-0">
               {t.limitations.map((limitation) => (
                 <li key={limitation} className="flex items-start gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 mt-2 flex-shrink-0" />
-                  {limitation}
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-2 flex-shrink-0" aria-hidden="true" />
+                  <span className="break-words">{limitation}</span>
                 </li>
               ))}
             </ul>
 
-            <p className="mt-6 text-slate-500 italic text-sm">
+            <p className={`mt-6 text-sm ${TEXT_SECONDARY} leading-relaxed break-words border-t border-amber-200/70 pt-6`}>
               {t.note}
             </p>
           </div>
@@ -530,9 +757,9 @@ export function AudienceSection() {
   const { copy } = useLandingCopy();
   const t = copy.audience;
   const audienceMeta = [
-    { icon: GraduationCap },
     { icon: Presentation },
     { icon: HeartHandshake },
+    { icon: GraduationCap },
     { icon: Code2 },
     { icon: Microscope },
   ];
@@ -542,7 +769,7 @@ export function AudienceSection() {
   }));
 
   return (
-    <section id="audience" className="py-20 md:py-28 px-4 sm:px-6 lg:px-8 bg-slate-50/50">
+    <section id="audience" className="py-20 md:py-28 px-4 sm:px-6 lg:px-8 bg-white">
       <div className="max-w-6xl mx-auto">
         <SectionHeader
           eyebrow={t.eyebrow}
@@ -554,10 +781,10 @@ export function AudienceSection() {
             <StaggerItem key={a.title}>
               <div className="h-full">
                 <div className="flex items-center gap-3 mb-3">
-                  {(() => { const Icon = a.icon; return <Icon className="w-4 h-4 text-slate-500" />; })()}
-                  <h3 className="text-base font-semibold text-slate-900">{a.title}</h3>
+                  {(() => { const Icon = a.icon; return <Icon className="w-4 h-4 text-slate-600" aria-hidden="true" />; })()}
+                  <h3 className="text-base font-semibold text-slate-900 break-words">{a.title}</h3>
                 </div>
-                <p className="text-slate-500 leading-relaxed text-sm">{a.body}</p>
+                <p className={`${TEXT_SECONDARY} leading-relaxed text-sm break-words`}>{a.body}</p>
               </div>
             </StaggerItem>
           ))}
@@ -568,7 +795,7 @@ export function AudienceSection() {
 }
 
 // ---------------------------------------------------------------------------
-// What Makes It Different — Dark mode, large numbers, no decorative orbs
+// What Makes It Different — Dark band, readable numbered pills
 // ---------------------------------------------------------------------------
 export function DifferentiatorsSection() {
   const { copy } = useLandingCopy();
@@ -587,11 +814,14 @@ export function DifferentiatorsSection() {
           {t.items.map((item, i) => (
             <ScrollReveal key={item.title} delay={i * 0.08} direction="up">
               <div>
-                <div className="text-4xl md:text-5xl font-black text-white/[0.06] leading-none mb-2">
+                <span
+                  className="inline-flex h-8 min-w-[2rem] items-center justify-center rounded-full border border-slate-700 px-2 font-mono text-xs font-bold text-slate-200"
+                  aria-hidden="true"
+                >
                   {String(i + 1).padStart(2, '0')}
-                </div>
-                <h3 className="text-lg font-semibold text-white mb-2">{item.title}</h3>
-                <p className="text-slate-400 leading-relaxed text-sm">{item.body}</p>
+                </span>
+                <h3 className="mt-3 text-lg font-semibold text-white mb-2 break-words">{item.title}</h3>
+                <p className={`${TEXT_SECONDARY_DARK} leading-relaxed text-sm break-words`}>{item.body}</p>
               </div>
             </ScrollReveal>
           ))}
@@ -609,9 +839,9 @@ export function FeedbackSection() {
   const t = copy.feedback;
   const categoryMeta = [
     { icon: MessageCircle },
+    { icon: Sparkles },
     { icon: LayoutDashboard },
-    { icon: Bot },
-    { icon: Settings2 },
+    { icon: Lock },
   ];
   const categories = t.categories.map((category, index) => ({
     ...category,
@@ -632,10 +862,10 @@ export function FeedbackSection() {
             <StaggerItem key={c.title}>
               <div className="h-full">
                 <div className="flex items-center gap-3 mb-3">
-                  {(() => { const Icon = c.icon; return <Icon className="w-4 h-4 text-slate-500" />; })()}
-                  <h3 className="text-base font-semibold text-slate-900">{c.title}</h3>
+                  {(() => { const Icon = c.icon; return <Icon className="w-4 h-4 text-slate-600" aria-hidden="true" />; })()}
+                  <h3 className="text-base font-semibold text-slate-900 break-words">{c.title}</h3>
                 </div>
-                <p className="text-slate-500 leading-relaxed text-sm">{c.question}</p>
+                <p className={`${TEXT_SECONDARY} leading-relaxed text-sm break-words`}>{c.question}</p>
               </div>
             </StaggerItem>
           ))}
@@ -643,13 +873,10 @@ export function FeedbackSection() {
 
         <ScrollReveal>
           <div className="text-center">
-            <a
-              href={FEEDBACK_URL}
-              className="group inline-flex items-center gap-2.5 px-6 py-3 rounded-full bg-slate-900 text-white font-medium text-sm hover:bg-slate-800 transition-all duration-300 active:scale-[0.97]"
-            >
-              <Mail className="w-4 h-4" />
+            <a href={FEEDBACK_URL} className={CTA_PRIMARY}>
+              <Mail className="w-4 h-4" aria-hidden="true" />
               {t.cta}
-              <ArrowRight className="w-3.5 h-3.5 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300" />
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
             </a>
           </div>
         </ScrollReveal>
@@ -658,9 +885,6 @@ export function FeedbackSection() {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Tech Stack
-// ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
 // Tech Stack — Cinematic dark band with infinite marquee
 // ---------------------------------------------------------------------------
@@ -672,9 +896,9 @@ const TECH_ROW_1 = [
   'Zustand',
   'Dexie / IndexedDB',
   'ts-fsrs',
+  'Web Speech API',
   'Framer Motion',
-  'Lucide React',
-  'OpenRouter',
+  'Jest · Playwright',
 ];
 
 const TECH_ROW_2 = [...TECH_ROW_1].reverse();
@@ -703,13 +927,14 @@ function MarqueeRow({
         <span
           key={`${item}-${i}`}
           className={`marquee-item inline-flex items-center cursor-default transition-opacity duration-300 px-5 md:px-8 ${
-            dimmed ? 'text-slate-600' : 'text-slate-300'
+            dimmed ? 'text-slate-300' : 'text-slate-200'
           }`}
         >
           <span className="font-mono text-base md:text-lg tracking-wide">
             {item}
           </span>
-          <span className="text-slate-800 ml-5 md:ml-8 select-none text-sm">/</span>
+          {/* Decorative separator: a shape, not a glyph, so it carries no text-contrast duty. */}
+          <span className="ml-5 md:ml-8 h-1 w-1 rounded-full bg-slate-700 select-none" aria-hidden="true" />
         </span>
       ))}
     </div>
@@ -731,28 +956,37 @@ export function TechStackSection() {
           <Eyebrow dark>{t.eyebrow}</Eyebrow>
         </ScrollReveal>
         <ScrollReveal delay={0.1}>
-          <h2 className="font-display text-3xl md:text-4xl lg:text-5xl font-semibold text-white tracking-tight">
+          <h2 className="font-display text-3xl md:text-4xl lg:text-5xl font-semibold text-white tracking-tight break-words">
             {t.title}
           </h2>
         </ScrollReveal>
       </div>
 
-      {/* Marquee band with top/bottom hairlines */}
+      {/* Marquee band with top/bottom hairlines. The repeating rows are
+          decorative; the same list is offered once to assistive technology. */}
       <div className="relative py-5 md:py-6 space-y-4 md:space-y-5">
         {/* Top hairline */}
-        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-slate-800 to-transparent" />
+        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-slate-800 to-transparent" aria-hidden="true" />
 
-        <MarqueeRow items={TECH_ROW_1} direction="left" speed={50} />
-        <MarqueeRow items={TECH_ROW_2} direction="right" speed={42} dimmed />
+        <div aria-hidden="true">
+          <MarqueeRow items={TECH_ROW_1} direction="left" speed={50} />
+          <div className="h-4 md:h-5" />
+          <MarqueeRow items={TECH_ROW_2} direction="right" speed={42} dimmed />
+        </div>
+        <ul className="sr-only list-none p-0 m-0">
+          {TECH_ROW_1.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
 
         {/* Bottom hairline */}
-        <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-slate-800 to-transparent" />
+        <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-slate-800 to-transparent" aria-hidden="true" />
       </div>
 
       {/* Architecture note */}
       <ScrollReveal delay={0.2}>
         <div className="relative mt-12 md:mt-16 text-center max-w-lg mx-auto px-6">
-          <p className="text-slate-500 text-sm leading-relaxed">
+          <p className={`${TEXT_SECONDARY_DARK} text-sm leading-relaxed break-words`}>
             {t.note}
           </p>
         </div>
@@ -762,14 +996,14 @@ export function TechStackSection() {
 }
 
 // ---------------------------------------------------------------------------
-// Maintainer Note — Dark section, no decorative orbs
+// Maintainer Note — Light section, no decorative glyphs
 // ---------------------------------------------------------------------------
 export function MaintainerSection() {
   const { copy } = useLandingCopy();
   const t = copy.maintainer;
 
   return (
-    <section id="maintainer" className="py-20 md:py-28 px-4 sm:px-6 lg:px-8 bg-background">
+    <section id="maintainer" className="py-20 md:py-28 px-4 sm:px-6 lg:px-8 bg-white">
       <div className="max-w-3xl mx-auto text-center relative">
         <ScrollReveal>
           <Eyebrow className="mb-6">{t.eyebrow}</Eyebrow>
@@ -777,12 +1011,9 @@ export function MaintainerSection() {
 
         <ScrollReveal delay={0.1}>
           <blockquote className="relative">
-            {/* Large decorative quote mark */}
-            <span className="absolute -top-4 left-1/2 -translate-x-1/2 text-8xl text-slate-900/[0.04] font-serif leading-none select-none">
-              &quot;
-            </span>
+            <Quote className="mx-auto mb-6 h-8 w-8 text-slate-300" aria-hidden="true" />
 
-            <div className="space-y-5 text-lg md:text-xl text-slate-600 leading-relaxed italic">
+            <div className={`space-y-5 text-lg md:text-xl ${TEXT_SECONDARY} leading-relaxed italic break-words`}>
               {t.paragraphs.slice(0, 2).map((paragraph) => (
                 <p key={paragraph}>{paragraph}</p>
               ))}
@@ -795,12 +1026,12 @@ export function MaintainerSection() {
 
         <ScrollReveal delay={0.3}>
           <div className="mt-10 flex items-center justify-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center text-slate-900 font-bold text-sm">
+            <div className="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center text-slate-900 font-bold text-sm" aria-hidden="true">
               R
             </div>
             <div className="text-left">
               <p className="text-slate-900 font-semibold">{t.name}</p>
-              <p className="text-slate-500 text-sm">{t.role}</p>
+              <p className={`${TEXT_SECONDARY} text-sm`}>{t.role}</p>
             </div>
           </div>
         </ScrollReveal>
@@ -824,34 +1055,36 @@ export function FooterSection() {
   ];
 
   return (
-    <footer className="py-14 px-4 sm:px-6 lg:px-8 border-t border-slate-100 bg-background">
+    <footer className="py-14 px-4 sm:px-6 lg:px-8 border-t border-slate-100 bg-white">
       <div className="max-w-6xl mx-auto">
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-10">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-2 mb-10">
           {links.map((link) => (
             <a
               key={link.label}
               href={link.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-2 text-slate-400 hover:text-slate-700 transition-colors group"
+              className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-2 -mx-2 text-slate-600 hover:text-slate-900 transition-colors ${FOCUS_RING_LIGHT}`}
             >
-              <link.icon className="w-4 h-4 group-hover:scale-110 transition-transform duration-200" />
-              <span className="text-sm font-medium">{link.label}</span>
+              <link.icon className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
+              <span className="text-sm font-medium break-words">{link.label}</span>
             </a>
           ))}
         </div>
 
         <div className="flex flex-col md:flex-row items-center justify-between gap-4 pt-6 border-t border-slate-100">
-          <p className="text-sm text-slate-400">
+          <p className={`text-sm ${TEXT_SECONDARY}`}>
             &copy; {new Date().getFullYear()} {t.copyright}
           </p>
-          <p className="text-sm text-slate-400">
-            {t.thoughts}{' '}
-            <a href={FEEDBACK_URL} className="text-slate-600 hover:text-slate-900 hover:underline transition-colors">
+          <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-sm ${TEXT_SECONDARY}`}>
+            <span>{t.thoughts}</span>
+            <a
+              href={FEEDBACK_URL}
+              className={`inline-flex min-h-[44px] items-center rounded-lg px-2 -mx-1 text-slate-700 underline underline-offset-4 hover:text-slate-900 transition-colors ${FOCUS_RING_LIGHT}`}
+            >
               {t.feedbackLink}
             </a>
-            .
-          </p>
+          </div>
         </div>
       </div>
     </footer>
