@@ -3,7 +3,7 @@
   "branch": "feat/pedagogy-mastery-v3",
   "stackedOn": "feat/pedagogy-joy-v2",
   "baselineCommit": "5499810",
-  "updatedAt": "2026-12-16T02:57:00+08:00",
+  "updatedAt": "2026-12-16T05:22:00+08:00",
   "tasks": [
     {
       "id": "Q01",
@@ -49,16 +49,17 @@
       "id": "Q06",
       "wave": "W2",
       "title": "Story Chapter interactive Read-Along (0.75x + sentence highlight) & StorySceneArt extraction",
-      "status": "paused_quota",
-      "commit": null,
-      "notes": "GLM-5.4 hit 5h rate limit (429 code 1308, resets 2026-12-16 05:03:40 +08:00). Implementation is ~90% complete and valid in working tree: StorySceneArt.tsx, StoryParagraph.tsx, useStoryReadAlong.ts + 17 passing tests, storyReadAlong.ts + passing tests, StoryChapterCard.tsx shrunk 1174->408 lines, translations.ts updated (110/110 tests pass). Remaining: extend StoryChapterCard.test.tsx for Read-Along/0.75x/Read-Aloud-Check + run lint & build. Auto-resume scheduled for 2026-12-16T05:05:30+08:00."
+      "status": "done",
+      "commit": "d792de4",
+      "notes": "Extracted all 20 SVG scenes to StorySceneArt.tsx (StoryChapterCard 1174->408 lines), added sentence-by-sentence highlighted Read-Along + 0.75x Slow Story + zero-penalty TTS fallback + local Read-Aloud self-check. Fixed LearningRunMap live-region regression and packId reset. Full Jest gate 129 suites / 1633 tests + lint + build green."
     },
     {
       "id": "Q07",
       "wave": "W3",
       "title": "Educator Pack Studio 7-objective coverage matrix & multi-chapter inspector",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     },
     {
       "id": "Q08",
