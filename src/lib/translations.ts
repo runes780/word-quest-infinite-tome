@@ -238,7 +238,16 @@ export const translations = {
             foggedBody: "Keep exploring to clear the fog on Page {number}",
             allRestoredNote: "Every page of this chapter is restored. Enjoy the whole story!",
             partialNote: "Each correct answer helps light another page.",
-            noneRestoredNote: "The story is waiting. One correct answer lights the first page."
+            noneRestoredNote: "The story is waiting. One correct answer lights the first page.",
+            readAlong: "Read Page Along",
+            readAlongStop: "Stop",
+            speedNormal: "1× Normal",
+            speedSlow: "0.75× Slow Story",
+            audioUnavailable: "Audio is not available on this device, so this page is yours to read by yourself. Nothing is lost.",
+            audioFailed: "Audio could not play on this device, so this page is yours to read by yourself. Nothing is lost.",
+            readAloudCheck: "I Read It Aloud",
+            readAloudDone: "Read Aloud ✓",
+            readAloudProgress: "Read aloud: {checked}/{total} pages"
         },
         mentor: {
             title: "Tactical Advisor Online",
@@ -810,7 +819,16 @@ export const translations = {
             foggedBody: "继续探索就能驱散第 {number} 页的迷雾",
             allRestoredNote: "这一章的每一页都修复好了，好好享受整个故事吧！",
             partialNote: "每次答对都会点亮新的一页。",
-            noneRestoredNote: "故事正在等你。答对一题，就能点亮第一页。"
+            noneRestoredNote: "故事正在等你。答对一题，就能点亮第一页。",
+            readAlong: "逐句跟读本页",
+            readAlongStop: "停止",
+            speedNormal: "1× 正常语速",
+            speedSlow: "0.75× 慢速故事",
+            audioUnavailable: "此设备暂不支持朗读，你可以自己朗读这一页，不会有任何损失。",
+            audioFailed: "此设备暂时无法播放朗读，你可以自己朗读这一页，不会有任何损失。",
+            readAloudCheck: "我大声读过了",
+            readAloudDone: "已大声朗读 ✓",
+            readAloudProgress: "已大声朗读：{checked}/{total} 页"
         },
         notebook: {
             open: "打开错题本",
