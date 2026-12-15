@@ -3,7 +3,7 @@
   "branch": "feat/pedagogy-mastery-v3",
   "stackedOn": "feat/pedagogy-joy-v2",
   "baselineCommit": "5499810",
-  "updatedAt": "2026-12-16T06:24:00+08:00",
+  "updatedAt": "2026-12-16T06:50:00+08:00",
   "tasks": [
     {
       "id": "Q01",
@@ -73,16 +73,17 @@
       "id": "Q09",
       "wave": "W3",
       "title": "Decompose src/components/MissionReport.tsx into modular cards & logic",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Delegating to GLM-5.4."
+      "status": "done",
+      "commit": "ad64e20",
+      "notes": "Decomposed MissionReport.tsx (926->275 lines) into missionReportLogic.ts + 5 modular report cards with byte-identical rendered DOM across 25 scenarios and 51 new unit/card/structure tests. Full Jest gate 139 suites / 1806 tests + lint + build green."
     },
     {
       "id": "Q10",
       "wave": "W4",
       "title": "Update public showcase landing page (/project) to V3 parity with EN/ZH & WCAG AA",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     },
     {
       "id": "Q11",
