@@ -3,7 +3,7 @@
   "branch": "feat/pedagogy-mastery-v3",
   "stackedOn": "feat/pedagogy-joy-v2",
   "baselineCommit": "5499810",
-  "updatedAt": "2026-12-16T02:08:00+08:00",
+  "updatedAt": "2026-12-16T02:38:00+08:00",
   "tasks": [
     {
       "id": "Q01",
@@ -41,16 +41,17 @@
       "id": "Q05",
       "wave": "W2",
       "title": "Upgrade MistakeNotebook into bilingual Gremlin Casebook with Counter-Attack Practice",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Delegating to GLM-5.4."
+      "status": "done",
+      "commit": "78369b6",
+      "notes": "Created gremlinCasebook.ts (zero Option N placeholders, 6-Gremlin classification/grouping, 4-chapter Counter-Attack launch, evidence-safe expedition routing) and upgraded MistakeNotebook.tsx into bilingual WCAG AA Gremlin Casebook. Full Jest gate 127 suites / 1498 tests + lint + build green."
     },
     {
       "id": "Q06",
       "wave": "W2",
       "title": "Story Chapter interactive Read-Along (0.75x + sentence highlight) & StorySceneArt extraction",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     },
     {
       "id": "Q07",
