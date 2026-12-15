@@ -3,7 +3,7 @@
   "branch": "feat/pedagogy-mastery-v3",
   "stackedOn": "feat/pedagogy-joy-v2",
   "baselineCommit": "5499810",
-  "updatedAt": "2026-12-16T05:46:00+08:00",
+  "updatedAt": "2026-12-16T06:24:00+08:00",
   "tasks": [
     {
       "id": "Q01",
@@ -65,16 +65,17 @@
       "id": "Q08",
       "wave": "W3",
       "title": "Decompose src/store/gameStore.ts into focused store modules",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Delegating to GLM-5.4."
+      "status": "done",
+      "commit": "e6c47e7",
+      "notes": "Decomposed gameStore.ts (1421->410 lines) into leaf types.ts + achievementBridge, answerPersistence, answerSubmission, sessionLifecycle with strictly acyclic top-down graph, exact microtask timing, 89 new unit/structure tests, and 100% export parity. Full Jest gate 136 suites / 1755 tests + lint + build green."
     },
     {
       "id": "Q09",
       "wave": "W3",
       "title": "Decompose src/components/MissionReport.tsx into modular cards & logic",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     },
     {
       "id": "Q10",
