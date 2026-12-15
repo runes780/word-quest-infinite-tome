@@ -1,0 +1,94 @@
+{
+  "version": "pedagogy-mastery-v3",
+  "branch": "feat/pedagogy-mastery-v3",
+  "stackedOn": "feat/pedagogy-joy-v2",
+  "baselineCommit": "5499810",
+  "updatedAt": "2026-12-16T00:05:00+08:00",
+  "tasks": [
+    {
+      "id": "Q01",
+      "wave": "W1",
+      "title": "Cross-pack Memory Echo (24h/7d retention) resolver & multi-pack adapter support",
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
+    },
+    {
+      "id": "Q02",
+      "wave": "W1",
+      "title": "Chapter 4 (Lantern Market) & complete 7-objective offline Gold-Seal matrix",
+      "status": "pending",
+      "commit": null
+    },
+    {
+      "id": "Q03",
+      "wave": "W1",
+      "title": "Learner desk Memory Echo Ready card & SRSDashboard V3 overhaul",
+      "status": "pending",
+      "commit": null
+    },
+    {
+      "id": "Q04",
+      "wave": "W2",
+      "title": "Replace 60s timed DailyChallenge with untimed Daily Warm-Up & Memory Quest",
+      "status": "pending",
+      "commit": null
+    },
+    {
+      "id": "Q05",
+      "wave": "W2",
+      "title": "Upgrade MistakeNotebook into bilingual Gremlin Casebook with Counter-Attack Practice",
+      "status": "pending",
+      "commit": null
+    },
+    {
+      "id": "Q06",
+      "wave": "W2",
+      "title": "Story Chapter interactive Read-Along (0.75x + sentence highlight) & StorySceneArt extraction",
+      "status": "pending",
+      "commit": null
+    },
+    {
+      "id": "Q07",
+      "wave": "W3",
+      "title": "Educator Pack Studio 7-objective coverage matrix & multi-chapter inspector",
+      "status": "pending",
+      "commit": null
+    },
+    {
+      "id": "Q08",
+      "wave": "W3",
+      "title": "Decompose src/store/gameStore.ts into focused store modules",
+      "status": "pending",
+      "commit": null
+    },
+    {
+      "id": "Q09",
+      "wave": "W3",
+      "title": "Decompose src/components/MissionReport.tsx into modular cards & logic",
+      "status": "pending",
+      "commit": null
+    },
+    {
+      "id": "Q10",
+      "wave": "W4",
+      "title": "Update public showcase landing page (/project) to V3 parity with EN/ZH & WCAG AA",
+      "status": "pending",
+      "commit": null
+    },
+    {
+      "id": "Q11",
+      "wave": "W4",
+      "title": "Expand pedagogyInvariants & 4-pack x 500-seed simulation for V3 guarantees",
+      "status": "pending",
+      "commit": null
+    },
+    {
+      "id": "Q12",
+      "wave": "W4",
+      "title": "V3 Playwright E2E flows, docs sync & final 6-command release gate",
+      "status": "pending",
+      "commit": null
+    }
+  ]
+}
