@@ -3,7 +3,7 @@
   "branch": "feat/classroom-ecosystem-v4",
   "stackedOn": "feat/pedagogy-mastery-v3",
   "baselineCommit": "e6ee203",
-  "updatedAt": "2026-12-16T13:32:00+08:00",
+  "updatedAt": "2026-12-16T14:11:00+08:00",
   "tasks": [
     {
       "id": "R01",
@@ -33,9 +33,9 @@
       "id": "R04",
       "wave": "W2",
       "title": "Anonymous multi-seat local profiles for shared classroom tablets & sibling devices",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Delegating to GLM-5.4."
+      "status": "done",
+      "commit": "950be88",
+      "notes": "Added fixed 6-seat anonymous nature-emblem catalog (seatProfiles.ts, zero free-text PII), transparent Dexie Proxy in schema.ts (zero schema version bump; default seat stays WordQuestDB, extra seats use WordQuestDB__<seatId>), scoped learner localStorage keys, SeatSwitcher modal with confirmed single-seat reset, and PRIVACY_AND_AI_SAFETY.md docs. Verified 15 suites / 180 focused tests + lint 0/0 + build clean. Paused cleanly after R04 per user instruction."
     },
     {
       "id": "R05",
