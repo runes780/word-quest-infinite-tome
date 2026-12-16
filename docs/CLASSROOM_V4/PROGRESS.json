@@ -3,22 +3,23 @@
   "branch": "feat/classroom-ecosystem-v4",
   "stackedOn": "feat/pedagogy-mastery-v3",
   "baselineCommit": "e6ee203",
-  "updatedAt": "2026-12-16T11:14:00+08:00",
+  "updatedAt": "2026-12-16T11:48:00+08:00",
   "tasks": [
     {
       "id": "R01",
       "wave": "W1",
       "title": "True Offline-First PWA (manifest, vector icons, safe SW) & Classroom Resilience badge",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Delegating to GLM-5.4."
+      "status": "done",
+      "commit": "87652d5",
+      "notes": "Added src/app/manifest.ts, hand-authored SVG icons, privacy-safe public/sw.js (precaching /demo + hashed Next chunks, strictly blocking non-GET/cross-origin/API/Auth caching), pwaPolicy.ts (99 tests executing real sw.js), useOfflineReadiness.ts, OfflineStatusBadge.tsx on InputSection, and PRIVACY_AND_AI_SAFETY.md docs. Full Jest 142 suites / 2000 tests + lint + build green."
     },
     {
       "id": "R02",
       "wave": "W1",
       "title": "Zero-server compressed pack share link & offline SVG QR code sharing",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     },
     {
       "id": "R03",
