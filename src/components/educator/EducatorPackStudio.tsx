@@ -5,6 +5,7 @@ import { Bug, Download, Ear, EyeOff, FileCheck2, Pencil, Printer, Puzzle, Search
 import { cn } from '@/lib/utils';
 import type { translations } from '@/lib/translations';
 import {
+    MIN_PACK_ITEMS,
     UnitPackValidationError,
     buildReviewedUnitPack,
     serializeUnitPack,
@@ -16,8 +17,10 @@ import { GOLDEN_UNIT_PACK, GOLDEN_UNIT_PACK_ID } from '@/lib/data/goldenUnitPack
 import { STARTER_UNIT_PACKS, getStarterPackMeta } from '@/lib/data/starterUnitPacks';
 import { getStoryChapterForPack } from '@/lib/data/storyChapter';
 import { applyStudioItemDraft, buildPrintableWorksheet, type PrintableWorksheet, type StudioItemDraft } from '@/lib/data/printableWorksheet';
+import { buildPackShareLink } from '@/lib/data/packShareBundle';
 import { StudioItemEditor } from './StudioItemEditor';
 import { PrintableWorksheetModal } from './PrintableWorksheetModal';
+import { PackSharePanel } from './PackSharePanel';
 import { StudioCoverageMatrix } from './StudioCoverageMatrix';
 import { getContentReviewQueue, isMeasurementApproved } from '@/lib/data/contentReview';
 import { gremlinForObjective, gremlinName, type GremlinProfile } from '@/lib/data/gremlins';
@@ -94,6 +97,11 @@ export function cachedQuestionToPackItem(question: CachedQuestion, reviewerStatu
 /** `"{count} items"` → `"18 items"`; an unknown placeholder is left as written. */
 function formatCount(template: string, count: number): string {
     return template.replace('{count}', String(count));
+}
+
+/** Replaces every `{placeholder}` in a translation template; unknown placeholders are left as written. */
+function fillCopy(template: string, values: Record<string, string>): string {
+    return Object.entries(values).reduce((text, [key, value]) => text.replace(`{${key}}`, value), template);
 }
 
 /** Own-property lookup, so an authored id such as `constructor` can never shadow an edit map entry. */
@@ -215,6 +223,53 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
         setEditingKey(null);
         setBuild(null);
     };
+
+    // Zero-server share (V4 / R02): the pack a share link carries, derived live from the selection. An
+    // untouched built-in chapter — or any subset of its unedited items with the chapter's own title — is the
+    // built-in chapter itself, so its link is a tiny `b:` reference and a crisp QR code. Anything edited
+    // (a title change, a saved item edit, approved questions) is exactly the pack the download would build.
+    const shareCopy = copy.share;
+    const shareState = useMemo<{ pack: ReviewedUnitPack } | { message: string }>(() => {
+        const items = enabledItems.map((entry) => entry.item);
+        const chapterUntouched = source === 'golden'
+            && title.trim() === starterPack.title
+            && (titleZh.trim() || undefined) === (starterPack.titleZh ?? undefined)
+            && (gradeBand.trim() || undefined) === (starterPack.gradeBand ?? undefined)
+            && !enabledItems.some((entry) => editedItem(itemEdits, entry.key) !== undefined);
+        if (chapterUntouched) {
+            return items.length >= MIN_PACK_ITEMS
+                ? { pack: { ...starterPack, items } }
+                : { message: shareCopy.notReadyTooFew };
+        }
+        try {
+            return {
+                pack: buildReviewedUnitPack({
+                    packId: slugifyPackId(title),
+                    title: title.trim() || 'Untitled pack',
+                    titleZh: titleZh.trim() || undefined,
+                    gradeBand: gradeBand.trim() || undefined,
+                    reviewerStatus: 'educator-edited',
+                    items
+                })
+            };
+        } catch (error) {
+            if (error instanceof UnitPackValidationError) {
+                const reason = error.result.errors[0] ?? 'unknown';
+                return { message: /^too-few/.test(reason) ? shareCopy.notReadyTooFew : fillCopy(shareCopy.notReadyInvalid, { reason }) };
+            }
+            throw error;
+        }
+    }, [enabledItems, itemEdits, source, starterPack, title, titleZh, gradeBand, shareCopy]);
+    // The printed sheet carries the QR stamp only when a classroom camera can read it.
+    const worksheetShareUrl = useMemo<string | null>(() => {
+        if (!("pack" in shareState)) return null;
+        try {
+            const link = buildPackShareLink(shareState.pack);
+            return link.qrEligible && !link.oversized ? link.url : null;
+        } catch {
+            return null;
+        }
+    }, [shareState]);
 
     /** Chapter switch from the Coverage Matrix inspector: the library tab may be showing while the approved-questions source is active, so the studio returns to the built-in chapters first. */
     const inspectStarterPack = (packId: string) => {
@@ -565,8 +620,17 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                 </label>
             )}
 
+            {/* Zero-Server Share Link & QR (V4 / R02): live, like every other export surface above. It is marked
+                export-private like the rest of the educator controls, and it carries lesson content only. */}
+            <PackSharePanel
+                t={t}
+                language={language}
+                pack={"pack" in shareState ? shareState.pack : null}
+                unavailableMessage={"message" in shareState ? shareState.message : undefined}
+            />
+
             {worksheetOpen && (
-                <PrintableWorksheetModal worksheet={worksheet} onClose={closeWorksheet} t={t} language={language} />
+                <PrintableWorksheetModal worksheet={worksheet} onClose={closeWorksheet} t={t} language={language} shareUrl={worksheetShareUrl} />
             )}
         </section>
     );

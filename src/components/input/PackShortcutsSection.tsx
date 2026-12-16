@@ -23,6 +23,8 @@ interface PackShortcutsSectionProps {
     onOpenCodex: () => void;
     packNotice: string;
     packError: string;
+    /** A pack that arrived through a `#wqpack=` share link (V4 / R02); offers it as a one-tap play shortcut. */
+    sharedPack?: ReviewedUnitPack | null;
 }
 
 export function PackShortcutsSection({
@@ -33,7 +35,8 @@ export function PackShortcutsSection({
     onLaunchPack,
     onOpenCodex,
     packNotice,
-    packError
+    packError,
+    sharedPack = null
 }: PackShortcutsSectionProps) {
     return (
         <section
@@ -88,6 +91,19 @@ export function PackShortcutsSection({
             {/* P11: the later built-in chapters launch through the same zero-AI path as the Golden button above,
                 so the shelf lives in this section and therefore stays on the desk in Kid Focus Mode too. */}
             <StorybookShelf t={t} language={language} onLaunch={onLaunchPack} />
+            {/* V4 / R02: a pack that arrived through a share link is not on the shelf, so it gets its own
+                one-tap play button right where the learner reads that it loaded. */}
+            {sharedPack && (
+                <button
+                    type="button"
+                    onClick={() => onLaunchPack(sharedPack)}
+                    className="mt-2 inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-xl border-2 border-sky-500/40 bg-sky-500/10 px-4 py-2 text-left text-sm font-bold text-sky-700 hover:bg-sky-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 dark:text-sky-300"
+                    data-testid="play-shared-pack"
+                >
+                    <FileUp className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 break-words">{t.input.playSharedPack.replace('{title}', sharedPack.title)}</span>
+                </button>
+            )}
             <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{t.input.packImportPrivacy}</p>
             {packNotice && <p role="status" className="mt-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300" data-testid="pack-notice">{packNotice}</p>}
             {packError && <p role="alert" className="mt-2 text-sm font-semibold text-amber-700 dark:text-amber-300" data-testid="pack-error">{packError}</p>}

@@ -1,19 +1,28 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BookOpen, KeyRound, Printer, ShieldCheck, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { translations } from '@/lib/translations';
 import { getGremlin, gremlinName } from '@/lib/data/gremlins';
 import { objectiveTitle } from '@/lib/data/learningObjectives';
+import { MAX_QR_SHARE_URL_CHARS } from '@/lib/data/packShareBundle';
 import type { PrintableStudentItem, PrintableWorksheet } from '@/lib/data/printableWorksheet';
+import { renderQrSvgData } from '@/lib/offline/qrSvg';
+import { PackQrCode, isPaperScannable } from './PackQrCode';
 
 interface PrintableWorksheetModalProps {
     worksheet: PrintableWorksheet;
     onClose: () => void;
     t: (typeof translations)['en'];
     language?: 'en' | 'zh';
+    /**
+     * Zero-server share link of the pack being printed (Classroom Ecosystem V4 / R02). When it is short
+     * enough for a classroom camera, the sheet header carries a QR stamp that opens the pack on a tablet.
+     * It encodes lesson content only — never a learner, a class, or a learning record.
+     */
+    shareUrl?: string | null;
 }
 
 type WorksheetCopy = (typeof translations)['en']['educatorStudio']['worksheet'];
@@ -109,7 +118,7 @@ function StudentItemRow({ item, copy }: StudentItemRowProps) {
  * dashboard behind it. Nothing here reads or stores student data: the Name and Date lines are
  * printed blank.
  */
-export function PrintableWorksheetModal({ worksheet, onClose, t, language = 'en' }: PrintableWorksheetModalProps) {
+export function PrintableWorksheetModal({ worksheet, onClose, t, language = 'en', shareUrl = null }: PrintableWorksheetModalProps) {
     const studioCopy = t.educatorStudio;
     const copy = studioCopy.worksheet;
     const isZh = language === 'zh';
@@ -125,6 +134,12 @@ export function PrintableWorksheetModal({ worksheet, onClose, t, language = 'en'
     const [includeStory, setIncludeStory] = useState(false);
     const hasStory = worksheet.storyPages.length > 0;
     const { header, storyPages, studentItems, answerKey } = worksheet;
+    // The stamp is printed only when its modules stay wide enough for a phone camera on paper.
+    const paperQr = useMemo(
+        () => (typeof shareUrl === 'string' && shareUrl.length > 0 && shareUrl.length <= MAX_QR_SHARE_URL_CHARS ? renderQrSvgData(shareUrl) : null),
+        [shareUrl]
+    );
+    const paperQrData = paperQr && isPaperScannable(paperQr.version) ? paperQr : null;
 
     useEffect(() => {
         document.body.classList.add('worksheet-print-open');
@@ -259,15 +274,29 @@ export function PrintableWorksheetModal({ worksheet, onClose, t, language = 'en'
                 >
                     <article className="worksheet-sheet mx-auto w-full max-w-[210mm] bg-white p-5 text-slate-900 shadow sm:p-8 print:max-w-none print:p-0 print:shadow-none" data-testid="worksheet-sheet" data-show-key={showKey ? 'true' : 'false'} data-include-story={includeStory ? 'true' : 'false'}>
                         <header className="border-b-2 border-slate-900 pb-3">
-                            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                                <h3 className="text-xl font-black leading-tight text-slate-900" data-testid="worksheet-title">{header.title}</h3>
-                                {header.titleZh && <p className="text-base font-bold text-slate-700">{header.titleZh}</p>}
+                            <div className="flex items-start gap-3">
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                                        <h3 className="text-xl font-black leading-tight text-slate-900" data-testid="worksheet-title">{header.title}</h3>
+                                        {header.titleZh && <p className="text-base font-bold text-slate-700">{header.titleZh}</p>}
+                                    </div>
+                                    {summary && <p className="mt-1 text-xs font-black uppercase tracking-wide text-slate-600">{summary}</p>}
+                                    <p className="mt-4 flex flex-wrap gap-x-10 gap-y-2 text-sm font-semibold text-slate-900" data-testid="worksheet-name-date">
+                                        <span>{copy.nameLine}: {BLANK_LINE}</span>
+                                        <span>{copy.dateLine}: {BLANK_LINE}</span>
+                                    </p>
+                                </div>
+                                {/* QR stamp (V4 / R02): drawn offline, black on white with its quiet zone, ~0.6 mm per module at Version 4,
+                                    and withheld for denser links that would print below ~0.4 mm per module. The caption names what it
+                                    opens and the web address it depends on. */}
+                                {paperQrData && (
+                                    <div className="flex w-[30mm] shrink-0 flex-col items-center gap-1" data-testid="worksheet-qr-stamp">
+                                        <PackQrCode data={paperQrData} label={copy.qrLabel} testId="worksheet-qr" />
+                                        <p className="text-center text-[9px] font-black leading-tight text-slate-900" lang={isZh ? 'zh-CN' : 'en'}>{copy.qrCaption}</p>
+                                        <p className="text-center text-[7px] leading-tight text-slate-600" lang={isZh ? 'zh-CN' : 'en'}>{copy.qrHint}</p>
+                                    </div>
+                                )}
                             </div>
-                            {summary && <p className="mt-1 text-xs font-black uppercase tracking-wide text-slate-600">{summary}</p>}
-                            <p className="mt-4 flex flex-wrap gap-x-10 gap-y-2 text-sm font-semibold text-slate-900" data-testid="worksheet-name-date">
-                                <span>{copy.nameLine}: {BLANK_LINE}</span>
-                                <span>{copy.dateLine}: {BLANK_LINE}</span>
-                            </p>
                         </header>
 
                         {includeStory && hasStory && (

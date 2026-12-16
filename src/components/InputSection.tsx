@@ -29,6 +29,7 @@ import { deriveStoryCodex, type StoryCodexSummary } from '@/lib/data/storyCodex'
 import { StoryCodexModal } from './StoryCodexModal';
 import { getGremlin, gremlinName, type GremlinId } from '@/lib/data/gremlins';
 import { selectGremlinPracticeItems } from '@/lib/data/gremlinPractice';
+import { PACK_SHARE_HASH_PREFIX, decodePackShareHash } from '@/lib/data/packShareBundle';
 import { TomeCompanion } from './TomeCompanion';
 import { getDailyPracticePlan, PracticePlan } from '@/lib/data/dailyPracticePlan';
 import { buildDailyFlameStatus, DailyFlameStatus } from '@/lib/data/dailyFlame';
@@ -296,6 +297,42 @@ export function InputSection() {
         setShowCodex(true);
     }, []);
 
+    // Zero-server share-link import (V4 / R02): a `#wqpack=` fragment never leaves the browser, so the
+    // pack arrives with no request at all. The hash is consumed on mount and on `hashchange`, then cleared
+    // with replaceState so a reload does not import it again. A tampered or oversized link shows the same
+    // calm bilingual error as a bad `.wqpack.json` and never touches the active pack.
+    const [sharedPack, setSharedPack] = useState<ReviewedUnitPack | null>(null);
+    useEffect(() => {
+        if (typeof window === 'undefined' || typeof window.location === 'undefined') return;
+        const consumeShareHash = () => {
+            const hash = window.location.hash;
+            if (typeof hash !== 'string' || !hash.startsWith(PACK_SHARE_HASH_PREFIX)) return;
+            const result = decodePackShareHash(hash);
+            if (result.valid) {
+                setActiveUnitPack(result.pack);
+                setSharedPack(result.pack);
+                setPackError('');
+                setPackNotice(
+                    t.input.packShareLoaded
+                        .replace('{title}', result.pack.title)
+                        .replace('{count}', String(result.pack.items.length))
+                );
+            } else {
+                setSharedPack(null);
+                setPackNotice('');
+                setPackError(t.input.packShareInvalid.replace('{reason}', result.error));
+            }
+            try {
+                window.history.replaceState(null, '', window.location.pathname + window.location.search);
+            } catch {
+                // A browser that refuses the URL change leaves the hash; the pack is still registered.
+            }
+        };
+        consumeShareHash();
+        window.addEventListener('hashchange', consumeShareHash);
+        return () => window.removeEventListener('hashchange', consumeShareHash);
+    }, [t]);
+
     // Anti-Gremlin Playbook (P01 -> P08): "Counter-attack this Gremlin" launches a short,
     // targeted, zero-AI practice session for that Gremlin's objectives. Only reviewed
     // `practice` items are ever drawn, so no measurement context is ever spent here.
@@ -453,6 +490,7 @@ export function InputSection() {
                     onOpenCodex={handleOpenCodex}
                     packNotice={packNotice}
                     packError={packError}
+                    sharedPack={sharedPack}
                 />
 
                 {/* Kid Focus Mode swaps the whole studio card for a calm Lumi greeting; both are presentation only. */}

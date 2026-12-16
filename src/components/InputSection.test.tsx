@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { InputSection } from './InputSection';
 import { GOLDEN_UNIT_PACK, GOLDEN_UNIT_PACK_ID, GOLDEN_UNIT_PACK_JSON } from '@/lib/data/goldenUnitPack';
 import {
@@ -13,6 +13,8 @@ import { buildReviewedUnitPack, selectSessionItems, serializeUnitPack, type Revi
 import { getActiveUnitPack, setActiveUnitPack } from '@/lib/data/learningRunAdapter';
 import { db, type LearningEvent } from '@/db/db';
 import { buildMemoryEchoLaunch, type MemoryEchoLaunch } from '@/lib/data/retentionProbeResolver';
+import { buildPackShareLink } from '@/lib/data/packShareBundle';
+import { base64UrlEncode, utf8Encode } from '@/lib/offline/byteUtils';
 
 const startGame = jest.fn();
 const startLearningRun = jest.fn();
@@ -1238,5 +1240,213 @@ describe('InputSection Memory Echo Ready card (Q03: one calm tap to due 24h/7d r
         expect(screen.getByTestId('launch-memory-echo')).toHaveTextContent('开始记忆回声（2 题）');
         expect(card).not.toHaveTextContent('Memory Echo Ready');
         expect(startGame).not.toHaveBeenCalled();
+    });
+});
+
+describe('InputSection zero-server share-link import (V4 / R02: #wqpack= hash receiver)', () => {
+    const fetchSpy = jest.fn();
+    const originalFetch = (globalThis as { fetch?: unknown }).fetch;
+    const notice = () => screen.getByTestId('pack-notice');
+    const error = () => screen.getByTestId('pack-error');
+
+    /** A small custom pack carried as a compressed `z:` bundle. */
+    const tinyCustomLink = () => buildPackShareLink(buildReviewedUnitPack({
+        packId: 'grade-five-booster',
+        title: 'Grade 5 Booster',
+        reviewerStatus: 'educator-edited',
+        createdAt: '2026-12-16T00:00:00.000Z',
+        items: [1, 2, 3].map((index) => ({
+            id: `booster-${index}`,
+            type: 'grammar',
+            question: `Yesterday, Ava ${index} ___ (go) to the park. Choose the correct past-tense verb.`,
+            options: ['went', 'go', 'goes', 'going'],
+            correctIndex: 0,
+            correctAnswer: 'went',
+            explanation: 'Yesterday points to the past, so went is correct.',
+            hint: 'Find the past-time word first.',
+            skillTag: `past_tense:booster_${index}`,
+            difficulty: 'medium',
+            questionMode: 'choice',
+            learningObjectiveId: 'past_tense_basic',
+            assessmentRole: 'practice',
+            reviewerStatus: 'educator-edited',
+            sourceContextSpan: `Yesterday, Ava ${index} went to the park.`,
+            itemFamilyId: `family_booster_${index}`,
+            contextId: `booster_context_${index}`
+        }))
+    }));
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        setActiveUnitPack(null);
+        mockApiKey = '';
+        mockLanguage = 'en';
+        mockLearnerFocusMode = false;
+        window.history.replaceState(null, '', '/');
+        fetchSpy.mockReset();
+        (globalThis as { fetch?: unknown }).fetch = fetchSpy;
+    });
+
+    afterEach(() => {
+        setActiveUnitPack(null);
+        window.history.replaceState(null, '', '/');
+        (globalThis as { fetch?: unknown }).fetch = originalFetch;
+    });
+
+    test('imports a built-in share link on mount, registers the pack, shows a calm notice, and clears the hash', async () => {
+        window.history.replaceState(null, '', `/demo?seat=owl#wqpack=b:${WHISPERING_HARBOR_PACK_ID}`);
+        render(<InputSection />);
+
+        expect(await screen.findByTestId('pack-notice')).toHaveTextContent(
+            `Loaded shared pack: "${WHISPERING_HARBOR_PACK.title}" (18 items). It arrived through the link alone — nothing was sent to any server and no AI request was made.`
+        );
+        expect(notice()).toHaveAttribute('role', 'status');
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        expect(getActiveUnitPack()?.packId).toBe(WHISPERING_HARBOR_PACK_ID);
+        expect(getActiveUnitPack()?.items).toHaveLength(WHISPERING_HARBOR_PACK.items.length);
+        // The consumed fragment is cleared with replaceState; the path and query are untouched.
+        expect(window.location.hash).toBe('');
+        expect(window.location.pathname + window.location.search).toBe('/demo?seat=owl');
+        expect(startGame).not.toHaveBeenCalled();
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+        expect(fetchSpy).not.toHaveBeenCalled();
+
+        // The pack is not on the Storybook Shelf, so it gets its own one-tap play button.
+        fireEvent.click(screen.getByTestId('play-shared-pack'));
+        await waitFor(() => expect(startGame).toHaveBeenCalledTimes(1));
+        const [monsters, context, source] = startGame.mock.calls[0];
+        expect(context).toBe(`Unit Pack: ${WHISPERING_HARBOR_PACK.title}`);
+        expect(source).toBe('battle');
+        expect(monsters).toHaveLength(10);
+        expect(monsters[0].contentPackId).toBe(WHISPERING_HARBOR_PACK_ID);
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+    });
+
+    test('imports a custom compressed bundle and a built-in subset reference', async () => {
+        const custom = tinyCustomLink();
+        window.history.replaceState(null, '', `/demo${custom.fragment}`);
+        render(<InputSection />);
+        expect(await screen.findByTestId('pack-notice')).toHaveTextContent('Loaded shared pack: "Grade 5 Booster" (3 items).');
+        expect(getActiveUnitPack()?.packId).toBe('grade-five-booster');
+        expect(window.location.hash).toBe('');
+
+        cleanup();
+
+        const ids = MOONLIT_OBSERVATORY_PACK.items.slice(0, 5).map((item) => item.id);
+        window.history.replaceState(null, '', `/demo#wqpack=b:${MOONLIT_OBSERVATORY_PACK_ID}:${ids.join(',')}`);
+        render(<InputSection />);
+        expect(await screen.findByTestId('pack-notice')).toHaveTextContent(`Loaded shared pack: "${MOONLIT_OBSERVATORY_PACK.title}" (5 items).`);
+        expect(getActiveUnitPack()?.items.map((item) => item.id)).toEqual(ids);
+        expect(window.location.hash).toBe('');
+        expect(startGame).not.toHaveBeenCalled();
+    });
+
+    test('rejects a tampered hash with a clear error, leaves the active pack untouched, and clears the hash', async () => {
+        window.history.replaceState(null, '', `/demo#wqpack=b:${GOLDEN_UNIT_PACK_ID}:past-visited-spot-fix,not-a-real-item`);
+        render(<InputSection />);
+
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+            'That share link is not a valid unit pack (unknown-builtin-item:not-a-real-item). Nothing was loaded.'
+        );
+        expect(error()).toHaveAttribute('role', 'alert');
+        expect(screen.queryByTestId('pack-notice')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('play-shared-pack')).not.toBeInTheDocument();
+        expect(getActiveUnitPack()).toBeNull();
+        expect(window.location.hash).toBe('');
+        expect(window.location.pathname).toBe('/demo');
+        expect(startGame).not.toHaveBeenCalled();
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+    });
+
+    test('an unreviewed measurement item inside a share link is refused like a bad file, and a huge hash never crashes the desk', async () => {
+        const unreviewed = JSON.parse(serializeUnitPack(buildReviewedUnitPack({
+            packId: 'probe-pack',
+            title: 'Probe Pack',
+            reviewerStatus: 'educator-edited',
+            createdAt: '2026-12-16T00:00:00.000Z',
+            items: [1, 2, 3].map((index) => ({
+                id: `probe-${index}`,
+                type: 'grammar',
+                question: `Two days ago, Ava ${index} ___ (visit) the garden. Choose the correct past-tense verb.`,
+                options: ['visited', 'visits', 'visit', 'visiting'],
+                correctIndex: 0,
+                correctAnswer: 'visited',
+                explanation: 'Two days ago signals the past, so visited is correct.',
+                hint: 'Find the past-time word first.',
+                skillTag: `past_tense:probe_${index}`,
+                difficulty: 'medium',
+                questionMode: 'choice',
+                learningObjectiveId: 'past_tense_basic',
+                assessmentRole: 'delayed-probe',
+                reviewerStatus: 'system-reviewed',
+                probeStage: 'day-1',
+                sourceContextSpan: `Two days ago, Ava ${index} visited the garden.`,
+                itemFamilyId: `family_probe_${index}`,
+                contextId: `probe_context_${index}`
+            }))
+        }))) as { items: Array<Record<string, unknown>> };
+        // Tamper with the wire form: the codec refuses to mint such a link, so build it by hand.
+        unreviewed.items[0].reviewerStatus = 'unreviewed';
+        const tampered = `#wqpack=u:${base64UrlEncode(utf8Encode(JSON.stringify(unreviewed)))}`;
+        window.history.replaceState(null, '', `/demo${tampered}`);
+        render(<InputSection />);
+        expect(await screen.findByRole('alert')).toHaveTextContent(/not a valid unit pack \(invalid-pack:unreviewed-measurement-item:0:probe-1\)/);
+        expect(getActiveUnitPack()).toBeNull();
+        expect(window.location.hash).toBe('');
+
+        cleanup();
+        setActiveUnitPack(null);
+
+        // 180,000 base64url characters decode to 135,000 bytes: over the 128 KB payload cap, under the raw cap.
+        window.history.replaceState(null, '', `/demo#wqpack=u:${'a'.repeat(180_000)}`);
+        render(<InputSection />);
+        expect(await screen.findByRole('alert')).toHaveTextContent('That share link is not a valid unit pack (payload-too-large). Nothing was loaded.');
+        expect(getActiveUnitPack()).toBeNull();
+        expect(window.location.hash).toBe('');
+
+        cleanup();
+
+        window.history.replaceState(null, '', `/demo#wqpack=u:${'a'.repeat(200_001)}`);
+        render(<InputSection />);
+        expect(await screen.findByRole('alert')).toHaveTextContent('That share link is not a valid unit pack (fragment-too-large). Nothing was loaded.');
+        expect(getActiveUnitPack()).toBeNull();
+        expect(window.location.hash).toBe('');
+        expect(startGame).not.toHaveBeenCalled();
+    });
+
+    test('consumes a share link that arrives later through hashchange, and ignores hashes for other features', async () => {
+        render(<InputSection />);
+        await screen.findByRole('button', { name: 'Open Story Codex' });
+        expect(screen.queryByTestId('pack-notice')).not.toBeInTheDocument();
+
+        window.location.hash = '#settings=open';
+        await act(async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); });
+        expect(screen.queryByTestId('pack-notice')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('pack-error')).not.toBeInTheDocument();
+
+        window.location.hash = `#wqpack=b:${MOONLIT_OBSERVATORY_PACK_ID}`;
+        await act(async () => { window.dispatchEvent(new HashChangeEvent('hashchange')); });
+        await waitFor(() => expect(screen.getByTestId('pack-notice')).toHaveTextContent(`Loaded shared pack: "${MOONLIT_OBSERVATORY_PACK.title}" (18 items).`));
+        expect(getActiveUnitPack()?.packId).toBe(MOONLIT_OBSERVATORY_PACK_ID);
+        await waitFor(() => expect(window.location.hash).toBe(''));
+        expect(screen.getByTestId('play-shared-pack')).toHaveTextContent(`Play the shared pack: ${MOONLIT_OBSERVATORY_PACK.title}`);
+    });
+
+    test('uses the bilingual labels the spec names in Chinese', async () => {
+        mockLanguage = 'zh';
+        window.history.replaceState(null, '', `/demo#wqpack=b:${WHISPERING_HARBOR_PACK_ID}`);
+        render(<InputSection />);
+        expect(await screen.findByTestId('pack-notice')).toHaveTextContent(
+            `已载入分享的课时包：「${WHISPERING_HARBOR_PACK.title}」（18 题）。它只通过链接传入——没有向任何服务器发送内容，也没有请求 AI。`
+        );
+        expect(screen.getByTestId('play-shared-pack')).toHaveTextContent(`玩分享的课时包：${WHISPERING_HARBOR_PACK.title}`);
+
+        cleanup();
+        setActiveUnitPack(null);
+
+        window.history.replaceState(null, '', '/demo#wqpack=b:no-such-chapter');
+        render(<InputSection />);
+        expect(await screen.findByRole('alert')).toHaveTextContent('这个分享链接不是有效的单元包（unknown-builtin-pack:no-such-chapter），没有载入任何内容。');
+        expect(getActiveUnitPack()).toBeNull();
     });
 });

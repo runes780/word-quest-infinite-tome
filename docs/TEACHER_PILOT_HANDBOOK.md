@@ -72,10 +72,19 @@ Every built-in item passes automated checks (no answer printed in a grammar stem
   - 如果你什么都没改，可以跳过文件：每台设备都已内置这四章。
   - 修改只保留在造包工坊里，直到你下载；切换章节会清空修改——请先下载再切换。
 
+### Step 5b · Share by QR code or link (no server) · 用二维码或链接分享（无需服务器）
+
+- **EN** — The **Zero-Server Share Link & QR** card sits under the item list and follows your selection live. An untouched chapter — or any subset of its items — shows a **QR code** and a **Copy Share Link** button: project the code, or print it on the worksheet, and a tablet on the **same network** opens `/demo#wqpack=…` and loads exactly that pack after the same checks as a file import. The `#wqpack=` part of the link is a URL fragment: browsers keep it in the address bar and never send it to a server, and it holds lesson content only.
+  - If you edited the pack, the link is a compressed copy of it and is usually too long for a camera; the card then says so and asks you to **Copy Share Link** or download the `.wqpack.json` instead. Copying needs a secure page (HTTPS or `localhost`); on a plain classroom address the card selects the link for you instead.
+  - The QR code opens the web address of the page you are on. A tablet can only use it if it can reach that address, so share on the same Wi-Fi or from the printed sheet.
+- **中文** — 题目列表下方的 **零服务器分享链接与二维码** 卡片会随你的选择实时更新。未修改的章节（或其中任意几题）会显示 **二维码** 和 **复制分享链接** 按钮：投影二维码，或把它印在练习单上，**同一网络** 下的平板打开 `/demo#wqpack=…` 后，经过与文件导入相同的校验，载入的正是这份课时包。链接中 `#wqpack=` 之后的部分是 URL 片段：浏览器只把它留在地址栏里，绝不会发送给任何服务器，其中只有课时内容。
+  - 如果你修改过课时包，链接是它的压缩副本，通常太长、相机难以扫描；卡片会如实说明，并请你改用 **复制分享链接** 或下载 `.wqpack.json`。复制需要安全页面（HTTPS 或 `localhost`）；在普通的班级网址下，卡片会为你选中链接。
+  - 二维码打开的是你当前所在页面的网址。平板只有在能访问该网址时才能使用，所以请在同一 Wi-Fi 下分享，或使用打印的练习单。
+
 ### Step 6 · Print the paper worksheet (optional) · 打印纸质练习单（可选）
 
-- **EN** — Tap **Print Worksheet**. The **Printable Classroom Worksheet** shows the student sheet with blank **Name** and **Date** lines, every enabled item, and **no answers**. The **Teacher Answer Key is off by default**; tick **Show Teacher Answer Key** only on your copy (it prints on its own page), or use **Print Worksheet** inside the dialog and press **Esc** to close.
-- **中文** — 点击 **打印练习单**。**可打印课堂练习单** 显示学生页：**姓名**、**日期** 留空，包含所有勾选的题目，**不含答案**。**教师答案页默认关闭**；只在你的那一份上勾选 **显示教师答案页**（它单独成页）。在对话框内点击 **打印练习单** 即可打印，按 **Esc** 关闭。
+- **EN** — Tap **Print Worksheet**. The **Printable Classroom Worksheet** shows the student sheet with blank **Name** and **Date** lines, every enabled item, and **no answers**. The **Teacher Answer Key is off by default**; tick **Show Teacher Answer Key** only on your copy (it prints on its own page), or use **Print Worksheet** inside the dialog and press **Esc** to close. While the share link is short enough to print clearly, the sheet header carries a small **QR stamp** ("Scan to play this chapter") that opens the same pack; it holds no learner data.
+- **中文** — 点击 **打印练习单**。**可打印课堂练习单** 显示学生页：**姓名**、**日期** 留空，包含所有勾选的题目，**不含答案**。**教师答案页默认关闭**；只在你的那一份上勾选 **显示教师答案页**（它单独成页）。在对话框内点击 **打印练习单** 即可打印，按 **Esc** 关闭。当分享链接短到可以清晰打印时，练习单页眉会带一个小小的 **二维码**（“扫码玩这一章”），用它可打开同一课时包；二维码不含任何学生数据。
 
 ---
 

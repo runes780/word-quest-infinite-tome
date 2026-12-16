@@ -12,6 +12,7 @@ import {
     WHISPERING_HARBOR_PACK_ID
 } from '@/lib/data/starterUnitPacks';
 import { parseUnitPackJson } from '@/lib/data/unitPack';
+import { decodePackShareHash } from '@/lib/data/packShareBundle';
 import type { CachedQuestion, ContentReviewRecord } from '@/db/db';
 
 const mockGetContentReviewQueue = jest.fn();
@@ -897,6 +898,174 @@ describe('EducatorPackStudio', () => {
             expect(screen.getByTestId('worksheet-answer-key')).toHaveTextContent('教师答案页');
             expect(screen.getByTestId(`worksheet-answer-${ITEM_ID}`)).toHaveTextContent('时光偷词怪');
             expect(screen.getByTestId(`worksheet-answer-${ITEM_ID}`)).toHaveTextContent(original.distractorFeedback?.visits.tipZh as string);
+        });
+    });
+
+    describe('Zero-Server Share Link & QR (V4 / R02)', () => {
+        const ORIGIN = window.location.origin;
+        const ITEM_ID = 'past-visited-spot-fix';
+        const panel = () => screen.getByTestId('pack-share-panel');
+        const linkInput = () => screen.getByTestId('share-link-input') as HTMLInputElement;
+        const writeText = jest.fn(async () => undefined);
+
+        beforeEach(() => {
+            writeText.mockClear();
+            Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+        });
+
+        test('shares the untouched chapter as a built-in reference with a crisp offline QR, a 44px Copy button, and zero network', async () => {
+            const fetchSpy = jest.fn();
+            const originalFetch = (globalThis as { fetch?: unknown }).fetch;
+            (globalThis as { fetch?: unknown }).fetch = fetchSpy;
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+
+            expect(panel()).toHaveAttribute('data-export-private', 'true');
+            expect(panel()).toHaveAttribute('data-encoding', 'builtin');
+            expect(panel()).toHaveAttribute('data-qr-eligible', 'true');
+            expect(linkInput()).toHaveValue(`${ORIGIN}/demo#wqpack=b:${GOLDEN_UNIT_PACK_ID}`);
+            expect(linkInput()).toHaveClass('min-h-[44px]');
+
+            const qr = screen.getByTestId('pack-share-qr');
+            expect(qr).toHaveAttribute('role', 'img');
+            expect(qr).toHaveAccessibleName('QR code that opens the shared pack "Lost Clockwork Library: Past Tense & Story Clues"');
+            expect(qr.querySelector('path')).toHaveAttribute('fill', '#000000');
+            expect(qr.querySelector('rect')).toHaveAttribute('fill', '#ffffff');
+            expect(qr).toHaveAttribute('data-version', '4');
+            expect(screen.getByTestId('pack-share-toggle')).toHaveClass('min-h-[44px]');
+            expect(screen.getByTestId('copy-share-link')).toHaveClass('min-h-[44px]');
+            expect(screen.getByTestId('pack-share-privacy')).toHaveTextContent(/never send it to a server/i);
+            expect(screen.getByTestId('pack-share-kind')).toHaveTextContent('23 items');
+
+            fireEvent.click(screen.getByTestId('copy-share-link'));
+            await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${ORIGIN}/demo#wqpack=b:${GOLDEN_UNIT_PACK_ID}`));
+            expect(screen.getByTestId('share-copy-status')).toHaveTextContent('Link copied.');
+            // The share card touches no network and starts no session.
+            expect(fetchSpy).not.toHaveBeenCalled();
+            (globalThis as { fetch?: unknown }).fetch = originalFetch;
+        });
+
+        test('follows the live selection: a toggled-off item turns the link into a subset reference and the QR follows', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+
+            fireEvent.click(within(screen.getByTestId('studio-item-past-visited-spot-fix')).getByRole('checkbox'));
+            const ids = GOLDEN_UNIT_PACK.items.filter((item) => item.id !== 'past-visited-spot-fix').map((item) => item.id);
+            expect(linkInput()).toHaveValue(`${ORIGIN}/demo#wqpack=b:${GOLDEN_UNIT_PACK_ID}:${ids.join(',')}`);
+            expect(panel()).toHaveAttribute('data-encoding', 'builtin');
+            expect(screen.getByTestId('pack-share-qr')).toBeInTheDocument();
+            const decoded = decodePackShareHash(linkInput().value);
+            expect(decoded.valid).toBe(true);
+            if (decoded.valid) expect(decoded.pack.items).toHaveLength(GOLDEN_UNIT_PACK_ITEM_COUNT - 1);
+
+            // Unticking restores the full-chapter reference; switching the chapter follows the pill.
+            fireEvent.click(within(screen.getByTestId('studio-item-past-visited-spot-fix')).getByRole('checkbox'));
+            expect(linkInput()).toHaveValue(`${ORIGIN}/demo#wqpack=b:${GOLDEN_UNIT_PACK_ID}`);
+            fireEvent.click(screen.getByTestId(`studio-starter-${WHISPERING_HARBOR_PACK_ID}`));
+            expect(linkInput()).toHaveValue(`${ORIGIN}/demo#wqpack=b:${WHISPERING_HARBOR_PACK_ID}`);
+            expect(screen.getByTestId('pack-share-kind')).toHaveTextContent('18 items');
+        });
+
+        test('a title edit or a saved item edit switches to the custom compressed bundle and the panel honestly drops the QR', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+
+            fireEvent.change(screen.getByTestId('studio-title'), { target: { value: 'Grade 5 Past Tense Booster' } });
+            expect(panel()).toHaveAttribute('data-encoding', 'custom');
+            expect(panel()).toHaveAttribute('data-qr-eligible', 'false');
+            expect(linkInput().value.startsWith(`${ORIGIN}/demo#wqpack=z:`)).toBe(true);
+            expect(linkInput().value.length).toBeGreaterThan(1200);
+            expect(screen.queryByTestId('pack-share-qr')).not.toBeInTheDocument();
+            expect(screen.getByTestId('pack-share-qr-omitted')).toHaveTextContent(`the link is ${linkInput().value.length} characters, more than the 1200 a classroom camera scans reliably`);
+            expect(screen.getByTestId('copy-share-link')).toBeInTheDocument();
+            // The link carries the same pack the download builds: slug id, edited status, every item.
+            const decoded = decodePackShareHash(linkInput().value);
+            expect(decoded.valid).toBe(true);
+            if (decoded.valid) {
+                expect(decoded.source).toBe('custom');
+                expect(decoded.pack).toEqual(expect.objectContaining({ packId: 'grade-5-past-tense-booster', title: 'Grade 5 Past Tense Booster', reviewerStatus: 'educator-edited' }));
+                expect(decoded.pack.items).toHaveLength(GOLDEN_UNIT_PACK_ITEM_COUNT);
+            }
+
+            // Back to the chapter's own title: the reference returns.
+            fireEvent.change(screen.getByTestId('studio-title'), { target: { value: GOLDEN_UNIT_PACK.title } });
+            expect(linkInput()).toHaveValue(`${ORIGIN}/demo#wqpack=b:${GOLDEN_UNIT_PACK_ID}`);
+            expect(screen.getByTestId('pack-share-qr')).toBeInTheDocument();
+
+            // A saved item edit (status promoted) is a different pack too, even with the title untouched.
+            fireEvent.click(screen.getByTestId(`studio-edit-${ITEM_ID}`));
+            fireEvent.change(screen.getByTestId(`studio-edit-status-${ITEM_ID}`), { target: { value: 'educator-approved' } });
+            fireEvent.click(screen.getByTestId(`studio-edit-save-${ITEM_ID}`));
+            expect(panel()).toHaveAttribute('data-encoding', 'custom');
+            expect(screen.queryByTestId('pack-share-qr')).not.toBeInTheDocument();
+            const edited = decodePackShareHash(linkInput().value);
+            expect(edited.valid).toBe(true);
+            if (edited.valid) {
+                expect(edited.pack.items.find((item) => item.id === ITEM_ID)?.reviewerStatus).toBe('educator-approved');
+                expect(edited.pack.items.filter((item) => item.id !== ITEM_ID).every((item) => item.reviewerStatus === 'system-reviewed')).toBe(true);
+            }
+        });
+
+        test('below three items the panel explains instead of offering a link', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+
+            fireEvent.click(screen.getByText('Clear all'));
+            expect(screen.getByTestId('pack-share-unavailable')).toHaveTextContent('Select at least 3 items to share this pack.');
+            expect(screen.queryByTestId('copy-share-link')).not.toBeInTheDocument();
+            expect(screen.queryByTestId('pack-share-qr')).not.toBeInTheDocument();
+
+            fireEvent.click(within(screen.getByTestId('studio-items')).getAllByRole('checkbox')[0]);
+            fireEvent.click(within(screen.getByTestId('studio-items')).getAllByRole('checkbox')[1]);
+            expect(screen.getByTestId('pack-share-unavailable')).toHaveTextContent('Select at least 3 items to share this pack.');
+            fireEvent.click(screen.getByText('Select all'));
+            expect(linkInput()).toHaveValue(`${ORIGIN}/demo#wqpack=b:${GOLDEN_UNIT_PACK_ID}`);
+        });
+
+        test('the printed worksheet carries a scannable QR stamp only while the share link is camera-sized', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+
+            fireEvent.click(screen.getByTestId('studio-print-worksheet'));
+            const stamp = screen.getByTestId('worksheet-qr-stamp');
+            expect(screen.getByTestId('worksheet-sheet')).toContainElement(stamp);
+            const qr = screen.getByTestId('worksheet-qr');
+            expect(qr).toHaveAttribute('role', 'img');
+            expect(qr).toHaveAccessibleName('QR code: scan to play this chapter');
+            expect(stamp).toHaveTextContent('Scan to play this chapter');
+            expect(stamp).toHaveTextContent('Opens the same web address this sheet was printed from.');
+            // The paper sheet holds no interactive control: the stamp is an image, not a button or link.
+            expect(within(screen.getByTestId('worksheet-scroll-region')).queryByRole('button')).toBeNull();
+            expect(within(screen.getByTestId('worksheet-scroll-region')).queryByRole('link')).toBeNull();
+            fireEvent.click(screen.getByTestId('worksheet-close'));
+
+            // A dense subset (thirteen items) is still scannable on screen, so the panel keeps its (larger) QR
+            // code, but its symbol is too fine to print at the 24 mm stamp size: the sheet omits the stamp.
+            const checkboxes = within(screen.getByTestId('studio-items')).getAllByRole('checkbox');
+            checkboxes.slice(0, 10).forEach((checkbox) => fireEvent.click(checkbox));
+            expect(screen.getByTestId('pack-share-qr')).toBeInTheDocument();
+            expect(screen.getByTestId('pack-share-qr')).toHaveAttribute('data-version', expect.stringMatching(/^1[1-9]$/));
+            fireEvent.click(screen.getByTestId('studio-print-worksheet'));
+            expect(screen.getByTestId('worksheet-sheet')).toBeInTheDocument();
+            expect(screen.queryByTestId('worksheet-qr-stamp')).not.toBeInTheDocument();
+            fireEvent.click(screen.getByTestId('worksheet-close'));
+            fireEvent.click(screen.getByText('Select all'));
+
+            fireEvent.change(screen.getByTestId('studio-title'), { target: { value: 'A dense custom pack title' } });
+            fireEvent.click(screen.getByTestId('studio-print-worksheet'));
+            expect(screen.queryByTestId('worksheet-qr-stamp')).not.toBeInTheDocument();
+            expect(screen.getByTestId('worksheet-title')).toHaveTextContent('A dense custom pack title');
+        });
+
+        test('renders the share card in Chinese', async () => {
+            render(<EducatorPackStudio t={translations.zh as unknown as (typeof translations)['en']} language="zh" />);
+            await screen.findByTestId('studio-items');
+            expect(screen.getByRole('heading', { level: 3, name: '零服务器分享链接与二维码' })).toBeInTheDocument();
+            expect(linkInput()).toHaveValue(`${ORIGIN}/demo#wqpack=b:${GOLDEN_UNIT_PACK_ID}`);
+            expect(screen.getByTestId('copy-share-link')).toHaveTextContent('复制分享链接');
+            expect(screen.getByTestId('pack-share-qr')).toHaveAccessibleName('打开分享课时包「失落的发条图书馆：过去时与故事线索」的二维码');
+            expect(screen.getByTestId('pack-share-kind')).toHaveTextContent('23 题');
+            expect(screen.getByTestId('pack-share-privacy')).toHaveTextContent('绝不会发送给任何服务器');
         });
     });
 });
