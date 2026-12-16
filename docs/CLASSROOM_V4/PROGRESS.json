@@ -3,7 +3,7 @@
   "branch": "feat/classroom-ecosystem-v4",
   "stackedOn": "feat/pedagogy-mastery-v3",
   "baselineCommit": "e6ee203",
-  "updatedAt": "2026-12-16T11:48:00+08:00",
+  "updatedAt": "2026-12-16T13:03:00+08:00",
   "tasks": [
     {
       "id": "R01",
@@ -17,16 +17,17 @@
       "id": "R02",
       "wave": "W1",
       "title": "Zero-server compressed pack share link & offline SVG QR code sharing",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Delegating to GLM-5.4."
+      "status": "done",
+      "commit": "0dba107",
+      "notes": "Added zero-dependency packShareBundle.ts (builtin b: refs + bounded raw-DEFLATE u:/z: bundles gated through parseUnitPackJson), pure-TS ISO/IEC 18004 V1-V40 offline qrSvg.ts + rawDeflate.ts, PackSharePanel + worksheet QR stamp, and /demo #wqpack= receiver. Full Jest 146 suites / 2200 tests + lint + build green."
     },
     {
       "id": "R03",
       "wave": "W1",
       "title": "Educator sign-off & step-by-step review queue (system-reviewed -> educator-approved)",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     },
     {
       "id": "R04",
