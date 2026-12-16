@@ -26,7 +26,10 @@ const TIER_STYLE: Record<SealTier, string> = {
     locked: 'border-border bg-secondary/40 text-muted-foreground',
     bronze: 'border-amber-700/40 bg-amber-100/70 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200',
     silver: 'border-slate-500/40 bg-slate-200/70 text-slate-700 dark:bg-slate-500/15 dark:text-slate-200',
-    gold: 'border-yellow-500/50 bg-yellow-100/80 text-yellow-700 dark:bg-yellow-500/15 dark:text-yellow-200'
+    // Gold ink must clear WCAG AA even under the hint line's `opacity-90`: `text-yellow-700` blended
+    // into `bg-yellow-100` measured about 4.0:1 (serious axe `color-contrast`, found by the V3 browser
+    // spec the first time a Gold seal rendered); `text-yellow-800` sits at about 5.2:1.
+    gold: 'border-yellow-500/50 bg-yellow-100/80 text-yellow-800 dark:bg-yellow-500/15 dark:text-yellow-200'
 };
 
 function TierIcon({ tier }: { tier: SealTier }) {

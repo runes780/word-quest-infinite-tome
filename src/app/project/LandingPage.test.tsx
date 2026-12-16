@@ -136,10 +136,11 @@ describe('LandingPage rendering', () => {
         expect(screen.getByRole('link', { name: '首页' })).toBeInTheDocument();
         expect(text).not.toMatch(/undefined/);
 
-        fireEvent.click(screen.getByRole('button', { name: 'Switch landing page to English' }));
+        // The toggles' accessible names lead with the visible shorthand (WCAG 2.5.3), so match the action suffix.
+        fireEvent.click(screen.getByRole('button', { name: /Switch landing page to English$/ }));
         expect(mockStore.setLanguage).toHaveBeenCalledWith('en');
 
-        fireEvent.click(screen.getByRole('button', { name: 'Switch landing page to Chinese' }));
+        fireEvent.click(screen.getByRole('button', { name: /Switch landing page to Chinese$/ }));
         expect(mockStore.setLanguage).toHaveBeenCalledWith('zh');
 
         // No English-only body copy leaks into the Chinese page.
@@ -368,5 +369,48 @@ describe('WCAG AA contrast and touch targets', () => {
         expect(components).toContain('min-w-0');
         // The dark-band body text is slate-300 (13.59:1 on slate-950); the tech-stack note no longer uses slate-500 (4.24:1).
         expect(sections).toMatch(/const TEXT_SECONDARY_DARK = 'text-slate-300'/);
+    });
+
+    test('every section whose reveals slide in from the side clips its own overflow (390px horizontal-overflow guard)', () => {
+        // Pedagogy V3 (Q10 follow-up, found by the V3 browser spec): a `ScrollReveal direction="left"` sits at
+        // `translateX(+24px)` with `opacity: 0` until it scrolls into view. Inside a `px-4` section that is
+        // 8px past a 390px viewport, and while it is still off-screen the page scrolls sideways. The
+        // sections that use the slide already pair it with `overflow-x-hidden`; `#strategy-pouch` had missed it.
+        const source = readProjectSource('sections.tsx');
+        const blocks = source.split(/(?=<section\s+id=")/).filter((block) => block.startsWith('<section id="'));
+        expect(blocks.length).toBeGreaterThanOrEqual(10);
+        const sliding: string[] = [];
+        for (const block of blocks) {
+            const id = block.match(/^<section id="([^"]+)"/)?.[1] ?? '(unknown)';
+            const openingTag = block.slice(0, block.indexOf('>') + 1);
+            const reveals = block.match(/<ScrollReveal[\s\S]*?>/g) ?? [];
+            const slidesSideways = reveals.some((tag) => /direction=(?:"(?:left|right)"|\{[^}]*'(?:left|right)'[^}]*\})/.test(tag));
+            if (!slidesSideways) continue;
+            sliding.push(id);
+            // The id rides inside the compared value so a failure names the section (jest-dom's expect takes one argument).
+            expect([id, openingTag.includes('overflow-x-hidden')]).toEqual([id, true]);
+        }
+        // The guard is real: the four sections that slide from the side are exactly the ones checked above.
+        expect(sliding.sort()).toEqual(['evidence', 'learning-loop', 'solution', 'strategy-pouch']);
+    });
+
+    test('every list has only <li> element children in both motion modes (axe list / listitem guard)', () => {
+        // Pedagogy V3 (Q10 follow-up, found by the V3 browser spec): a reveal wrapper between a <ul> and its
+        // <li> is invalid HTML in either motion mode (the reduced-motion wrapper is a <div> too), and axe's
+        // serious `list` / `listitem` rules strip the list semantics from screen readers.
+        const listOffenders = (root: HTMLElement) =>
+            Array.from(root.querySelectorAll('ul, ol'))
+                .filter((list) => Array.from(list.children).some((child) => child.tagName !== 'LI'))
+                .map((list) => `${list.tagName} class="${list.className}"`);
+
+        const withMotion = renderLanding('en');
+        expect(withMotion.container.querySelectorAll('li').length).toBeGreaterThan(6);
+        expect(listOffenders(withMotion.container)).toEqual([]);
+        withMotion.unmount();
+
+        mockReduceMotion = true;
+        const reduced = renderLanding('en');
+        expect(listOffenders(reduced.container)).toEqual([]);
+        reduced.unmount();
     });
 });

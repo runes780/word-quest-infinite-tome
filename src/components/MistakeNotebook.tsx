@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { BookMarked, Bug, Clock, RefreshCw, Swords, Trash2, TrendingUp, X } from 'lucide-react';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -182,6 +182,17 @@ type CasebookRecord = MistakeRecord & { fsrsCard?: FSRSCard | null; memoryStatus
 
 const PRIMARY_BUTTON = `inline-flex min-h-[44px] min-w-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`;
 const CARD_BUTTON = `inline-flex min-h-[44px] w-full min-w-0 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING}`;
+
+/**
+ * A Gremlin's glyph chip. Pedagogy V3 (Q05 follow-up, found by the V3 browser spec): the glyphs are text,
+ * and the raw Okabe-Ito `accent.hex` is a graphics colour — `#D55E00` on white measured 3.86:1 (serious axe
+ * `color-contrast`), and the declared `accent.token` fails AA for three of the six Gremlins too. So the hue
+ * rides on the chip as a decorative tint and the glyph itself stays in `text-foreground`, which is AA in
+ * light and dark mode by construction. Identity never rests on colour alone: the glyph and the name carry it.
+ */
+function gremlinChipTint(gremlin: GremlinProfile): CSSProperties {
+    return { backgroundColor: `${gremlin.accent.hex}29` };
+}
 
 /** WCAG AA in light and dark mode: never the pale red / green tints the pre-V3 card used. */
 const CORRECT_BADGE = 'border-emerald-700/40 bg-emerald-50 text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-300';
@@ -500,7 +511,11 @@ function CasebookDialog({ onClose, returnFocusRef }: CasebookDialogProps) {
                                         data-testid={`casebook-filter-${group.key}`}
                                         className={pillClass(activeFilter === group.key)}
                                     >
-                                        <span className="shrink-0 font-black" style={group.gremlin ? { color: group.gremlin.accent.hex } : undefined} aria-hidden="true">{group.gremlin?.glyph ?? '•'}</span>
+                                        <span
+                                            className="inline-flex h-6 min-w-[1.5rem] shrink-0 items-center justify-center rounded-md px-1.5 font-black text-foreground"
+                                            style={group.gremlin ? gremlinChipTint(group.gremlin) : undefined}
+                                            aria-hidden="true"
+                                        >{group.gremlin?.glyph ?? '•'}</span>
                                         <span className="min-w-0 break-words">{group.gremlin ? gremlinName(group.gremlin, uiLanguage) : copy.generalName}</span>
                                         <span className="shrink-0 rounded-full bg-background/60 px-1.5 font-black tabular-nums text-foreground">{group.records.length}</span>
                                     </button>
@@ -581,8 +596,8 @@ function GremlinGroup({
             <div className="flex min-w-0 flex-col gap-2">
                 <h3 id={headingId} className="flex min-w-0 items-center gap-2 text-base font-bold text-foreground [overflow-wrap:anywhere]">
                     <span
-                        className="inline-flex h-8 min-w-[2.5rem] shrink-0 items-center justify-center rounded-lg border border-border bg-card px-1.5 text-[11px] font-black"
-                        style={gremlin ? { color: gremlin.accent.hex } : undefined}
+                        className="inline-flex h-8 min-w-[2.5rem] shrink-0 items-center justify-center rounded-lg border border-border px-1.5 text-[11px] font-black text-foreground"
+                        style={gremlin ? gremlinChipTint(gremlin) : undefined}
                         aria-hidden="true"
                     >
                         {gremlin?.glyph ?? '•'}

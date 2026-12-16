@@ -26,6 +26,7 @@
  */
 
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { BookOpen, Brain, Bug, CalendarCheck, Clock, Flame, Layers, PlayCircle, Sparkles, X, type LucideIcon } from 'lucide-react';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -275,6 +276,12 @@ export function SRSDashboard({ isOpen, onClose, onStartReview, onStartMemoryEcho
     };
 
     if (!isOpen) return null;
+    // Pedagogy V3: the desk renders inside PlayableApp's `relative z-10` container, where this dialog's
+    // own z-index can never lift it above the fixed settings gear (z-50 in the root stacking context), so
+    // on a phone the gear sat on top of the header's close button (axe WCAG 2.2 `target-size`, found by
+    // the V3 browser spec). A portal into <body> puts the dialog in the root stacking context, above
+    // every fixed control, exactly like the educator's Printable Worksheet.
+    if (typeof document === 'undefined') return null;
 
     const echo = memoryEcho && memoryEcho.monsters.length > 0 ? memoryEcho : null;
     const echoCount = echo ? echo.monsters.length : 0;
@@ -284,9 +291,9 @@ export function SRSDashboard({ isOpen, onClose, onStartReview, onStartMemoryEcho
     }, { 'day-1': 0, 'day-7': 0 } as Record<RetentionProbeStage, number>);
     const echoWaiting = echo ? Math.max(0, echo.dueCount - echoCount) : 0;
 
-    return (
+    return createPortal(
         <div
-            className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-background/80 p-3 backdrop-blur-sm sm:items-center sm:p-4"
+            className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-background/80 p-3 backdrop-blur-sm sm:items-center sm:p-4"
             onClick={onClose}
             data-testid="srs-dashboard-backdrop"
         >
@@ -536,6 +543,7 @@ export function SRSDashboard({ isOpen, onClose, onStartReview, onStartMemoryEcho
                     )}
                 </div>
             </motion.div>
-        </div>
+        </div>,
+        document.body
     );
 }

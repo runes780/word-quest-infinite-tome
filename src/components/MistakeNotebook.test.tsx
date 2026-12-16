@@ -3,6 +3,7 @@ import type { FSRSCard } from '@/db/db';
 import type { Monster } from '@/store/gameStore';
 import { GOLDEN_UNIT_PACK } from '@/lib/data/goldenUnitPack';
 import { getGremlin, gremlinName, gremlinStrategyTip } from '@/lib/data/gremlins';
+import { findReviewedStarterItems } from '@/lib/data/gremlinCasebook';
 import { MistakeNotebook } from './MistakeNotebook';
 
 /**
@@ -233,11 +234,18 @@ describe('MistakeNotebook (V3 Gremlin Casebook)', () => {
         expect(screen.getByTestId('casebook-strategy-general')).toHaveTextContent('do not match a Gremlin yet');
         expect(screen.queryByTestId('casebook-counter-attack-general')).not.toBeInTheDocument();
 
-        // The reviewed item coaches the very option the learner picked.
-        expect(screen.getAllByTestId('casebook-trap-cue')).toHaveLength(1);
-        expect(screen.getByTestId('casebook-trap-cue')).toHaveTextContent(clockThiefItem.distractorFeedback!.visit.tip);
+        // The reviewed item coaches the very option the learner picked, on both routes a record can take:
+        // CLOCK_THIEF_RECORD stores no options (rebuilt from the reviewed item), while ECHO_SKIP_RECORD is the
+        // production battle shape (its own options + key) and now receives the reviewed coaching alongside them.
+        const echoSkipItem = findReviewedStarterItems(ECHO_SKIP_RECORD.questionText)[0].item;
+        const cues = screen.getAllByTestId('casebook-trap-cue');
+        expect(cues).toHaveLength(2);
+        expect(within(screen.getByTestId('casebook-group-clock-thief')).getByTestId('casebook-trap-cue')).toHaveTextContent(clockThiefItem.distractorFeedback!.visit.tip);
+        expect(within(screen.getByTestId('casebook-group-echo-skip')).getByTestId('casebook-trap-cue')).toHaveTextContent(echoSkipItem.distractorFeedback!.water.tip);
+        // A general record's stem matches no reviewed item: the plain explanation, and no invented cue.
+        expect(within(screen.getByTestId('casebook-group-general')).queryByTestId('casebook-trap-cue')).not.toBeInTheDocument();
         const explanations = screen.getAllByTestId('casebook-explanation');
-        expect(explanations.map((node) => node.textContent)).toEqual(expect.arrayContaining([expect.stringContaining(ECHO_SKIP_RECORD.explanation), expect.stringContaining(GENERAL_RECORD.explanation)]));
+        expect(explanations.map((node) => node.textContent)).toEqual(expect.arrayContaining([expect.stringContaining(GENERAL_RECORD.explanation)]));
 
         // Calm memory status where the card is tracked, an honest "not tracked" elsewhere.
         expect(screen.getAllByTestId('casebook-memory')).toHaveLength(1);
@@ -263,6 +271,24 @@ describe('MistakeNotebook (V3 Gremlin Casebook)', () => {
         [correct, wrong].forEach((badge) => {
             expect(badge.className).not.toMatch(/text-red-500|text-green-600|text-green-400/);
         });
+    });
+
+    test('a Gremlin glyph is never painted in its raw accent: the hue tints the chip and the glyph stays in the foreground colour (WCAG AA text)', async () => {
+        await openCasebook();
+        const glyphs = () => Array.from(screen.getByTestId('casebook-dialog').querySelectorAll<HTMLElement>('[aria-hidden="true"]'))
+            .filter((node) => node.textContent === clockThief.glyph || node.textContent === echoSkip.glyph);
+        // One filter chip and one heading glyph per Gremlin on screen.
+        expect(glyphs()).toHaveLength(4);
+        for (const glyph of glyphs()) {
+            const gremlin = glyph.textContent === clockThief.glyph ? clockThief : echoSkip;
+            // The raw Okabe-Ito accent (#D55E00 on white = 3.86:1) is a graphics colour: never the text colour.
+            expect(glyph.style.color).toBe('');
+            expect(glyph.className).not.toMatch(/text-(?:orange|sky|amber|fuchsia|emerald|blue)-\d{3}/);
+            expect(glyph).toHaveClass('text-foreground');
+            // It rides on the chip instead, as a see-through tint, so the Gremlin keeps its colour identity.
+            const [r, g, b] = [1, 3, 5].map((offset) => parseInt(gremlin.accent.hex.slice(offset, offset + 2), 16));
+            expect(glyph.style.backgroundColor).toBe(`rgba(${r}, ${g}, ${b}, 0.16)`);
+        }
     });
 
     test('every control inside the dialog is at least 44px tall', async () => {

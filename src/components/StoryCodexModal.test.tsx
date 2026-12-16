@@ -259,6 +259,22 @@ describe('StoryCodexModal Anti-Gremlin Playbook', () => {
         expect(screen.getByTestId('codex-seal-past_tense_basic')).toHaveTextContent('Two different solo answers, or a solo recall plus a Gremlin repair');
     });
 
+    test('a Gold seal keeps WCAG AA ink under its opacity-90 hint line (axe color-contrast regression)', () => {
+        // reading_inference holds transfer-independent evidence in richCodex, so it renders Gold.
+        renderModal();
+        const gold = screen.getByTestId('codex-seal-reading_inference');
+        expect(gold).toHaveAttribute('data-tier', 'gold');
+        // `text-yellow-700` blended into the yellow-100 surface by the hint's opacity-90 measured about
+        // 4.0:1 in a real browser (serious axe violation, Pedagogy V3 browser spec); yellow-800 sits at
+        // about 5.2:1, and the dark theme keeps its light ink.
+        expect(gold).toHaveClass('text-yellow-800');
+        expect(gold).toHaveClass('dark:text-yellow-200');
+        expect(gold).toHaveClass('bg-yellow-100/80');
+        for (const seal of screen.getAllByTestId(/^codex-seal-/)) {
+            expect(seal.className).not.toMatch(/text-yellow-700/);
+        }
+    });
+
     test('shows no practice button when onPracticeGremlin is omitted (backwards compatible)', () => {
         renderModal();
         expect(screen.queryAllByTestId(/^codex-gremlin-practice-/)).toHaveLength(0);

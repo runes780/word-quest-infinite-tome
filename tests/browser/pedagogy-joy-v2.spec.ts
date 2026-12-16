@@ -1342,7 +1342,10 @@ test('Flow 4 · Storybook Shelf: Chapters 2 and 3 launch from the home desk with
     await expect(page.getByTestId('educator-pack-studio')).toBeVisible();
     const pills = page.getByRole('group', { name: 'Built-in storybook chapters' });
     await expect(pills).toBeVisible();
-    await expect(pills.getByRole('button')).toHaveCount(3);
+    // Four built-in chapters since Pedagogy V3 / Q02 (Chapter 4 · Lantern Market of Irregular Verbs).
+    await expect(pills.getByRole('button')).toHaveCount(4);
+    await expect(pills.getByTestId('studio-starter-starter-lantern-market')).toContainText('Chapter 4');
+    await expect(pills.getByTestId('studio-starter-starter-lantern-market')).toHaveAttribute('aria-pressed', 'false');
     await expect(pills.getByTestId('studio-starter-golden-lost-clockwork-library')).toHaveAttribute('aria-pressed', 'true');
     await expect(pills.getByTestId('studio-starter-golden-lost-clockwork-library')).toContainText('Chapter 1');
     await expectTouchTargetsAtLeast44(page, '[data-testid^="studio-starter-"]');

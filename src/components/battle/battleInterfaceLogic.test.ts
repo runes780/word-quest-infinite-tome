@@ -3,9 +3,15 @@ import {
     formatMasteryStateLabel,
     resolveVoiceAnswerIndex,
     shouldAutoOpenMentor,
+    starterChaptersInSession,
     storybookPackChapterTitle
 } from './battleInterfaceLogic';
 import { goldenUnitPackMonsters } from '@/lib/data/goldenUnitPack';
+import { MOONLIT_OBSERVATORY_PACK, WHISPERING_HARBOR_PACK, WHISPERING_HARBOR_PACK_ID } from '@/lib/data/starterUnitPacks';
+import { LANTERN_MARKET_PACK } from '@/lib/data/lanternMarketPack';
+import { buildMemoryEchoLaunch } from '@/lib/data/retentionProbeResolver';
+import { unitPackToMonsters } from '@/lib/data/unitPack';
+import type { LearningEvent } from '@/db/db';
 import type { Monster } from '@/store/gameStore';
 
 describe('battle interface orchestration rules', () => {
@@ -108,5 +114,93 @@ describe('storybookPackChapterTitle', () => {
     test('never returns an empty string', () => {
         expect(storybookPackChapterTitle({ context: '', questions: [], activePack: null, language: 'en', fallbackTitle })).toBe(fallbackTitle);
         expect(storybookPackChapterTitle({ context: 'Unit Pack: ', questions: [], activePack: null, language: 'en', fallbackTitle })).toBe(fallbackTitle);
+    });
+
+    // Pedagogy V3 / Q03: a Memory Echo sitting (like a Daily Warm-Up or a Casebook Counter-Attack) draws
+    // reviewed chapter items without registering an active pack. Found by the V3 browser spec: the HUD
+    // printed the sitting's banner ("Memory Echo: 2 retention checks ready") as the chapter name.
+    describe('a sitting with no active pack is named from its items\' own provenance', () => {
+        const NOW = Date.UTC(2026, 11, 16, 8, 0, 0);
+        const baseline = (overrides: Partial<LearningEvent> = {}): LearningEvent => ({
+            eventType: 'answer',
+            source: 'battle',
+            timestamp: NOW - 30 * 24 * 60 * 60 * 1000,
+            result: 'correct',
+            learningObjectiveId: 'past_tense_basic',
+            itemFamilyId: 'family_past_regular_visited',
+            equivalenceGroup: 'equiv_past_regular_ed',
+            contextId: 'golden_past_visited_context_1',
+            assessmentRole: 'practice',
+            reviewerStatus: 'system-reviewed',
+            evidenceStrength: 'independent',
+            supportLevel: 1,
+            ...overrides
+        });
+
+        test('names the one built-in chapter the Memory Echo items come from, bilingually, instead of the banner context', () => {
+            const launch = buildMemoryEchoLaunch([baseline()], { now: NOW, activePack: null });
+            expect(launch.monsters).toHaveLength(2);
+            const input = {
+                context: launch.context,
+                questions: launch.monsters as Monster[],
+                activePack: null,
+                fallbackTitle
+            };
+            expect(launch.context.split('\n')[0]).toBe('Memory Echo: 2 retention checks ready');
+            expect(storybookPackChapterTitle({ ...input, language: 'en' })).toBe('Lost Clockwork Library: Past Tense & Story Clues');
+            expect(storybookPackChapterTitle({ ...input, language: 'zh' })).toBe('失落的发条图书馆：过去时与故事线索');
+        });
+
+        test('a sitting that spans built-in chapters names them by their short titles, each once, in first-seen order', () => {
+            const [golden] = goldenUnitPackMonsters();
+            const observatory = unitPackToMonsters(MOONLIT_OBSERVATORY_PACK)[0];
+            const harbor = unitPackToMonsters(WHISPERING_HARBOR_PACK)[0];
+            const lantern = unitPackToMonsters(LANTERN_MARKET_PACK)[0];
+            const questions = [observatory, golden, harbor, { ...golden }, lantern] as Monster[];
+            expect(starterChaptersInSession(questions).map((meta) => meta.pack.packId)).toEqual([
+                'starter-moonlit-observatory',
+                'golden-lost-clockwork-library',
+                WHISPERING_HARBOR_PACK_ID,
+                'starter-lantern-market'
+            ]);
+            expect(storybookPackChapterTitle({
+                context: 'Casebook Counter-Attack: Clock-Thief Gremlin',
+                questions,
+                activePack: null,
+                language: 'en',
+                fallbackTitle
+            })).toBe('Moonlit Botanical Observatory + Lost Clockwork Library + Harbor of Whispering Maps + Lantern Market of Irregular Verbs');
+            expect(storybookPackChapterTitle({
+                context: 'Casebook Counter-Attack: Clock-Thief Gremlin',
+                questions,
+                activePack: null,
+                language: 'zh',
+                fallbackTitle
+            })).toBe('月光植物天文台 + 失落的发条图书馆 + 低语海港地图集 + 不规则动词灯笼集市');
+        });
+
+        test('a session that mixes a built-in chapter with an unknown pack keeps its context-line label', () => {
+            const [golden] = goldenUnitPackMonsters();
+            expect(storybookPackChapterTitle({
+                context: 'Unit Pack: My Custom Pack',
+                questions: [golden, { ...golden, contentPackId: 'custom-pack', packItemId: 'custom-item' } as Monster],
+                activePack: null,
+                language: 'en',
+                fallbackTitle
+            })).toBe('My Custom Pack');
+        });
+
+        test('the active pack still wins, and a sitting with no pack items at all still reads the context', () => {
+            const [golden] = goldenUnitPackMonsters();
+            expect(storybookPackChapterTitle({
+                context: 'Memory Echo: 1 retention check ready',
+                questions: [golden] as Monster[],
+                activePack: { packId: 'golden-lost-clockwork-library', title: 'Teacher Edited Copy' },
+                language: 'en',
+                fallbackTitle
+            })).toBe('Teacher Edited Copy');
+            expect(starterChaptersInSession([])).toEqual([]);
+            expect(storybookPackChapterTitle({ context: 'SRS Review', questions: [], activePack: null, language: 'en', fallbackTitle })).toBe('SRS Review');
+        });
     });
 });

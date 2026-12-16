@@ -25,8 +25,27 @@ describe('StickyNav localization', () => {
     expect(screen.getByRole('link', { name: '问题' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '产品预览' })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Switch landing page to English' }));
+    fireEvent.click(screen.getByRole('button', { name: /Switch landing page to English$/ }));
 
     expect(setLanguage).toHaveBeenCalledWith('en');
+  });
+
+  test('each language toggle leads its accessible name with its visible shorthand (WCAG 2.5.3 Label in Name)', () => {
+    // Pedagogy V3 (Q10 follow-up, found by the V3 browser spec): the toggles show "EN" / "中文", so a
+    // voice-control user who says the visible text must find it inside the accessible name.
+    render(
+      <LandingCopyProvider language="en">
+        <StickyNav />
+      </LandingCopyProvider>
+    );
+    const en = screen.getByRole('button', { name: /^EN — Switch landing page to English$/ });
+    const zh = screen.getByRole('button', { name: /^中文 — Switch landing page to Chinese$/ });
+    expect(en).toHaveTextContent(/^EN$/);
+    expect(zh).toHaveTextContent(/^中文$/);
+    expect(en).toHaveAttribute('aria-pressed', 'true');
+    expect(zh).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(zh);
+    expect(setLanguage).toHaveBeenCalledWith('zh');
   });
 });

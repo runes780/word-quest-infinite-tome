@@ -1,6 +1,7 @@
 import type { MasteryState } from '@/db/db';
 import type { Monster, MonsterDifficulty } from '@/store/gameStore';
 import type { Language } from '@/store/settingsStore';
+import { getStarterPackMeta, type StarterPackMeta } from '@/lib/data/starterUnitPacks';
 
 export interface MentorTriggerInput {
     nextWrongCount: number;
@@ -97,10 +98,37 @@ export interface StorybookPackChapterTitleInput {
     fallbackTitle: string;
 }
 
+/** Pack provenance as it rides on pack monsters at runtime (not part of the base `Monster` type). */
+type PackProvenance = { packId?: string; contentPackId?: string };
+
+/**
+ * The built-in chapters the session's own items were born from, in first-seen order, each once.
+ *
+ * A Memory Echo sitting (Pedagogy V3 / Q03), a Daily Warm-Up, and a Casebook Counter-Attack all
+ * draw reviewed chapter items without registering an active pack, so the items' provenance is the
+ * only honest record of which chapter's pages the sitting restores. Never trusts a pack id the
+ * built-in registry does not know: an imported `.wqpack.json` keeps its context-line label below.
+ */
+export function starterChaptersInSession(questions: ReadonlyArray<Monster>): StarterPackMeta[] {
+    const chapters: StarterPackMeta[] = [];
+    const seen = new Set<string>();
+    for (const question of questions) {
+        const provenance = question as Monster & PackProvenance;
+        const meta = getStarterPackMeta(provenance.contentPackId) ?? getStarterPackMeta(provenance.packId);
+        if (!meta || seen.has(meta.pack.packId)) continue;
+        seen.add(meta.pack.packId);
+        chapters.push(meta);
+    }
+    return chapters;
+}
+
 /**
  * The chapter label for the Storybook Pack Restoration HUD. The active pack's bilingual
- * title wins when its items are actually in the session; otherwise the first line of the
- * session context is used without its `Unit Pack:` prefix. Never returns an empty string.
+ * title wins when its items are actually in the session. Otherwise, when every chapter the items
+ * come from is a built-in one, that chapter is named from the items' own provenance: one chapter
+ * by its full bilingual title, several by their short titles joined with ` + `. Only when neither
+ * applies is the first line of the session context used without its `Unit Pack:` prefix. Never
+ * returns an empty string.
  */
 export function storybookPackChapterTitle({
     context,
@@ -111,12 +139,26 @@ export function storybookPackChapterTitle({
 }: StorybookPackChapterTitleInput): string {
     const packIdsInSession = new Set<string>();
     for (const question of questions) {
-        const provenance = question as Monster & { packId?: string; contentPackId?: string };
+        const provenance = question as Monster & PackProvenance;
         if (provenance.packId) packIdsInSession.add(provenance.packId);
         if (provenance.contentPackId) packIdsInSession.add(provenance.contentPackId);
     }
     if (activePack && packIdsInSession.has(activePack.packId)) {
         return language === 'zh' && activePack.titleZh?.trim() ? activePack.titleZh.trim() : activePack.title.trim();
+    }
+    const chapters = starterChaptersInSession(questions);
+    // Only a sitting drawn purely from built-in chapters is named from provenance: a session that
+    // mixes in an unknown pack keeps its context-line label rather than a partial chapter name.
+    const onlyBuiltInChapters = chapters.length > 0 && Array.from(packIdsInSession)
+        .every((packId) => chapters.some((meta) => meta.pack.packId === packId));
+    if (onlyBuiltInChapters) {
+        if (chapters.length === 1) {
+            const [chapter] = chapters;
+            return language === 'zh' && chapter.pack.titleZh?.trim() ? chapter.pack.titleZh.trim() : chapter.pack.title.trim();
+        }
+        return chapters
+            .map((chapter) => (language === 'zh' ? chapter.shortTitleZh : chapter.shortTitle).trim())
+            .join(' + ');
     }
     const firstLine = (context ?? '').split('\n')[0].trim().replace(/^Unit Pack:\s*/i, '');
     return firstLine || fallbackTitle;

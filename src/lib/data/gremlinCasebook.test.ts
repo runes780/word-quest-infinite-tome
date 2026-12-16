@@ -4,6 +4,7 @@ import { GOLDEN_UNIT_PACK } from './goldenUnitPack';
 import { WHISPERING_HARBOR_PACK, STARTER_UNIT_PACKS } from './starterUnitPacks';
 import { GREMLINS, gremlinName, type GremlinId } from './gremlins';
 import { GREMLIN_PRACTICE_ITEM_LIMIT } from './gremlinPractice';
+import { lookupDistractorFeedback } from './distractorFeedback';
 import {
     buildCasebookReviewContext,
     buildGremlinCounterAttackLaunch,
@@ -312,6 +313,59 @@ describe('buildSafeReviewMonsterFromMistake', () => {
         expect(monster!.explanation).toBe('Nora is one person, so waters fits.');
         expect(monster!.gremlinId).toBe('echo-skip');
         expect(monster!.questionMode).toBe('choice');
+        // Nothing is invented for a stem no reviewed item shares.
+        expect(monster!.distractorFeedback).toBeUndefined();
+    });
+
+    test('a battle record that keeps its own options still gets the reviewed item\'s coaching for the very option the learner picked', () => {
+        // The production shape (answerLearningEvidence.ts): a reviewed stem with the item's own options and key.
+        const item = goldenItem('past-went-spot-fix');
+        const monster = buildSafeReviewMonsterFromMistake(record({
+            questionText: item.question,
+            wrongAnswer: 'goed',
+            correctAnswer: item.correctAnswer,
+            options: [...item.options],
+            correctIndex: 0,
+            type: 'grammar',
+            skillTag: item.skillTag
+        }), 'The record\'s own explanation wins for the practice card.');
+
+        expect(monster!.options).toEqual(item.options);
+        expect(monster!.correct_index).toBe(0);
+        expect(monster!.explanation).toBe('The record\'s own explanation wins for the practice card.');
+        expect(monster!.questionMode).toBe('choice');
+        expect(monster!.gremlinId).toBe('clock-thief');
+        // The authored Trap cue for `goed`, exactly as the reviewed item wrote it.
+        expect(lookupDistractorFeedback(monster!.distractorFeedback, 'goed', 'en')?.tip).toBe(item.distractorFeedback!.goed.tip);
+        expect(lookupDistractorFeedback(monster!.distractorFeedback, 'Goed', 'en')?.causeTag).toBe('distractor_trap');
+        expect(lookupDistractorFeedback(monster!.distractorFeedback, 'goed', 'zh')?.tip).toBe(item.distractorFeedback!.goed.tipZh);
+        // Never for the correct answer, and nothing for an option the learner was not shown.
+        expect(lookupDistractorFeedback(monster!.distractorFeedback, 'went', 'en')).toBeNull();
+        expect(lookupDistractorFeedback(monster!.distractorFeedback, 'seed', 'en')).toBeNull();
+    });
+
+    test('re-keys the reviewed coaching to the options the record actually kept, and invents none for an unknown stem', () => {
+        const item = goldenItem('past-went-spot-fix');
+        // Only `went` and `goed` survived on this card: the coaching for `go` / `goes` must not ride along.
+        const narrowed = buildSafeReviewMonsterFromMistake(record({
+            questionText: item.question,
+            wrongAnswer: 'goed',
+            correctAnswer: 'went',
+            options: ['goed', 'Option 1', 'WENT'],
+            type: 'grammar'
+        }), 'fallback');
+        expect(narrowed!.options).toEqual(['goed', 'WENT']);
+        expect(Object.keys(narrowed!.distractorFeedback ?? {})).toEqual(['goed']);
+        expect(lookupDistractorFeedback(narrowed!.distractorFeedback, 'goed', 'en')?.tip).toBe(item.distractorFeedback!.goed.tip);
+
+        // A stem that is not a reviewed item's, with real options: still no coaching, nothing made up.
+        const unknown = buildSafeReviewMonsterFromMistake(record({
+            options: ['visited', 'visit'],
+            correctIndex: 0,
+            type: 'grammar'
+        }), 'fallback');
+        expect(unknown!.options).toEqual(['visited', 'visit']);
+        expect(lookupDistractorFeedback(unknown!.distractorFeedback, 'visit', 'en')).toBeNull();
     });
 
     test('borrows the reviewed starter-chapter item when the record has no usable options', () => {

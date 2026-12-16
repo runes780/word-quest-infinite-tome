@@ -130,6 +130,22 @@ function renderDashboard(overrides: Partial<Parameters<typeof SRSDashboard>[0]> 
 
 describe('SRSDashboard (V3 Memory Echo & Spaced Review Hub)', () => {
     const fetchSpy = jest.fn();
+
+    test('renders above every fixed control: the backdrop is portalled into <body>, outside the desk container', async () => {
+        // The Learner Desk lives inside PlayableApp's `relative z-10` container, where a dialog's own
+        // z-index is capped below the fixed settings gear (z-50 in the root stacking context). Found by
+        // the V3 browser spec: on a phone the gear sat on top of the header's Close button (axe
+        // WCAG 2.2 `target-size`). Like the Printable Worksheet, the dialog now portals into <body>.
+        const desk = document.createElement('div');
+        document.body.appendChild(desk);
+        render(<SRSDashboard isOpen onClose={jest.fn()} onStartReview={jest.fn()} onStartMemoryEcho={jest.fn()} />, { container: desk });
+        const backdrop = await screen.findByTestId('srs-dashboard-backdrop');
+        expect(backdrop.parentElement).toBe(document.body);
+        expect(desk.contains(backdrop)).toBe(false);
+        expect(backdrop).toHaveClass('z-[80]');
+        expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true');
+        desk.remove();
+    });
     const originalFetch = (globalThis as { fetch?: unknown }).fetch;
 
     beforeEach(() => {

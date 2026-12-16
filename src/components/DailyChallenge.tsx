@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Award, Brain, Bug, CheckCircle2, Flame, Lightbulb, Play, Sparkles, Target, TimerOff, Trophy, X, type LucideIcon } from 'lucide-react';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -1011,9 +1012,16 @@ function DailyWarmupDialog({ onClose }: DailyWarmupDialogProps) {
         );
     };
 
-    return (
+    // Pedagogy V3: the desk renders inside PlayableApp's `relative z-10` container, where this dialog's
+    // own z-index can never lift it above the fixed settings gear (z-50 in the root stacking context), so
+    // on a phone the gear sat on top of the header's Exit button (axe WCAG 2.2 `target-size`, found by
+    // the V3 browser spec). A portal into <body> puts the dialog in the root stacking context, above
+    // every fixed control, exactly like the educator's Printable Worksheet.
+    if (typeof document === 'undefined') return null;
+
+    return createPortal(
         <div
-            className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-background/80 p-3 backdrop-blur-sm sm:items-center sm:p-4"
+            className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-background/80 p-3 backdrop-blur-sm sm:items-center sm:p-4"
             onClick={handleBackdropClick}
             data-testid="daily-warmup-backdrop"
         >
@@ -1063,6 +1071,7 @@ function DailyWarmupDialog({ onClose }: DailyWarmupDialogProps) {
                     {phase === 'result' && renderResult()}
                 </div>
             </motion.div>
-        </div>
+        </div>,
+        document.body
     );
 }

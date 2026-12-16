@@ -10,6 +10,7 @@ import {
     type GremlinProfile,
     type UiLanguage
 } from './gremlins';
+import { sanitizeDistractorFeedback, type DistractorFeedbackMap } from './distractorFeedback';
 import { GREMLIN_PRACTICE_ITEM_LIMIT, selectGremlinPracticeItems } from './gremlinPractice';
 import { mapSkillTagToObjectiveId, type LearningObjectiveId } from './learningObjectives';
 import { STARTER_UNIT_PACKS } from './starterUnitPacks';
@@ -38,8 +39,10 @@ import {
  *    reported unpracticable (`null`) when it carries no correct answer at all.
  *  - Reviewed content wins: when a record's question matches a reviewed starter-chapter item,
  *    the learner gets that item's authentic options, explanation, mechanics and distractor
- *    coaching, with its measurement-role metadata stripped. A Casebook replay is a review of an
- *    item the learner has already met, never fresh evidence.
+ *    coaching, with its measurement-role metadata stripped. A record that keeps its own
+ *    authentic options (every battle record does) still gets that item's coaching for the very
+ *    option the learner picked, re-keyed to the options on the card. A Casebook replay is a
+ *    review of an item the learner has already met, never fresh evidence.
  *  - Counter-Attack sessions draw only reviewed `practice` items (never delayed probes or
  *    transfer items), deterministically, from the active chapter, then every built-in chapter,
  *    then the reviewed controlled pool. No AI, no storage, no network.
@@ -143,14 +146,27 @@ export function findReviewedStarterItems(questionText?: string | null): readonly
 }
 
 /**
- * The reviewed starter-chapter item for a record: among items sharing the stem, the one whose
- * options contain the record's correct answer wins; otherwise the first in catalogue order.
+ * The reviewed starter-chapter item for a stem: among items sharing it, the one whose options
+ * contain `correctAnswer` wins; otherwise the first in catalogue order.
  */
-function findReviewedStarterEntryForRecord(record: MistakeRecord): ReviewedStarterEntry | undefined {
-    const hits = findReviewedStarterItems(record.questionText);
+function findReviewedStarterEntryForRecord(questionText: string | undefined | null, correctAnswer: unknown): ReviewedStarterEntry | undefined {
+    const hits = findReviewedStarterItems(questionText);
     if (hits.length === 0) return undefined;
-    const answerKey = textKey(record.correctAnswer);
+    const answerKey = textKey(correctAnswer);
     return hits.find((hit) => hit.item.options.some((option) => textKey(option) === answerKey)) ?? hits[0];
+}
+
+/**
+ * The reviewed starter-chapter coaching for a stem, re-keyed to the `options` a record actually
+ * keeps: an entry survives only for a wrong option that is really on the card, so a Trap cue never
+ * describes an answer the learner was never shown and never the correct answer. `undefined` when
+ * the stem matches no reviewed item or no coaching survives.
+ */
+function reviewedCoachingForOptions(question: string, options: readonly string[], correctAnswer: string): DistractorFeedbackMap | undefined {
+    const reviewed = findReviewedStarterEntryForRecord(question, correctAnswer);
+    const coaching = reviewed?.monster.distractorFeedback;
+    if (!coaching) return undefined;
+    return sanitizeDistractorFeedback(coaching, options, correctAnswer).value;
 }
 
 /** The Gremlin that owns a reviewed item: its authored `gremlinId`, else the owner of its objective. */
@@ -329,7 +345,8 @@ function reviewMonsterFromPackEntry(entry: ReviewedStarterEntry): CasebookReview
  *  1. `record.revengeQuestion` when it holds at least two authentic, distinct options and a
  *     resolvable correct answer (its own key, else the record's answer).
  *  2. `record.options` when at least two authentic, distinct options contain the record's
- *     correct answer (a legacy `correctIndex` is honoured only when it really points there).
+ *     correct answer (a legacy `correctIndex` is honoured only when it really points there),
+ *     plus the reviewed item's coaching for the learner's option when the stem matches one.
  *  3. The reviewed starter-chapter item with the same stem: authentic options, explanation,
  *     hint, mechanics and distractor coaching.
  *  4. Free recall (`questionMode: 'typing'`) of the record's correct answer, with that answer as
@@ -376,12 +393,17 @@ export function buildSafeReviewMonsterFromMistake(record: MistakeRecord, fallbac
     const options = cleanOptions(record.options);
     const correctIndex = resolveCorrectIndex(options, correctAnswer, record.correctIndex);
     if (question && options.length >= 2 && correctIndex >= 0) {
-        return buildRecordMonster(record, { type, question, options, correctIndex, explanation, questionMode: 'choice' });
+        const monster = buildRecordMonster(record, { type, question, options, correctIndex, explanation, questionMode: 'choice' });
+        // Pedagogy V3 (Q05, found by the V3 browser spec): the battle always stores a mistake with its
+        // own options, so this is the path every real learner record takes. Before this, the authored
+        // Trap cue reached the card only for an option-less record, which production never writes.
+        monster.distractorFeedback = reviewedCoachingForOptions(question, options, options[correctIndex]);
+        return monster;
     }
 
     // 3. The reviewed starter-chapter item with the same stem.
     if (question) {
-        const entry = findReviewedStarterEntryForRecord(record);
+        const entry = findReviewedStarterEntryForRecord(question, correctAnswer);
         if (entry) return reviewMonsterFromPackEntry(entry);
     }
 

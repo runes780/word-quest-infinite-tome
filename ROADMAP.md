@@ -4,7 +4,7 @@
 >
 > **2026-12-09 更新：** Pedagogy & Joy V2（P01–P18，Wave 1–3）已在 `feat/pedagogy-joy-v2` 完成工程实现并通过 6 命令发布门禁（最终数字见下文“2026-12 Pedagogy & Joy V2”一节）。仍未关闭的是人工/外部门禁：教师把内置题目从 `system-reviewed` 升为 `educator-approved`、iOS Safari 真机听音抽查、以及经伦理审批的真实学生试点。范围与不变量以 [`docs/PEDAGOGY_JOY_V2/BLUEPRINT.md`](docs/PEDAGOGY_JOY_V2/BLUEPRINT.md) 为准，逐任务状态以 [`docs/PEDAGOGY_JOY_V2/PROGRESS.json`](docs/PEDAGOGY_JOY_V2/PROGRESS.json) 为准；教师两周零云试点手册见 [`docs/TEACHER_PILOT_HANDBOOK.md`](docs/TEACHER_PILOT_HANDBOOK.md)。
 >
-> **2026-12-16 更新：** Pedagogy & Mastery V3 正在 `feat/pedagogy-mastery-v3` 推进（蓝图与逐任务台账：[`docs/PEDAGOGY_V3/BLUEPRINT.md`](docs/PEDAGOGY_V3/BLUEPRINT.md)、[`docs/PEDAGOGY_V3/PROGRESS.json`](docs/PEDAGOGY_V3/PROGRESS.json)；V3 → V5 总览见 [`docs/GRAND_ROADMAP_V3_V5.md`](docs/GRAND_ROADMAP_V3_V5.md)）。Wave 1 的 Q01（跨包记忆回响解析器）与 Q02（第 4 章《不规则动词灯笼集市》）已完成工程实现：内置零 Key 题库扩为四章 84 题 / 20 页插图故事，七大目标各自的 practice / day-1 / day-7 / transfer 离线金印矩阵补全（`summarizeOfflineMeasurementCoverage().complete === true`）。这些仍是工程与合成内容层面的验证：人工/外部门禁（教师审核、iOS 真机抽查、伦理审批试点）继续开放，不宣称任何真实学生成效。
+> **2026-12-16 更新：** Pedagogy & Mastery V3 的 Q01–Q12 已在 `feat/pedagogy-mastery-v3` 完成工程实现并通过 6 命令发布门禁（最终数字见下文“2026-12 Pedagogy & Mastery V3”一节；蓝图与逐任务台账：[`docs/PEDAGOGY_V3/BLUEPRINT.md`](docs/PEDAGOGY_V3/BLUEPRINT.md)、[`docs/PEDAGOGY_V3/PROGRESS.json`](docs/PEDAGOGY_V3/PROGRESS.json)；V3 → V5 总览见 [`docs/GRAND_ROADMAP_V3_V5.md`](docs/GRAND_ROADMAP_V3_V5.md)）。内置零 Key 题库为四章 84 题 / 20 页插图故事，七大目标各自的 practice / day-1 / day-7 / transfer 离线金印矩阵补全（`summarizeOfflineMeasurementCoverage().complete === true`）；学习桌面新增“记忆回声已就绪”卡片、不限时的每日热身、双语捣蛋鬼档案与故事页逐句跟读，造包工坊新增测量就绪矩阵，公开页面对齐 V3 事实。这些仍是工程与合成内容层面的验证：人工/外部门禁（教师审核、iOS 真机抽查、伦理审批试点）继续开放，不宣称任何真实学生成效。
 >
 > 当前里程碑：M1 Evidence Expedition 垂直切片已在独立分支实现并通过技术门禁；进入 M2 前必须先完成成人可用性与辅助功能走查。真实学习效果、留存提升与学校可用性仍未被验证，不得用自动化测试替代这些结论。
 
@@ -354,3 +354,29 @@
   - 经监护人同意、学习者认可与（如适用的）伦理审批的真实学生试点；试点前不宣称任何实测学习收益。
 - 设计与不变量：[`docs/PEDAGOGY_JOY_V2/BLUEPRINT.md`](docs/PEDAGOGY_JOY_V2/BLUEPRINT.md)；逐任务进度账本（含提交哈希）：[`docs/PEDAGOGY_JOY_V2/PROGRESS.json`](docs/PEDAGOGY_JOY_V2/PROGRESS.json)。
 - 研究边界不变：以上为经合成数据与自动化验证的工程改动。策略工具是否会沉淀为独立习惯（M2 假设）、双题复核是否发生迁移，均为待教师主导试点验证的研究假设，**不得用自动化测试替代这些结论**。
+
+### 2026-12 Pedagogy & Mastery V3 — Wave 1–4（Q01–Q12，工程完成；待人工/外部门禁）
+
+- 四个波次（Q01–Q12）均已在分支 `feat/pedagogy-mastery-v3`（叠在 `feat/pedagogy-joy-v2` 之上）完成工程实现，并在 Q12 的最终树上通过全部 6 条发布门禁：`npm run lint`（0 错误、0 警告）、`npm test -- --runInBand`（140 套件 / 1871 测试）、`npm run test:eval`（5 通过）、`npm run test:sim`（52 通过）、`npm run build`（0 警告）、`npm run test:e2e`（20 通过，6 个文件，含 5 条 Pedagogy V3 流程）。
+- Wave 1（Q01–Q03）交付内容：
+  - 跨包记忆回响解析器 `retentionProbeResolver.ts`：每个到期的 24 小时 / 7 天记忆回声都变成一道可一键开始、已审核、零支架的 `delayed-probe`（同题族优先，角色 + 阶段 + 目标精确匹配，绝不复用原学习语境，绝不提升练习题）；`summarizeOfflineMeasurementCoverage()` 审计出前三章缺失的 13 个槽位（Q01）。
+  - 第 4 章《不规则动词灯笼集市》（25 题 = 12 练习 + 13 测量，5 页插图故事）：四章 84 题 / 20 页，七大目标的 practice / day-1 / day-7 / transfer 离线金印矩阵补全（Q02）。
+  - 学习桌“记忆回声已就绪”卡片与记忆回声 + FSRS 复习统一中心（Q03）。
+- Wave 2（Q04–Q06）交付内容：
+  - 不限时的“每日热身与记忆任务”取代 60 秒倒计时每日挑战：按日期种子确定性排题，到期记忆回声优先，只能由学生自己点“下一题”前进，证据如实（`delayed-independent` / `supported`）（Q04）。
+  - 双语捣蛋鬼档案 `gremlinCasebook.ts` + `MistakeNotebook.tsx`：按捣蛋鬼归类、双语策略提示、零 AI 反击练习，绝不输出 `Option 1` 占位，回放剥离测量字段（Q05）。
+  - 故事页逐句跟读（逐句高亮、0.75× 慢速故事、“我大声读过了”自检、无语音引擎零惩罚回退）；20 个 SVG 场景抽到 `StorySceneArt.tsx`（Q06）。
+- Wave 3（Q07–Q09）交付内容：
+  - 造包工坊“测量就绪矩阵”：全部委托 `summarizeOfflineMeasurementCoverage()`，“本章 / 完整 4 章库”切换、7 × 4 语义表格、如实徽章、分章明细与一键查看；只统计已审核题目，绝不是学生成绩（Q07）。
+  - `gameStore.ts`（1421 → 410 行）拆为叶子模块，严格无环、微任务时序精确、导出 100% 对齐（Q08）。
+  - `MissionReport.tsx`（926 → 275 行）拆为逻辑 + 5 个报告卡，25 个场景下渲染 DOM 字节一致（Q09）。
+- Wave 4（Q10–Q12）交付内容：
+  - 公开 `/project` 展示页中英双语对齐 V3 事实，诚实标注概念插画与研究边界，WCAG AA 对比度、44px CTA、减少动效（Q10）。
+  - 不变量“宪法”`pedagogyInvariants.test.ts` 扩至 60 条（57 条 practice → day-1 → day-7 → 金印全程、730 次每日热身队列、六捣蛋鬼分类 + 500 条记录模糊测试、20 页跟读、8 键回执白名单）；`learningRunSimulation.test.ts` 扩至 52 条（四包跨包测量、每包 500 种子）（Q11）。
+  - 真实浏览器规范 `tests/browser/pedagogy-mastery-v3.spec.ts`（5 条流程，390px，零 AI 请求，每屏全页 axe + 零横向溢出）、文档同步与 6 命令门禁（Q12）。规范发现并修复 9 处真实问题，每处均配聚焦单元测试：每日热身与复习中心对话框在手机上被固定齿轮遮挡（axe `target-size`，WCAG 2.2）、金印墨色对比度、会话按上下文行而非章节命名、陷阱提示触达不到带选项的记录（战斗实际写入的记录形状）、捣蛋鬼字符对比度、`/project` 390px 横向滚动、`<ul>` 内非 `<li>` 子元素（axe `list` / `listitem`）、语言切换按钮名称缺可见文本（WCAG 2.5.3）。全量门禁还发现 V2 规范 `pedagogy-joy-v2.spec.ts` 第 4 条流程一处过期断言（造包工坊章节胶囊仍按 3 个计数，Q02 已扩为 4 个；Q02–Q11 的逐任务门禁只跑了 lint / Jest / build，全量 E2E 直到本次门禁才重新覆盖第 4 章），现断言 4 个并点名第 4 章。
+- 仍未关闭的人工/外部门禁（不得用自动化测试替代）：
+  - 教师/教研逐题审核内置题目，把 `system-reviewed` 升为 `educator-approved` 后再进课堂。
+  - iOS Safari 真机抽查听音先行与逐句跟读：自动化已覆盖“无语音引擎”回退路径，但真实硬件仍需人工确认。
+  - 经伦理审批（IRB）、监护人同意与学习者认可的真实学生试点；试点前不宣称任何实测学习收益。
+- 设计与不变量：[`docs/PEDAGOGY_V3/BLUEPRINT.md`](docs/PEDAGOGY_V3/BLUEPRINT.md)；逐任务进度账本（含提交哈希）：[`docs/PEDAGOGY_V3/PROGRESS.json`](docs/PEDAGOGY_V3/PROGRESS.json)。
+- 研究边界不变：以上为经合成数据与自动化验证的工程改动。记忆回声是否带来真实保持、捣蛋鬼档案是否改善错因意识、不限时热身是否降低焦虑，均为待教师主导试点验证的研究假设，**不得用自动化测试替代这些结论**；就绪矩阵是支持性证据，不是对学生的最终评判。

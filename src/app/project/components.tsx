@@ -340,6 +340,11 @@ const NAV_FOCUS = (dark: boolean) => (dark ? FOCUS_RING_DARK : FOCUS_RING_LIGHT)
 export function StickyNav() {
   const { language, copy } = useLandingCopy();
   const setLanguage = useSettingsStore((state) => state.setLanguage);
+  // Pedagogy V3 (Q10 follow-up, found by the V3 browser spec): WCAG 2.5.3 Label in Name. Each toggle shows a
+  // shorthand ("EN" / "中文"), so the accessible name must contain that visible text, or a voice-control user
+  // who says "click 中文" cannot target it (serious axe `label-content-name-mismatch`). The shorthand leads.
+  const enToggleName = `EN — ${copy.nav.toggleToEnglish}`;
+  const zhToggleName = `中文 — ${copy.nav.toggleToChinese}`;
   const [active, setActive] = useState('');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -464,7 +469,7 @@ export function StickyNav() {
               <button
                 type="button"
                 onClick={() => setLanguage('en')}
-                aria-label={copy.nav.toggleToEnglish}
+                aria-label={enToggleName}
                 aria-pressed={language === 'en'}
                 className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-full px-2 text-xs font-semibold transition-colors ${focusRing} ${
                   language === 'en' ? languageToggleActive : languageToggleIdle
@@ -475,7 +480,7 @@ export function StickyNav() {
               <button
                 type="button"
                 onClick={() => setLanguage('zh')}
-                aria-label={copy.nav.toggleToChinese}
+                aria-label={zhToggleName}
                 aria-pressed={language === 'zh'}
                 className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-full px-2 text-xs font-semibold transition-colors ${focusRing} ${
                   language === 'zh' ? languageToggleActive : languageToggleIdle
@@ -507,7 +512,7 @@ export function StickyNav() {
               <button
                 type="button"
                 onClick={() => setLanguage('en')}
-                aria-label={copy.nav.toggleToEnglish}
+                aria-label={enToggleName}
                 aria-pressed={language === 'en'}
                 className={`flex-1 inline-flex items-center justify-center min-h-[44px] rounded-lg px-3 text-xs font-semibold transition-colors ${focusRing} ${
                   language === 'en' ? languageToggleActive : languageToggleIdle
@@ -518,7 +523,7 @@ export function StickyNav() {
               <button
                 type="button"
                 onClick={() => setLanguage('zh')}
-                aria-label={copy.nav.toggleToChinese}
+                aria-label={zhToggleName}
                 aria-pressed={language === 'zh'}
                 className={`flex-1 inline-flex items-center justify-center min-h-[44px] rounded-lg px-3 text-xs font-semibold transition-colors ${focusRing} ${
                   language === 'zh' ? languageToggleActive : languageToggleIdle

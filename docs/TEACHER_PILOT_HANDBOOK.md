@@ -5,7 +5,7 @@
 
 > **Read this first · 先读这里**
 >
-> - **EN** — This handbook covers only what runs entirely on the device: the four built-in storybook chapters, the Pack Studio, the printable worksheet, and the anonymous class receipt. No account, no API key and no AI request is needed at any step. None of it is a claim about learning gains. The pilot *collects evidence*; it does not *prove* anything yet, and real students take part only after guardian consent and learner assent (Section 6).
+> - **EN** — This handbook covers only what runs entirely on the device: the four built-in storybook chapters, the Memory Echo Ready card and the untimed Daily Warm-Up, the Gremlin Casebook, the Read-Along story pages, the Pack Studio with its Measurement Readiness Matrix, the printable worksheet, and the anonymous class receipt. No account, no API key and no AI request is needed at any step. None of it is a claim about learning gains. The pilot *collects evidence*; it does not *prove* anything yet, and real students take part only after guardian consent and learner assent (Section 6).
 > - **中文** — 本手册只涉及完全在本机运行的内容：内置的四个故事章节、造包工坊、可打印练习单和匿名班级回执。全程无需账号、无需 API 密钥，也不会发出任何 AI 请求。这里没有任何“学习效果”的声明。试点只是**收集证据**，目前**不证明**任何结论；只有在取得监护人同意和学习者认可之后，真实学生才能参加（见第 6 节）。
 
 Button names are quoted exactly as they appear in the app. The app language follows the browser; change it under ⚙ → **Language / 语言**.
@@ -41,8 +41,8 @@ Every built-in item passes automated checks (no answer printed in a grammar stem
 
 ### Step 1 · Open the Pack Studio · 打开造包工坊
 
-- **EN** — On the home desk tap the round button **Open Guardian Dashboard** (bottom right), then the **Pack Studio** tab. The source **Golden Storybook Pack** is selected, and the **Built-in storybook chapters** pills show *Chapter 1 / Chapter 2 / Chapter 3* with their item counts.
-- **中文** — 在首页点击右下角的圆形按钮 **打开家长/教师面板**，再切换到 **造包工坊** 标签页。来源默认是 **黄金故事包**，**内置故事章节** 胶囊按钮显示 *第 1 章 / 第 2 章 / 第 3 章* 及题数。
+- **EN** — On the home desk tap the round button **Open Guardian Dashboard** (bottom right), then the **Pack Studio** tab. The source **Golden Storybook Pack** is selected, and the **Built-in storybook chapters** pills show *Chapter 1 / Chapter 2 / Chapter 3 / Chapter 4* with their item counts. The **Measurement Readiness Matrix** above the items counts, for the chapter being edited, which of the 28 offline Gold-Seal slots (Practice, 24h Echo, 7d Echo and Transfer for each of the seven objectives) have a reviewed item; switch it to **Full 4-Chapter Library** to see `28 / 28 · All 7 Gold Seals Ready Offline`. It counts reviewed items, never student results, and unticking an item updates the count live.
+- **中文** — 在首页点击右下角的圆形按钮 **打开家长/教师面板**，再切换到 **造包工坊** 标签页。来源默认是 **黄金故事包**，**内置故事章节** 胶囊按钮显示 *第 1 章 / 第 2 章 / 第 3 章 / 第 4 章* 及题数。题单上方的 **测量就绪矩阵** 会统计当前所编辑的一章覆盖了 28 个离线金印槽位（七大目标各自的练习、24 小时回声、7 天回声与迁移）中的哪几个；切换到 **完整 4 章库** 可看到 `28 / 28 · 7 枚黄金印章均可离线获得`。它统计的是已审核题目，绝不是学生成绩；取消勾选一题，计数会实时更新。
 
 ### Step 2 · Read each chapter's items · 逐章读题
 
@@ -90,15 +90,17 @@ Every built-in item passes automated checks (no answer printed in a grammar stem
 
 - **EN** — One chapter run is a ten-page reading quest. A wrong answer never costs anything: it opens a repair round of the same sentence with its clue showing, and may schedule a quiet *Rule Check* on a new sentence two pages later. There are no timers, no leaderboards and no streak resets. The Mission Report ends with the chapter's five illustrated story pages — one page restored for every correct answer.
 - **中文** — 玩一章就是一次十页的阅读任务。答错不会有任何损失：它会开启同一句子的修复轮（显示线索），并可能在两页之后安排一次安静的新句子“规则复查”。没有计时器，没有排行榜，也不会清零连续记录。任务报告的最后是本章 5 页插图故事——每答对一题修复一页。
+- **EN** — When a 24-hour or 7-day Memory Echo falls due, a **Memory Echo Ready** card appears on the home desk: it names the stages and the skills, says that no AI request is made, and one tap on **Start Memory Echo** opens a short zero-hint check that restores story pages like any session. The **Daily Challenge** button opens the **Daily Warm-Up & Memory Quest**: six untimed questions that begin with any due Memory Echo, where the learner's own **Next Question** tap is the only way forward and a hint, when offered, honestly records the answer as *supported*.
+- **中文** — 当 24 小时或 7 天的记忆回声到期时，首页会出现一张 **记忆回声已就绪** 卡片：它写明检测阶段与技能，并说明不会发出任何 AI 请求；点击 **开始记忆回声** 即可进入一次简短的无提示检测，并像其它练习一样修复故事页。首页的 **每日挑战** 按钮打开的是 **每日热身与记忆任务**：六道不限时的题目，从到期的记忆回声开始，只能由学生自己点击 **下一题** 继续；若学生选择看提示，这次作答会如实记为“支架作答”。
 
 | Session · 课次 | What to play · 玩什么 | Language focus · 语言重点 | Teacher looks at · 教师看什么 |
 | --- | --- | --- | --- |
 | **Week 1 · S1** | Chapter 1 *Lost Clockwork Library* — home desk **Play the Golden Storybook Pack** · 第 1 章《失落的发条图书馆》——首页 **玩黄金故事包** | Past tense: regular `-ed` and irregular *go → went*, *see → saw*; story clues. Clock-Thief and Fog-Clue Gremlins. · 过去时：规则 `-ed` 与不规则 *go → went*、*see → saw*；故事线索。时光偷词怪、迷雾线索怪。 | Can they find the time word? Do they read *goed* as a trap? · 他们能找到时间词吗？会把 *goed* 当成陷阱吗？ |
 | **Week 1 · S2** | Chapter 2 *Moonlit Botanical Observatory* — **Storybook Shelf → Play this chapter** · 第 2 章《月光植物天文台》——**故事书架 → 玩这一章** | Present simple `-s`; *in / on / at / under*; reading for detail; vocabulary in context. Echo-Skip, Signpost, Fog-Clue and Word-Swap Gremlins. · 一般现在时 `-s`；*in / on / at / under*；阅读细节；语境词义。漏音小淘气、迷路路标怪、迷雾线索怪、换词恶作剧怪。 | Who drops the `-s`? Who mixes *at* and *in*? · 谁漏掉了 `-s`？谁混淆 *at* 和 *in*？ |
-| **Week 1 · S3** | **Today's Learning Path → Start Evidence Expedition** · **今日学习路径 → 开始证据远征** | The path lists a 24-hour *Retention check* (Memory Echo) whenever one is due for anything answered independently yesterday, plus one or two practice steps. · 只要昨天有独立答对的内容，“今日学习路径”就会列出 24 小时 *延迟回忆*（记忆回声），另加一到两步练习。 | End with **Open Story Codex**: seals and lanterns are the motivation signal, not the learning signal. · 结束时打开 **故事图鉴**：印章和灯笼是动机信号，不是学习信号。 |
+| **Week 1 · S3** | **Memory Echo Ready → Start Memory Echo** when the card is on the desk, else **Today's Learning Path → Start Evidence Expedition** · 桌面出现 **记忆回声已就绪** 卡片时点 **开始记忆回声**，否则走 **今日学习路径 → 开始证据远征** | The card and the path list a 24-hour *Retention check* (Memory Echo) whenever one is due for anything answered independently yesterday, plus one or two practice steps. · 只要昨天有独立答对的内容，卡片和“今日学习路径”就会列出 24 小时 *延迟回忆*（记忆回声），另加一到两步练习。 | End with **Open Story Codex**: seals and lanterns are the motivation signal, not the learning signal. · 结束时打开 **故事图鉴**：印章和灯笼是动机信号，不是学习信号。 |
 | **Week 2 · S4** | Chapter 3 *Harbor of Whispering Maps* — **Storybook Shelf → Play this chapter** · 第 3 章《低语海港地图集》——**故事书架 → 玩这一章** | Pronoun reference (*he / she / they / it*); reading inference; irregular past *found / took / gave*. Mirror-Trick, Fog-Clue and Clock-Thief Gremlins. · 代词指代（*he / she / they / it*）；阅读推断；不规则过去式 *found / took / gave*。影子指代怪、迷雾线索怪、时光偷词怪。 | Do they tap the proof sentence before guessing? · 他们会先点出证据句再作答吗？ |
 | **Week 2 · S5** | **Start Evidence Expedition** · **开始证据远征** | Spaced delayed probes (24-hour and 7-day *Retention check*) and, once a skill has enough independent evidence, a **New Story Quest** (the same skill in a fresh context). · 间隔延迟探测（24 小时与 7 天 *延迟回忆*），以及在某个技能积累了足够的独立证据后出现的 **新故事挑战**（同一技能、全新语境）。 | Tell learners: answer first, no clues — that is what makes it a check. · 告诉学生：先独立作答、不用线索——这样才算一次“检测”。 |
-| **Week 2 · S6** | Learner's choice: a chapter, or **Practice beating this Gremlin** in the Story Codex · 学生自选：再玩一章，或在故事图鉴里 **练一练：打败这只捣蛋鬼** | Re-reading the restored chapters closes the story loop. · 重读已修复的章节，为故事画上句号。 | Wrap-up: Adult Three Questions per device (5 minutes), receipts, and a class read-aloud of all four chapters. · 收尾：逐台设备看“成人三问”（5 分钟）、导出回执、全班朗读四章故事。 |
+| **Week 2 · S6** | Learner's choice: a chapter, **Practice beating this Gremlin** in the Story Codex, or the **Gremlin Casebook**'s **Counter-Attack Practice** · 学生自选：再玩一章、在故事图鉴里 **练一练：打败这只捣蛋鬼**，或在 **捣蛋鬼档案** 里点 **反击练习** | Re-reading the restored chapters closes the story loop. The Casebook (the floating notebook button) files each mistake under the Gremlin that caused it, with a bilingual strategy tip and, when the item is reviewed, the Trap cue for the very option the learner picked; **Counter-Attack Practice** is a short zero-AI session of that Gremlin's reviewed items. · 重读已修复的章节，为故事画上句号。档案（悬浮的笔记本按钮）把每道错题归到对应的捣蛋鬼名下，附中英双语策略提示；若题目已审核，还会给出学生所选那个选项的“陷阱提示”；**反击练习** 是一次只用已审核题目的简短零 AI 练习。 | Wrap-up: Adult Three Questions per device (5 minutes), receipts, and a class read-aloud of all four chapters. · 收尾：逐台设备看“成人三问”（5 分钟）、导出回执、全班朗读四章故事。 |
 
 **Class rules that keep the evidence honest · 让证据保持诚实的课堂规则**
 
@@ -172,6 +174,11 @@ An objective counts as *retained* only after several kinds of evidence (independ
 
 - **EN** — If the device has no speech engine, or playback fails or never starts, the text appears by itself with the note *"Audio is not available on this device, so the text is shown instead. This does not count as a clue."* The answer is then recorded exactly as if the learner had listened: **independent** if correct with no other help. A silent iPad never lowers a learner's evidence. The engine is re-checked on every tap, and a playback that stays silent for 2.5 seconds is treated as a failure.
 - **中文** — 如果设备没有语音引擎，或者播放失败、迟迟没有开始，文字会自动显示，并附提示 *“此设备暂不支持朗读，已直接显示文字。这不会计为使用线索。”* 这道题的记录与学生真正听过时完全一样：只要答对且没有其它帮助，就是**独立**。哑掉的 iPad 绝不会降低学生的证据等级。每次点击都会重新检测引擎；播放后 2.5 秒仍无声也会按失败处理。
+
+**Read-Along on the restored story pages · 已修复故事页上的逐句跟读**
+
+- **EN** — On a restored chapter, **Read Page Along** reads the page one sentence at a time with the current sentence highlighted; **1× Normal / 0.75× Slow Story** only changes the reading speed, and **Read Aloud ✓** is the learner's own per-page tick. None of this is scored, stored as evidence, or sent anywhere. On a device with no speech engine the button is disabled with the note *"Audio is not available on this device … Nothing is lost."* and the page stays fully readable.
+- **中文** — 在已修复的章节里，**逐句跟读本页** 会一句一句朗读页面并高亮当前句；**1× 正常语速 / 0.75× 慢速故事** 只改变朗读速度，**我大声读过了** 是学生自己逐页打的勾。这些都不计分、不作为证据保存，也不会发送到任何地方。在没有语音引擎的设备上，按钮会置灰并提示 *“此设备暂不支持朗读，你可以自己朗读这一页，不会有任何损失。”*，页面仍可完整阅读。
 
 **Before the pilot · 试点之前**
 

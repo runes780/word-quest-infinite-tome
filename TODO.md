@@ -1,11 +1,27 @@
 # Word Quest TODO（执行清单）
 
-## 2026-12-16 Pedagogy & Mastery V3 — Wave 1（Q01–Q02，分支 `feat/pedagogy-mastery-v3`）
+## 2026-12-16 Pedagogy & Mastery V3 — Wave 1–4（Q01–Q12，分支 `feat/pedagogy-mastery-v3`）
 
-> 逐任务状态以 [`docs/PEDAGOGY_V3/PROGRESS.json`](docs/PEDAGOGY_V3/PROGRESS.json) 为准；以下只记录已落地的工程结果，不宣称任何真实学生成效。
+> 逐任务状态以 [`docs/PEDAGOGY_V3/PROGRESS.json`](docs/PEDAGOGY_V3/PROGRESS.json) 为准；以下只记录已落地的工程结果，不宣称任何真实学生成效。Q01–Q12 工程全部完成；仍开放的是人工/外部门禁（见本节末尾）。
 
 - [x] Q01 跨包记忆回响（24h / 7d）解析器 `retentionProbeResolver.ts` + `learningRunAdapter` 多包测量节点支持；`summarizeOfflineMeasurementCoverage()` 审计出前三章缺失的 13 个离线测量槽位
 - [x] Q02 第 4 章《不规则动词灯笼集市》（`starter-lantern-market`，25 题 = 12 练习 + 13 测量；`make / write / buy / come` 四个变形动词与 `maked / writed / buyed / comed` 陷阱；5 页插图故事 + 5 个离线 SVG 场景）：四章共 84 题 / 20 页，七大目标的 practice / day-1 / day-7 / transfer 离线金印矩阵补全（`complete: true`、`missingSlots: []`）；不变量套件扩至 84 题 × 672 个策略单元格 / 400 次压力会话，四包 500 种子模拟
+- [x] Q03 学习桌“记忆回声已就绪”卡片 `MemoryEchoCard.tsx`（儿童专注与完整模式均可见，双语标明两个阶段与技能，写明不发 AI 请求，一键进入零支架 `delayed-probe`）+ `SRSDashboard.tsx` 改造为记忆回声 + FSRS 复习统一中心（WCAG AA、Escape 与焦点陷阱、减少动效）
+- [x] Q04 取消 60 秒倒计时与自动跳题：`dailyWarmup.ts` 按日期种子确定性生成六题“每日热身与记忆任务”，到期的记忆回声优先；只能由学生自己点“下一题”前进；记忆回声不提供提示，答对记 `delayed-independent`；看过提示的练习题如实记 `supported`；每条记录带已审核题目的目标、题族与 `reviewerStatus`
+- [x] Q05 双语捣蛋鬼档案 `gremlinCasebook.ts` + `MistakeNotebook.tsx`：按已审核题干精确匹配 → 记录自身信号 → `general` 兜底，把每道错题归到对应捣蛋鬼名下，按最新排序，每组附中英双语策略提示；“反击练习”只用已审核题目（先当前章、再全部内置章），零 AI；绝不输出 `Option 1` 占位；回放剥离测量字段（复习不是新证据）
+- [x] Q06 故事页逐句跟读：20 个内联 SVG 场景抽到 `StorySceneArt.tsx`；“逐句跟读本页”逐句高亮朗读，“1× 正常语速 / 0.75× 慢速故事”，逐页“我大声读过了”自检；不计分、不存证据；无语音引擎时按钮置灰并提示“什么都不会失去”（零惩罚）
+- [x] Q07 造包工坊“测量就绪矩阵” `StudioCoverageMatrix.tsx` + `studioCoverage.ts`：全部委托 `summarizeOfflineMeasurementCoverage()`，与解析器审计永不分歧；“本章 / 完整 4 章库”切换、7 × 4 语义表格（键盘可滚动区域）、如实徽章、分章明细与一键“查看该章”；只统计已审核题目，绝不是学生成绩
+- [x] Q08 `gameStore.ts` 拆分（1421 → 410 行）为叶子 `types.ts` + `achievementBridge` / `answerPersistence` / `answerSubmission` / `sessionLifecycle`，严格无环自顶向下，微任务时序精确，导出 100% 对齐
+- [x] Q09 `MissionReport.tsx` 拆分（926 → 275 行）为 `missionReportLogic.ts` + 5 个模块化报告卡，25 个场景下渲染 DOM 字节一致
+- [x] Q10 公开 `/project` 展示页中英双语对齐 V3 事实（四种机制、策略工具包、六只捣蛋鬼、四章 / 84 题 / 28 个离线金印槽位、严格 8 键回执白名单、诚实“概念插画”标注、研究边界），WCAG AA 对比度、44px CTA、减少动效
+- [x] Q11 `pedagogyInvariants.test.ts` 47 → 60 条（57 条 practice → day-1 → day-7 → 金印全程、730 次每日热身队列、六捣蛋鬼分类 + 500 条记录模糊测试、20 页跟读、8 键回执白名单）；`learningRunSimulation.test.ts` 28 → 52 条（四包跨包测量、每包 500 种子）；`gremlinCasebook.ts` 加固损坏的占位 `correctAnswer`
+- [x] Q12 真实浏览器规范 `tests/browser/pedagogy-mastery-v3.spec.ts`（5 条流程，390px，零 AI 请求，每屏全页 axe + 零横向溢出）；规范发现并修复 9 处真实问题（每日热身与复习中心对话框在手机上被固定齿轮遮挡、金印墨色对比度、会话按上下文行而非章节命名、陷阱提示触达不到带选项的记录、捣蛋鬼字符对比度、`/project` 390px 横向滚动、`<ul>` 内非 `<li>` 子元素、语言切换按钮名称缺可见文本），每处均配聚焦单元测试；全量门禁还发现 V2 规范里一处过期断言（造包工坊章节胶囊仍按 3 个计数，Q02 已扩为 4 个；现断言 4 个并点名第 4 章）；文档同步；6 命令发布门禁全绿：lint 0/0 · 140 套件 / 1871 测试 · eval 5 · sim 52 · build 0 警告 · e2e 20（6 个文件，含 5 条 V3 流程）
+
+仍开放的人工/外部门禁（不由自动化测试关闭）：
+
+- [ ] 教师审核：把内置题目从 `system-reviewed` 升为 `educator-approved`
+- [ ] iOS Safari 真机抽查：听音先行与逐句跟读
+- [ ] 经伦理审批（IRB）与家长知情同意的真实学生试点——在此之前不宣称任何实测学习收益
 
 ## 2026-12-09 Pedagogy & Joy V2 — Wave 2 + Wave 3（P10–P18，分支 `feat/pedagogy-joy-v2`）
 

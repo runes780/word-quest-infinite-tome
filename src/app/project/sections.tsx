@@ -296,7 +296,7 @@ export function StrategyPouchSection() {
   }));
 
   return (
-    <section id="strategy-pouch" className="py-20 md:py-28 px-4 sm:px-6 lg:px-8 bg-white">
+    <section id="strategy-pouch" className="py-20 md:py-28 px-4 sm:px-6 lg:px-8 bg-white overflow-x-hidden">
       <div className="max-w-6xl mx-auto">
         <SectionHeader
           eyebrow={t.eyebrow}
@@ -626,12 +626,18 @@ export function GuardianEvidenceSection() {
           <div className="w-full lg:w-1/2 min-w-0">
             <ul className="space-y-4 list-none pl-0">
               {t.features.map((f, i) => (
-                <ScrollReveal key={f} delay={i * 0.08} direction="left">
-                  <li className="flex items-start gap-3">
-                    <CheckCircle className="w-4 h-4 text-slate-600 flex-shrink-0 mt-0.5" aria-hidden="true" />
-                    <span className={`${TEXT_SECONDARY} leading-relaxed text-sm break-words`}>{f}</span>
-                  </li>
-                </ScrollReveal>
+                // Pedagogy V3 (Q10 follow-up, found by the V3 browser spec): the list item must be the <ul>'s
+                // direct child. A reveal wrapper between them (a <div> in either motion mode) is invalid HTML and
+                // axe's serious `list` / `listitem` rules strip the list semantics for screen readers, so the
+                // reveal sits inside the <li> instead.
+                <li key={f}>
+                  <ScrollReveal delay={i * 0.08} direction="left">
+                    <div className="flex items-start gap-3">
+                      <CheckCircle className="w-4 h-4 text-slate-600 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                      <span className={`${TEXT_SECONDARY} leading-relaxed text-sm break-words`}>{f}</span>
+                    </div>
+                  </ScrollReveal>
+                </li>
               ))}
             </ul>
 
