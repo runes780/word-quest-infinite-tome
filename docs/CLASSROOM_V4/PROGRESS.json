@@ -3,7 +3,7 @@
   "branch": "feat/classroom-ecosystem-v4",
   "stackedOn": "feat/pedagogy-mastery-v3",
   "baselineCommit": "e6ee203",
-  "updatedAt": "2026-12-16T13:03:00+08:00",
+  "updatedAt": "2026-12-16T13:32:00+08:00",
   "tasks": [
     {
       "id": "R01",
@@ -25,16 +25,17 @@
       "id": "R03",
       "wave": "W1",
       "title": "Educator sign-off & step-by-step review queue (system-reviewed -> educator-approved)",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Delegating to GLM-5.4."
+      "status": "done",
+      "commit": "af93f82",
+      "notes": "Added educatorSignOff.ts (all 84 starter items verified readyToApprove, zero PII, 3 blocking + 2 advisory checks, strict all-items-approved honesty) and EducatorSignOffModal.tsx wired into EducatorPackStudio (edit revokes approval, full sign-off exports educator-approved pack & custom share bundle). Full Jest 148 suites / 2241 tests + lint + build green."
     },
     {
       "id": "R04",
       "wave": "W2",
       "title": "Anonymous multi-seat local profiles for shared classroom tablets & sibling devices",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     },
     {
       "id": "R05",
