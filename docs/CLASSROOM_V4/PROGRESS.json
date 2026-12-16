@@ -1,0 +1,80 @@
+{
+  "version": "classroom-ecosystem-v4",
+  "branch": "feat/classroom-ecosystem-v4",
+  "stackedOn": "feat/pedagogy-mastery-v3",
+  "baselineCommit": "e6ee203",
+  "updatedAt": "2026-12-16T11:14:00+08:00",
+  "tasks": [
+    {
+      "id": "R01",
+      "wave": "W1",
+      "title": "True Offline-First PWA (manifest, vector icons, safe SW) & Classroom Resilience badge",
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
+    },
+    {
+      "id": "R02",
+      "wave": "W1",
+      "title": "Zero-server compressed pack share link & offline SVG QR code sharing",
+      "status": "pending",
+      "commit": null
+    },
+    {
+      "id": "R03",
+      "wave": "W1",
+      "title": "Educator sign-off & step-by-step review queue (system-reviewed -> educator-approved)",
+      "status": "pending",
+      "commit": null
+    },
+    {
+      "id": "R04",
+      "wave": "W2",
+      "title": "Anonymous multi-seat local profiles for shared classroom tablets & sibling devices",
+      "status": "pending",
+      "commit": null
+    },
+    {
+      "id": "R05",
+      "wave": "W2",
+      "title": "Curriculum ladder Chapters 5 & 6 (Bridge Track) + StorybookShelf track filters",
+      "status": "pending",
+      "commit": null
+    },
+    {
+      "id": "R06",
+      "wave": "W2",
+      "title": "Deterministic zero-key Passage-to-Pack Draft Assistant inside Educator Studio",
+      "status": "pending",
+      "commit": null
+    },
+    {
+      "id": "R07",
+      "wave": "W3",
+      "title": "Longitudinal 4-week mastery trajectory digest & printable 1-page Family Learning Note",
+      "status": "pending",
+      "commit": null
+    },
+    {
+      "id": "R08",
+      "wave": "W3",
+      "title": "Universal accessibility, Reading Comfort mode, keyboard shortcuts & Tailwind dark fix",
+      "status": "pending",
+      "commit": null
+    },
+    {
+      "id": "R09",
+      "wave": "W4",
+      "title": "IRB-ready anonymous cohort export allowlist & synthetic calibration CLI",
+      "status": "pending",
+      "commit": null
+    },
+    {
+      "id": "R10",
+      "wave": "W4",
+      "title": "V4 Playwright E2E flows, privacy audit, docs sync & final 6-command release gate",
+      "status": "pending",
+      "commit": null
+    }
+  ]
+}
