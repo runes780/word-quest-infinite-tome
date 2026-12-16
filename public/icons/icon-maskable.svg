@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="wq-maskable-title">
+  <title id="wq-maskable-title">Word Quest: Infinite Tome — maskable icon: an open storybook beneath a golden lantern</title>
+  <defs>
+    <linearGradient id="wq-night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1e1b4b"/>
+      <stop offset="1" stop-color="#0f172a"/>
+    </linearGradient>
+    <radialGradient id="wq-glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffd98a" stop-opacity="0.95"/>
+      <stop offset="0.6" stop-color="#ffd98a" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ffd98a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="wq-page" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#fef3c7"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Full-bleed night-sky tile (no rounded corners, no transparency: a mask may crop to any shape) -->
+  <rect width="512" height="512" fill="url(#wq-night)"/>
+
+  <!-- Artwork scaled into the maskable safe zone (the central 80% circle) -->
+  <g transform="translate(256 256) scale(0.78) translate(-256 -256)">
+    <!-- Stars -->
+    <path d="M128 122 L130.5 129.5 L138 132 L130.5 134.5 L128 142 L125.5 134.5 L118 132 L125.5 129.5 Z" fill="#e0e7ff"/>
+    <path d="M384 110 L386.5 117.5 L394 120 L386.5 122.5 L384 130 L381.5 122.5 L374 120 L381.5 117.5 Z" fill="#c7d2fe"/>
+    <path d="M92 236 L94 242 L100 244 L94 246 L92 252 L90 246 L84 244 L90 242 Z" fill="#c7d2fe"/>
+    <path d="M420 228 L422 234 L428 236 L422 238 L420 244 L418 238 L412 236 L418 234 Z" fill="#fde68a"/>
+
+    <!-- Lantern glow -->
+    <circle cx="256" cy="162" r="112" fill="url(#wq-glow)"/>
+
+    <!-- Golden lantern -->
+    <circle cx="256" cy="104" r="9" fill="none" stroke="#c8873a" stroke-width="6"/>
+    <rect x="234" y="112" width="44" height="12" rx="4" fill="#c8873a"/>
+    <rect x="222" y="124" width="68" height="64" rx="16" fill="#ffd98a" stroke="#c8873a" stroke-width="7"/>
+    <ellipse cx="256" cy="156" rx="12" ry="17" fill="#fff7ed"/>
+    <ellipse cx="256" cy="160" rx="5" ry="8" fill="#f59e0b"/>
+    <rect x="236" y="188" width="40" height="12" rx="4" fill="#c8873a"/>
+
+    <!-- Spark between lantern and book -->
+    <path d="M256 236 L258.5 243.5 L266 246 L258.5 248.5 L256 256 L253.5 248.5 L246 246 L253.5 243.5 Z" fill="#f5b942"/>
+
+    <!-- Book cover -->
+    <path d="M96 318 L96 438 C154 410 208 410 256 440 C304 410 358 410 416 438 L416 318" fill="#312e81" stroke="#4c1d95" stroke-width="12" stroke-linejoin="round"/>
+
+    <!-- Open pages -->
+    <path d="M104 312 C160 286 212 288 256 316 L256 430 C212 402 160 400 104 426 Z" fill="url(#wq-page)" stroke="#c7d2fe" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M408 312 C352 286 300 288 256 316 L256 430 C300 402 352 400 408 426 Z" fill="url(#wq-page)" stroke="#c7d2fe" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M256 316 L256 430" stroke="#a5b4fc" stroke-width="4" stroke-linecap="round"/>
+
+    <!-- Lines of text -->
+    <path d="M136 334 C170 318 204 318 232 336" fill="none" stroke="#a5b4fc" stroke-width="6" stroke-linecap="round"/>
+    <path d="M136 362 C170 346 204 346 232 364" fill="none" stroke="#a5b4fc" stroke-width="6" stroke-linecap="round"/>
+    <path d="M280 336 C308 318 342 318 376 334" fill="none" stroke="#a5b4fc" stroke-width="6" stroke-linecap="round"/>
+    <path d="M280 364 C308 346 342 346 376 362" fill="none" stroke="#a5b4fc" stroke-width="6" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -45,6 +45,7 @@ import { PracticePlanPanel } from './input/PracticePlanPanel';
 import { PackShortcutsSection } from './input/PackShortcutsSection';
 import { MaterialComposerPanel } from './input/MaterialComposerPanel';
 import { MemoryEchoCard } from './input/MemoryEchoCard';
+import { OfflineStatusBadge } from './offline/OfflineStatusBadge';
 
 // Store blessing effect for the current run (passed to game state)
 let currentBlessingEffect: BlessingEffect | null = null;
@@ -500,6 +501,16 @@ export function InputSection() {
                         onOpenDaily={() => setShowDailyChallenge(true)}
                     />
                 )}
+
+                {/**
+                 * Classroom resilience pill (V4 / R01): one quiet footer line in Kid Focus Mode and Full Mode
+                 * alike. It only reports device state (online, offline-first worker active) so a teacher can
+                 * see at a glance that a tablet will keep working without Wi-Fi; it changes no studio
+                 * control, no AI boundary, and no learning record.
+                 */}
+                <div className="mt-4 flex min-w-0 justify-center" data-testid="offline-status-row">
+                    <OfflineStatusBadge language={language} />
+                </div>
             </div>
 
             {showCodex && codex && (

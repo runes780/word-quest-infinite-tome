@@ -731,6 +731,34 @@ describe('InputSection Kid Focus Mode (calm learner desk)', () => {
         expect(generateQuestionPackMock).not.toHaveBeenCalled();
         expect(setSettingsOpen).not.toHaveBeenCalled();
     });
+
+    test('shows the calm classroom resilience pill in both modes as a quiet footer line that touches nothing', async () => {
+        const view = render(<InputSection />);
+        rerenderForFocusMode = () => view.rerender(<InputSection />);
+
+        // jsdom is online with no service worker, so the honest state is the plain local-first pill.
+        const badge = await screen.findByTestId('offline-status-badge');
+        expect(badge).toHaveAttribute('data-status', 'local-only');
+        expect(badge).toHaveTextContent('Local-First · Zero cloud accounts');
+        expect(badge).toHaveTextContent('纯本地优先 · 无需云端账号');
+        expect(badge.closest('[data-testid="offline-status-row"]')).not.toBeNull();
+        // While online the pill never adds a live region that could compete with the desk's notices.
+        expect(badge.querySelector('[role="status"]')).toBeNull();
+        expect(badge).not.toHaveAttribute('role');
+        // It sits after every studio control, never between them.
+        const composer = screen.getByLabelText('Learning material composer');
+        expect(composer.compareDocumentPosition(badge) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Initialize Mission' })).toBeInTheDocument();
+
+        fireEvent.click(screen.getByTestId('learner-focus-toggle'));
+
+        expect(screen.getByTestId('learner-focus-desk')).toBeInTheDocument();
+        expect(screen.getByTestId('offline-status-badge')).toHaveAttribute('data-status', 'local-only');
+        expect(screen.queryByLabelText('Learning material composer')).not.toBeInTheDocument();
+        expect(setLearnerFocusMode).toHaveBeenCalledTimes(1);
+        expect(startGame).not.toHaveBeenCalled();
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+    });
 });
 
 describe('InputSection Storybook Shelf (P11 / Q02: Chapters 2, 3, and 4 launch with zero AI requests)', () => {

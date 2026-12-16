@@ -113,6 +113,20 @@ The project uses browser-local persistence such as IndexedDB and localStorage. T
 - report exports and screenshots can reveal learning behavior even without a cloud database
 - schema changes must preserve consistency across learning events, FSRS cards, mastery records, history, dashboard summaries, and reports
 
+### Offline-First Service Worker and Cache Storage
+
+Classroom Ecosystem V4 / R01 makes the learner desk installable and reloadable without Wi-Fi. `public/sw.js` is a zero-dependency service worker; every one of its caching rules is mirrored by the pure, unit-tested helpers in `src/lib/offline/pwaPolicy.ts` (`shouldCacheRequest`, `classifyCacheStrategy`), and `pwaPolicy.test.ts` runs the real worker file against a fake Cache Storage so each branch is executed by a test.
+
+Cache Storage holds public application bytes only:
+
+- same-origin `GET` requests for content-hashed Next.js assets (`/_next/static/`), `/icons/`, `/wordquest/`, and `/manifest.webmanifest` are served cache-first and populated from the network
+- the three HTML navigations `/`, `/demo`, and `/project` are served network-first, with the cached copy (or the cached `/demo`) used when the device is offline
+- the cache is versioned (`word-quest-v4-r01`) and stale `word-quest-*` caches are deleted when a new worker activates
+
+The worker never stores, and passes straight through to the browser: any non-`GET` request, any cross-origin request (so every AI provider call to DeepSeek, OpenRouter, OpenAI, or Google, and any third-party URL), any `/api/*` path, any URL whose query keys look like credentials (`apiKey`, `api_key`, `token`, `key`, `secret`, ...), any request or response carrying an `Authorization` header, and any non-OK response. An RSC prefetch or `fetch()` of a page path is never cached as a document. Learner evidence, settings, API keys, backups, receipts, and report exports live in IndexedDB and localStorage and never pass through the worker; a failed or missing optional asset never aborts installation.
+
+Registration happens only from `src/lib/offline/useOfflineReadiness.ts`, only in a real browser that exposes `navigator.serviceWorker`, and only in production builds unless a caller explicitly opts in, so `next dev` HMR and Jest are never touched. The Classroom Resilience pill on the learner desk (`OfflineStatusBadge`) reports device state only — online, worker active, offline — stores nothing, and never changes the AI boundary or any learning record. Cache Storage belongs to the local browser profile like IndexedDB; clearing site data removes it, and nothing in it is private, so nothing in it is encrypted.
+
 ### Evidence Expedition Snapshot
 
 The experimental run map uses `word-quest-learning-run`, a separate versioned localStorage snapshot:
