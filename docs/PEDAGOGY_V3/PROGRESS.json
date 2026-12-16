@@ -3,7 +3,7 @@
   "branch": "feat/pedagogy-mastery-v3",
   "stackedOn": "feat/pedagogy-joy-v2",
   "baselineCommit": "5499810",
-  "updatedAt": "2026-12-16T07:59:00+08:00",
+  "updatedAt": "2026-12-16T11:12:00+08:00",
   "tasks": [
     {
       "id": "Q01",
@@ -97,9 +97,9 @@
       "id": "Q12",
       "wave": "W4",
       "title": "V3 Playwright E2E flows, docs sync & final 6-command release gate",
-      "status": "paused_quota",
-      "commit": null,
-      "notes": "GLM-5.4 hit 5h rate limit (429 code 1308, resets 2026-12-16 10:06:13 +08:00). Preserved valid working-tree files: 4 real E2E-discovered fixes with 61/61 passing unit tests (DailyChallenge, SRSDashboard, StoryCodexModal, battleInterfaceLogic) + tests/browser/pedagogy-mastery-v3.spec.ts (just needed a Flow 3 monolingual group-heading assertion fix). Remaining: finish pedagogy-mastery-v3.spec.ts, sync docs (README/ROADMAP/TODO/CHANGELOG/TEACHER_PILOT_HANDBOOK), run full 6-command release gate, seal V3, and begin Stage B V4 (feat/classroom-ecosystem-v4, R01-R10). Auto-resume scheduled for 2026-12-16T10:08:00+08:00."
+      "status": "done",
+      "commit": "f66545f",
+      "notes": "Added tests/browser/pedagogy-mastery-v3.spec.ts (5 flows, 390px, zero AI, full-page axe, 10/10 repeat-each=2), fixed 9 real E2E/axe bugs + stale V2 3->4 chapter assertion, synced README/ROADMAP/TODO/CHANGELOG/TEACHER_PILOT_HANDBOOK. Final 6-command gate: lint 0/0, jest 140 suites / 1871 tests, eval 5, sim 52, build 0 warnings, e2e 20/20 passed."
     }
   ]
 }
