@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Bug, Download, Ear, EyeOff, FileCheck2, Pencil, Printer, Puzzle, Search, ShieldCheck, Wrench } from 'lucide-react';
+import { Bug, ClipboardCheck, Download, Ear, EyeOff, FileCheck2, Pencil, Printer, Puzzle, Search, ShieldCheck, Wrench } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { translations } from '@/lib/translations';
 import {
@@ -13,6 +13,8 @@ import {
     type ReviewedUnitPack,
     type UnitPackItem
 } from '@/lib/data/unitPack';
+import type { ContentReviewerStatus } from '@/lib/data/learningEvidenceContract';
+import { applyEducatorSignOffToItems, summarizePackSignOff } from '@/lib/data/educatorSignOff';
 import { GOLDEN_UNIT_PACK, GOLDEN_UNIT_PACK_ID } from '@/lib/data/goldenUnitPack';
 import { STARTER_UNIT_PACKS, getStarterPackMeta } from '@/lib/data/starterUnitPacks';
 import { getStoryChapterForPack } from '@/lib/data/storyChapter';
@@ -22,6 +24,7 @@ import { StudioItemEditor } from './StudioItemEditor';
 import { PrintableWorksheetModal } from './PrintableWorksheetModal';
 import { PackSharePanel } from './PackSharePanel';
 import { StudioCoverageMatrix } from './StudioCoverageMatrix';
+import { EducatorSignOffModal } from './EducatorSignOffModal';
 import { getContentReviewQueue, isMeasurementApproved } from '@/lib/data/contentReview';
 import { gremlinForObjective, gremlinName, type GremlinProfile } from '@/lib/data/gremlins';
 import { objectiveTitle } from '@/lib/data/learningObjectives';
@@ -152,6 +155,15 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
     const [editingKey, setEditingKey] = useState<string | null>(null);
     const [worksheetOpen, setWorksheetOpen] = useState(false);
     const printButtonRef = useRef<HTMLButtonElement | null>(null);
+    // Educator sign-off (V4 / R03): the keys the educator explicitly approved in the review queue. A pack is
+    // stamped `educator-approved` only when every enabled item is in this set; nothing is ever auto-stamped.
+    // Approvals belong to the current chapter or source and are cleared with them, and a saved edit to an
+    // approved item removes it again so the new text is reviewed before it can be re-approved.
+    const [approvedKeys, setApprovedKeys] = useState<Set<string>>(() => new Set());
+    const [signOffOpen, setSignOffOpen] = useState(false);
+    const signOffButtonRef = useRef<HTMLButtonElement | null>(null);
+    // The item the sign-off queue handed to the editor; focused once the inline editor has mounted.
+    const pendingEditFocusRef = useRef<string | null>(null);
 
     // Local approved questions are read lazily and never leave the device.
     useEffect(() => {
@@ -195,6 +207,16 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
     const enabledItems = useMemo(() => activeItems.filter((entry) => !disabledKeys.has(entry.key)), [activeItems, disabledKeys]);
     // The Measurement Readiness Matrix (V3 / Q07) audits exactly what an export would carry.
     const selectedItems = useMemo<UnitPackItem[]>(() => enabledItems.map((entry) => entry.item), [enabledItems]);
+    // Educator sign-off over the enabled items (V4 / R03): a live count, and the items exactly as an export
+    // carries them (approved items stamped `educator-approved`, every other status untouched).
+    const signOffSummary = useMemo(
+        () => summarizePackSignOff(selectedItems, approvedKeys, (_item, index) => enabledItems[index].key),
+        [selectedItems, enabledItems, approvedKeys]
+    );
+    const exportItems = useMemo<UnitPackItem[]>(() => applyEducatorSignOffToItems(enabledItems, approvedKeys), [enabledItems, approvedKeys]);
+    // Honesty rule: only a fully approved selection exports as `educator-approved`. Anything else stays
+    // `educator-edited`, because the educator assembled this selection and has not vouched for every item.
+    const exportReviewerStatus: ContentReviewerStatus = signOffSummary.allApproved ? 'educator-approved' : 'educator-edited';
     // A built-in chapter is edited in place, so its chapter id names the draft; a custom pack (approved
     // questions) is identified by the slug its export would carry and sits beside the library.
     const coveragePackId = source === 'golden' ? starterPack.packId : slugifyPackId(title);
@@ -212,7 +234,7 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
         [title, titleZh, gradeBand, enabledItems, source, starterPack, language]
     );
 
-    /** Switching chapters is a fresh start: the new pack's own metadata, no stale toggles, edits, or build. */
+    /** Switching chapters is a fresh start: the new pack's own metadata, no stale toggles, edits, approvals, or build. */
     const selectStarterPack = (pack: ReviewedUnitPack) => {
         setStarterPack(pack);
         setTitle(pack.title);
@@ -221,24 +243,29 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
         setDisabledKeys(new Set());
         setItemEdits({});
         setEditingKey(null);
+        setApprovedKeys(new Set());
+        setSignOffOpen(false);
         setBuild(null);
     };
 
     // Zero-server share (V4 / R02): the pack a share link carries, derived live from the selection. An
     // untouched built-in chapter — or any subset of its unedited items with the chapter's own title — is the
     // built-in chapter itself, so its link is a tiny `b:` reference and a crisp QR code. Anything edited
-    // (a title change, a saved item edit, approved questions) is exactly the pack the download would build.
+    // (a title change, a saved item edit, an approval, approved questions) is exactly the pack the download
+    // would build: an approval upgrades an item's status, so a signed-off chapter is no longer the built-in
+    // one and must travel as its own bundle instead of a reference that would restore `system-reviewed`.
     const shareCopy = copy.share;
     const shareState = useMemo<{ pack: ReviewedUnitPack } | { message: string }>(() => {
-        const items = enabledItems.map((entry) => entry.item);
+        const items = exportItems;
         const chapterUntouched = source === 'golden'
             && title.trim() === starterPack.title
             && (titleZh.trim() || undefined) === (starterPack.titleZh ?? undefined)
             && (gradeBand.trim() || undefined) === (starterPack.gradeBand ?? undefined)
-            && !enabledItems.some((entry) => editedItem(itemEdits, entry.key) !== undefined);
+            && !enabledItems.some((entry) => editedItem(itemEdits, entry.key) !== undefined)
+            && signOffSummary.approvedCount === 0;
         if (chapterUntouched) {
             return items.length >= MIN_PACK_ITEMS
-                ? { pack: { ...starterPack, items } }
+                ? { pack: { ...starterPack, items: selectedItems } }
                 : { message: shareCopy.notReadyTooFew };
         }
         try {
@@ -248,7 +275,7 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                     title: title.trim() || 'Untitled pack',
                     titleZh: titleZh.trim() || undefined,
                     gradeBand: gradeBand.trim() || undefined,
-                    reviewerStatus: 'educator-edited',
+                    reviewerStatus: exportReviewerStatus,
                     items
                 })
             };
@@ -259,7 +286,7 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
             }
             throw error;
         }
-    }, [enabledItems, itemEdits, source, starterPack, title, titleZh, gradeBand, shareCopy]);
+    }, [exportItems, selectedItems, enabledItems, itemEdits, signOffSummary, source, starterPack, title, titleZh, gradeBand, exportReviewerStatus, shareCopy]);
     // The printed sheet carries the QR stamp only when a classroom camera can read it.
     const worksheetShareUrl = useMemo<string | null>(() => {
         if (!("pack" in shareState)) return null;
@@ -286,9 +313,15 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
         document.getElementById(`studio-edit-${itemId}`)?.focus();
     }, []);
 
-    /** Saves an editor draft against the item the editor was opened on, so an authored `causeTag` survives a later edit. */
+    /** Saves an editor draft against the item the editor was opened on, so an authored `causeTag` survives a later edit. A saved edit always withdraws that item's sign-off: the new text must be read and approved again. */
     const saveItemEdit = (entry: StudioItem, draft: StudioItemDraft) => {
         setItemEdits((previous) => ({ ...previous, [entry.key]: applyStudioItemDraft(entry.item, draft) }));
+        setApprovedKeys((previous) => {
+            if (!previous.has(entry.key)) return previous;
+            const next = new Set(previous);
+            next.delete(entry.key);
+            return next;
+        });
         setBuild(null);
         closeEditor(entry.item.id);
     };
@@ -297,6 +330,51 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
         setWorksheetOpen(false);
         printButtonRef.current?.focus();
     }, []);
+
+    // --- Educator sign-off (V4 / R03) ---------------------------------------------------------
+
+    /** Approving or revoking changes what an export would carry, so a stale build is dropped. */
+    const approveKey = (key: string) => {
+        setApprovedKeys((previous) => {
+            if (previous.has(key)) return previous;
+            const next = new Set(previous);
+            next.add(key);
+            return next;
+        });
+        setBuild(null);
+    };
+
+    const revokeKey = (key: string) => {
+        setApprovedKeys((previous) => {
+            if (!previous.has(key)) return previous;
+            const next = new Set(previous);
+            next.delete(key);
+            return next;
+        });
+        setBuild(null);
+    };
+
+    /** Closes the queue and hands focus back to the button that opened it (the focused control inside is about to unmount). */
+    const closeSignOff = useCallback(() => {
+        setSignOffOpen(false);
+        signOffButtonRef.current?.focus();
+    }, []);
+
+    /** The queue's Edit hand-off: close the queue and open the inline editor on that exact item. */
+    const editFromSignOff = (key: string, item: UnitPackItem) => {
+        pendingEditFocusRef.current = item.id;
+        setSignOffOpen(false);
+        setEditingKey(key);
+        setBuild(null);
+    };
+
+    // Once the editor the queue asked for has mounted, focus its Edit button (which scrolls the row into view).
+    useEffect(() => {
+        const itemId = pendingEditFocusRef.current;
+        if (!editingKey || !itemId) return;
+        pendingEditFocusRef.current = null;
+        document.getElementById(`studio-edit-${itemId}`)?.focus();
+    }, [editingKey]);
 
     const toggleKey = (key: string) => {
         setDisabledKeys((previous) => {
@@ -309,14 +387,14 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
     };
 
     const handleBuild = () => {
-        const items = enabledItems.map((entry) => entry.item);
+        const items = exportItems;
         try {
             const pack = buildReviewedUnitPack({
                 packId: slugifyPackId(title),
                 title: title.trim() || 'Untitled pack',
                 titleZh: titleZh.trim() || undefined,
                 gradeBand: gradeBand.trim() || undefined,
-                reviewerStatus: 'educator-edited',
+                reviewerStatus: exportReviewerStatus,
                 items
             });
             const json = serializeUnitPack(pack);
@@ -333,6 +411,17 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
 
     const gremlinFor = (item: UnitPackItem): GremlinProfile | undefined => gremlinForObjective(item.learningObjectiveId);
 
+    const signOffCopy = copy.signOff;
+    const signOffButtonLabel = signOffSummary.allApproved
+        ? fillCopy(signOffCopy.openComplete, { total: String(signOffSummary.total) })
+        : fillCopy(signOffCopy.openProgress, { approved: String(signOffSummary.approvedCount), total: String(signOffSummary.total) });
+    const signOffState = enabledItems.length === 0 ? 'empty' : signOffSummary.allApproved ? 'complete' : signOffSummary.approvedCount > 0 ? 'partial' : 'pending';
+    const signOffStatusText = signOffState === 'complete'
+        ? fillCopy(signOffCopy.statusComplete, { total: String(signOffSummary.total) })
+        : signOffState === 'empty'
+            ? signOffCopy.statusEmpty
+            : fillCopy(signOffCopy.statusPartial, { remaining: String(signOffSummary.remainingCount), total: String(signOffSummary.total) });
+
     return (
         <section className="space-y-4" aria-labelledby={`${titleInputId}-heading`} data-testid="educator-pack-studio">
             <div>
@@ -348,7 +437,7 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                     <button
                         key={value}
                         type="button"
-                        onClick={() => { setSource(value); setBuild(null); setEditingKey(null); }}
+                        onClick={() => { setSource(value); setBuild(null); setEditingKey(null); setApprovedKeys(new Set()); setSignOffOpen(false); }}
                         aria-pressed={source === value}
                         className={cn(
                             'inline-flex min-h-[44px] items-center gap-2 rounded-xl border-2 px-4 py-2 text-sm font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
@@ -451,6 +540,7 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                     const gremlin = gremlinFor(entry.item);
                     const editing = editingKey === entry.key;
                     const edited = editedItem(itemEdits, entry.key) !== undefined;
+                    const approved = approvedKeys.has(entry.key);
                     return (
                         <li key={entry.key}>
                             {/* The Edit control sits beside the checkbox label, never inside it, so clicking Edit cannot toggle the item. */}
@@ -473,6 +563,17 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                                     />
                                     <div className="min-w-0 flex-1">
                                         <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-black uppercase tracking-wide">
+                                            {/* Sign-off pill (V4 / R03): what the educator has vouched for in this studio, honest per row. */}
+                                            <span
+                                                data-testid={`studio-signoff-pill-${entry.item.id}`}
+                                                data-state={approved ? 'approved' : 'pending'}
+                                                className={cn(
+                                                    'rounded-full border px-2 py-0.5',
+                                                    approved ? 'border-emerald-600/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border-border bg-background/70 text-slate-600 dark:text-foreground/80'
+                                                )}
+                                            >
+                                                {approved ? signOffCopy.approvedBadge : signOffCopy.needsReviewBadge}
+                                            </span>
                                             <span className="rounded-full border border-border bg-background/70 px-2 py-0.5">{objectiveTitle(entry.item.learningObjectiveId, language)}</span>
                                             <span className={cn('inline-flex items-center gap-1 rounded-full border px-2 py-0.5', kindCopy ? 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300' : 'border-border bg-background/70 text-slate-600')}>
                                                 <KindIcon className="h-3 w-3" aria-hidden="true" />
@@ -532,6 +633,41 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                     );
                 })}
             </ul>
+
+            {/* Educator Sign-Off (V4 / R03): the one human gate before a classroom pilot, inside the studio. The button opens a
+                step-by-step queue over exactly the enabled items; the pill reports honestly what an export will carry. Nothing
+                here reads or stores a teacher's identity — an approval is an anonymous workflow stamp — and it is marked
+                export-private like the rest of the educator controls. */}
+            <div className="rounded-2xl border border-border bg-background/70 p-3" data-export-private="true" data-testid="studio-signoff">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 id={`${titleInputId}-signoff`} className="text-xs font-black uppercase tracking-wide text-primary">{signOffCopy.title}</h3>
+                    <span
+                        data-testid="studio-signoff-status"
+                        data-state={signOffState}
+                        className={cn(
+                            'rounded-full border px-2 py-0.5 text-[11px] font-black uppercase tracking-wide',
+                            signOffState === 'complete' && 'border-emerald-600/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+                            signOffState === 'partial' && 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200',
+                            (signOffState === 'pending' || signOffState === 'empty') && 'border-border bg-background/70 text-slate-600 dark:text-foreground/80'
+                        )}
+                    >
+                        {signOffStatusText}
+                    </span>
+                </div>
+                <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-foreground/80">{signOffCopy.explainer}</p>
+                <button
+                    ref={signOffButtonRef}
+                    type="button"
+                    onClick={() => setSignOffOpen(true)}
+                    disabled={enabledItems.length === 0}
+                    aria-haspopup="dialog"
+                    data-testid="open-signoff-queue"
+                    className="mt-2 inline-flex min-h-[44px] items-center gap-2 rounded-xl border-2 border-border bg-background px-4 py-2 text-sm font-black text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                    <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                    {signOffButtonLabel}
+                </button>
+            </div>
 
             {/* Measurement Readiness Matrix (V3 / Q07): live per-objective slot counts for the selection above, and the
                 full four-chapter library with this chapter's edits in place. Pure counts of reviewed items; nothing here reads
@@ -631,6 +767,20 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
 
             {worksheetOpen && (
                 <PrintableWorksheetModal worksheet={worksheet} onClose={closeWorksheet} t={t} language={language} shareUrl={worksheetShareUrl} />
+            )}
+
+            {signOffOpen && (
+                <EducatorSignOffModal
+                    items={enabledItems}
+                    approvedKeys={approvedKeys}
+                    onApprove={approveKey}
+                    onRevoke={revokeKey}
+                    onEdit={editFromSignOff}
+                    onClose={closeSignOff}
+                    returnFocusTo={signOffButtonRef}
+                    t={t}
+                    language={language}
+                />
             )}
         </section>
     );

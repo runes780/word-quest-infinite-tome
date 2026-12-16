@@ -58,19 +58,27 @@ Every built-in item passes automated checks (no answer printed in a grammar stem
   - 红色的 **保存前请修正** 提示表示暂时不能保存——例如语法题干直接印出了答案。修正之前什么都不会保存。
   - 琥珀色的 **备注** 只是提醒；**保存编辑** 仍可点击。
 
-### Step 4 · Promote the status · 提升审核状态
+### Step 4 · Approve each item in the sign-off queue · 在签字确认队列中逐题通过
 
-- **EN** — In the same editor, under **Review status**, choose **Educator approved** for every item you have read and would use, then tap **Save Edit**. The row's status pill then reads `educator-approved` and an **Edited** badge appears beside it. Meanings: *System reviewed* = machine-checked only; *Educator edited* = you changed it; *Educator approved* = you read it and vouch for it. Reading a chapter and setting its statuses takes about 10 minutes.
-- **中文** — 在同一个编辑器里的 **审核状态** 中，把你读过并且愿意使用的题目选为 **教师已通过**，然后点击 **保存编辑**。该行的状态标签会变为 `educator-approved`，旁边出现 **已编辑** 标记。含义：*系统已审* = 仅通过机器检查；*教师已修改* = 你改过；*教师已通过* = 你读过并为其背书。读完一章并设置状态大约需要 10 分钟。
+- **EN** — Tap **Sign-Off: 0 / 23 approved** under the item list. The **Educator Sign-Off Queue** opens one item at a time: the full stem, every option with the **Answer key** marked, the hint, the explanation, the bilingual coaching for each wrong option, and five **Automatic quality checks** (the stem does not print the answer, the hint does not give it away, every wrong option has bilingual coaching, a Gremlin is attached, and a Memory Echo or Transfer item is a valid independent measurement). Read the item, then tap **Approve This Item**; the queue moves on to the next item still waiting. **Edit This Item** opens the inline editor on that item, and a saved edit clears its approval so the new text is reviewed again. A red **Blocks approval** row (a stem or hint that prints the answer, or a broken measurement item) disables Approve until the item is fixed; an amber **Advisory** never blocks. Each row's pill reads **Needs Review** or **Approved**. Approvals are anonymous local workflow stamps: no name, email, school, or device detail is stored or exported, and the checks support — never replace — your judgment.
+  - **Honesty rule:** the exported pack is stamped `educator-approved` only when **every** selected item carries your approval (the button then reads **All 23 educator-approved ✓**). With even one item unapproved the pack stays `educator-edited`. There is no "approve all" button, and nothing is stamped for you.
+  - Meanings: *System reviewed* = machine-checked only; *Educator edited* = you changed it; *Educator approved* = you read it and vouch for it. Reading a chapter and approving its items takes about 10 minutes.
+  - You can still choose **Review status → Educator approved** inside the inline editor for a single item; that marks the *item*, while the queue is what signs off the *pack*.
+- **中文** — 点击题目列表下方的 **签字确认：0 / 23 已通过**。**教师签字确认队列** 会一次展示一题：完整题干、标有 **答案** 的全部选项、提示、解析、每个错误选项的双语辅导，以及五项 **自动质量检查**（题干没有印出答案、提示没有泄露答案、每个错误选项都有双语辅导、已挂载捣蛋鬼、记忆回声 / 迁移题是有效的独立测量）。读完题目后点击 **通过此题**，队列会跳到下一道待审核的题。**编辑此题** 会在工坊里打开该题的编辑器；保存修改会清除它的通过状态，新文本需要重新审核。红色的 **阻止通过** 行（题干或提示印出了答案，或测量题无效）会让“通过”按钮保持不可用，直到修正；琥珀色的 **提醒** 永远不会阻止通过。每一行的标签显示 **待审核** 或 **已通过**。通过标记是匿名的本地工作流印章：不会保存或导出姓名、邮箱、学校或设备信息；自动检查只是辅助，绝不替代你的判断。
+  - **诚实规则：** 只有当**每一道**已选题目都获得你的通过，导出的课时包才会标记为 `educator-approved`（此时按钮显示 **全部 23 题教师已通过 ✓**）。只要还有一题未通过，课时包就保持 `educator-edited`。没有“全部通过”按钮，也不会有任何题目被自动盖章。
+  - 含义：*系统已审* = 仅通过机器检查；*教师已修改* = 你改过；*教师已通过* = 你读过并为其背书。读完一章并通过它的题目大约需要 10 分钟。
+  - 你仍然可以在编辑器里把单题的 **审核状态** 选为 **教师已通过**；那标记的是*这道题*，而签字确认队列决定的是*整个课时包*。
 
 ### Step 5 · Export the `.wqpack.json` · 导出 `.wqpack.json`
 
 - **EN** — Tap **Build & download .wqpack.json**. A file such as `lost-clockwork-library-past-tense-story-clues.wqpack.json` downloads; it contains lesson content only. Share it by AirDrop, USB or your class portal, and learners tap **Import Unit Pack (.wqpack.json)** on their home desk. Repeat for Chapters 2 to 4.
+  - The file's top-level `reviewerStatus` is honest: `educator-approved` only if you approved every selected item in Step 4, otherwise `educator-edited`. The share link follows the same rule, so a fully approved chapter is shared as its own bundle instead of the built-in chapter reference.
   - If you changed nothing, you can skip the files: every device already has the four chapters.
-  - Edits live in the studio until you download, and switching chapters clears them — download before you move on.
+  - Edits and approvals live in the studio until you download, and switching chapters clears them — download before you move on.
 - **中文** — 点击 **生成并下载 .wqpack.json**。会下载一个如 `lost-clockwork-library-past-tense-story-clues.wqpack.json` 的文件，里面只有课时内容。通过 AirDrop、U 盘或班级平台分享，学生在首页点击 **导入单元包 (.wqpack.json)**。第 2–4 章重复同样的步骤。
+  - 文件顶层的 `reviewerStatus` 是诚实的：只有当你在第 4 步中通过了每一道已选题目才是 `educator-approved`，否则是 `educator-edited`。分享链接遵循同样的规则，因此全部通过的章节会作为独立包分享，而不是内置章节引用。
   - 如果你什么都没改，可以跳过文件：每台设备都已内置这四章。
-  - 修改只保留在造包工坊里，直到你下载；切换章节会清空修改——请先下载再切换。
+  - 修改和通过状态只保留在造包工坊里，直到你下载；切换章节会清空它们——请先下载再切换。
 
 ### Step 5b · Share by QR code or link (no server) · 用二维码或链接分享（无需服务器）
 

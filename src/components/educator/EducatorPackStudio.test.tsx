@@ -1068,4 +1068,317 @@ describe('EducatorPackStudio', () => {
             expect(screen.getByTestId('pack-share-privacy')).toHaveTextContent('绝不会发送给任何服务器');
         });
     });
+
+    describe('Educator Sign-Off queue (V4 / R03)', () => {
+        const ITEM_IDS = GOLDEN_UNIT_PACK.items.map((item) => item.id);
+        const queueButton = () => screen.getByTestId('open-signoff-queue');
+        const statusPill = () => screen.getByTestId('studio-signoff-status');
+        const pillFor = (itemId: string) => screen.getByTestId(`studio-signoff-pill-${itemId}`);
+        const approve = () => fireEvent.click(screen.getByTestId('signoff-approve-item'));
+        const approveAll = () => GOLDEN_UNIT_PACK.items.forEach(() => approve());
+        const buildPack = async () => {
+            fireEvent.click(screen.getByTestId('studio-download'));
+            await screen.findByTestId('studio-build-ready');
+            return parseUnitPackJson(buildJsonFromTextarea());
+        };
+
+        test('offers a calm 44px sign-off button with a live progress badge, an honest status pill, and a Needs Review pill on every row', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+
+            // Nothing is approved yet, and the studio says so in as many words: no auto-stamping anywhere.
+            expect(screen.getByTestId('studio-signoff')).toHaveAttribute('data-export-private', 'true');
+            expect(queueButton()).toHaveClass('min-h-[44px]');
+            expect(queueButton()).toHaveAttribute('aria-haspopup', 'dialog');
+            expect(queueButton()).toHaveTextContent('Sign-Off: 0 / 23 approved');
+            expect(statusPill()).toHaveAttribute('data-state', 'pending');
+            expect(statusPill()).toHaveTextContent('23 of 23 items still need your review · exports stay below educator-approved');
+            ITEM_IDS.forEach((itemId) => {
+                expect(pillFor(itemId)).toHaveAttribute('data-state', 'pending');
+                expect(pillFor(itemId)).toHaveTextContent('Needs Review');
+            });
+            expect(screen.getAllByTestId(/^studio-signoff-pill-/)).toHaveLength(GOLDEN_UNIT_PACK_ITEM_COUNT);
+            expect(screen.queryByRole('button', { name: /approve all/i })).not.toBeInTheDocument();
+
+            // The new pills never collide with the selectors the existing flows and specs rely on.
+            expect(screen.getAllByTestId(/^studio-item-/)).toHaveLength(GOLDEN_UNIT_PACK_ITEM_COUNT);
+            expect(screen.getAllByTestId(/^studio-gremlin-/)).toHaveLength(GOLDEN_UNIT_PACK_ITEM_COUNT);
+
+            // Without a selection there is nothing to sign off: the button is disabled and the pill says why.
+            fireEvent.click(screen.getByText('Clear all'));
+            expect(queueButton()).toBeDisabled();
+            expect(statusPill()).toHaveAttribute('data-state', 'empty');
+            expect(statusPill()).toHaveTextContent('Select at least one item to start the sign-off queue');
+            fireEvent.click(screen.getByText('Select all'));
+            expect(queueButton()).toBeEnabled();
+            expect(statusPill()).toHaveAttribute('data-state', 'pending');
+        });
+
+        test('opens the queue as a modal dialog over the studio and approves items one at a time, updating the live badge behind it', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+
+            fireEvent.click(queueButton());
+            const dialog = screen.getByRole('dialog', { name: 'Educator Sign-Off Queue' });
+            expect(dialog).toHaveAttribute('aria-modal', 'true');
+            expect(screen.getByTestId('signoff-close')).toHaveFocus();
+            expect(screen.getByTestId('signoff-position')).toHaveTextContent('Item 1 of 23');
+            expect(screen.getByTestId('signoff-item')).toHaveAttribute('data-item-id', ITEM_IDS[0]);
+            expect(screen.getByTestId('signoff-stem')).toHaveTextContent(GOLDEN_UNIT_PACK.items[0].question);
+            // The queue steps through exactly the enabled items, so a toggled-off item is never asked about.
+            expect(within(dialog).getAllByRole('listitem').length).toBeGreaterThan(0);
+
+            approve();
+            expect(screen.getByTestId('signoff-position')).toHaveTextContent('Item 2 of 23');
+            expect(screen.getByTestId('signoff-item')).toHaveAttribute('data-item-id', ITEM_IDS[1]);
+            expect(queueButton()).toHaveTextContent('Sign-Off: 1 / 23 approved');
+            expect(pillFor(ITEM_IDS[0])).toHaveAttribute('data-state', 'approved');
+            expect(pillFor(ITEM_IDS[0])).toHaveTextContent('Approved');
+            expect(pillFor(ITEM_IDS[1])).toHaveAttribute('data-state', 'pending');
+            expect(statusPill()).toHaveAttribute('data-state', 'partial');
+            expect(statusPill()).toHaveTextContent('22 of 23 items still need your review · exports stay below educator-approved');
+            // Any approval is an edit to what an export carries, so a stale build is dropped.
+            expect(screen.queryByTestId('studio-build-ready')).not.toBeInTheDocument();
+
+            // Escape closes and hands focus back to the button that opened the queue; reopening resumes at the first item still waiting.
+            fireEvent.keyDown(window, { key: 'Escape' });
+            expect(screen.queryByTestId('signoff-modal')).not.toBeInTheDocument();
+            expect(queueButton()).toHaveFocus();
+            fireEvent.click(queueButton());
+            expect(screen.getByTestId('signoff-position')).toHaveTextContent('Item 2 of 23');
+            fireEvent.click(screen.getByTestId('signoff-close'));
+            expect(screen.queryByTestId('signoff-modal')).not.toBeInTheDocument();
+            expect(queueButton()).toHaveFocus();
+        });
+
+        test('a partial approval keeps the export honest: an educator-edited pack with only the approved items stamped, in the download and the share link alike', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+
+            fireEvent.click(queueButton());
+            approve();
+            approve();
+            fireEvent.keyDown(window, { key: 'Escape' });
+            expect(queueButton()).toHaveTextContent('Sign-Off: 2 / 23 approved');
+
+            // Download: the two approved items carry the stamp, the other 21 keep their reviewed status, and the pack is NOT educator-approved.
+            const parsed = await buildPack();
+            expect(parsed.valid).toBe(true);
+            expect(parsed.pack?.reviewerStatus).toBe('educator-edited');
+            expect(parsed.pack?.items).toHaveLength(GOLDEN_UNIT_PACK_ITEM_COUNT);
+            const statusById = new Map(parsed.pack?.items.map((item) => [item.id, item.reviewerStatus]));
+            ITEM_IDS.forEach((itemId, index) => expect(statusById.get(itemId)).toBe(index < 2 ? 'educator-approved' : 'system-reviewed'));
+            expect(buildJsonFromTextarea()).not.toMatch(/teacherName|emailAddress|schoolName|apiKey/);
+
+            // Share link: the pack is no longer the built-in chapter, so the panel drops the reference for an honest custom bundle.
+            expect(screen.getByTestId('pack-share-panel')).toHaveAttribute('data-encoding', 'custom');
+            const decoded = decodePackShareHash((screen.getByTestId('share-link-input') as HTMLInputElement).value);
+            expect(decoded.valid).toBe(true);
+            if (decoded.valid) {
+                expect(decoded.source).toBe('custom');
+                expect(decoded.pack.reviewerStatus).toBe('educator-edited');
+                expect(decoded.pack.items.filter((item) => item.reviewerStatus === 'educator-approved').map((item) => item.id)).toEqual(ITEM_IDS.slice(0, 2));
+                expect(decoded.pack.items.slice(2).every((item) => item.reviewerStatus === 'system-reviewed')).toBe(true);
+            }
+        });
+
+        test('approving every enabled item stamps the export educator-approved — the download, the playtest pack, and the share link alike', async () => {
+            const onLaunchSession = jest.fn();
+            render(<EducatorPackStudio t={translations.en} onLaunchSession={onLaunchSession} />);
+            await screen.findByTestId('studio-items');
+
+            fireEvent.click(queueButton());
+            approveAll();
+            // The last approval stays on its item and the queue announces the finished state.
+            expect(screen.getByTestId('signoff-position')).toHaveTextContent('Item 23 of 23');
+            expect(screen.getByTestId('signoff-all-approved')).toHaveTextContent('Every selected item is approved');
+            expect(screen.queryByTestId('signoff-approve-item')).not.toBeInTheDocument();
+            expect(screen.getByTestId('signoff-revoke-item')).toBeInTheDocument();
+            expect(queueButton()).toHaveTextContent('All 23 educator-approved ✓');
+            expect(statusPill()).toHaveAttribute('data-state', 'complete');
+            expect(statusPill()).toHaveTextContent('All 23 educator-approved ✓ · exports are stamped educator-approved');
+            ITEM_IDS.forEach((itemId) => expect(pillFor(itemId)).toHaveTextContent('Approved'));
+            fireEvent.keyDown(window, { key: 'Escape' });
+            expect(screen.queryByTestId('signoff-modal')).not.toBeInTheDocument();
+
+            // Download: every item and the pack itself are educator-approved, and the pack still validates.
+            const parsed = await buildPack();
+            expect(parsed.valid).toBe(true);
+            expect(parsed.quarantined).toEqual([]);
+            expect(parsed.pack?.reviewerStatus).toBe('educator-approved');
+            expect(parsed.pack?.items.every((item) => item.reviewerStatus === 'educator-approved')).toBe(true);
+            expect(buildJsonFromTextarea()).not.toMatch(/teacherName|emailAddress|schoolName|apiKey/);
+
+            // Playtest launches the very pack that was signed off.
+            fireEvent.click(screen.getByRole('button', { name: /Play the Golden Storybook Pack/i }));
+            expect(onLaunchSession).toHaveBeenCalledWith(expect.objectContaining({
+                reviewerStatus: 'educator-approved',
+                items: expect.arrayContaining(ITEM_IDS.map((id) => expect.objectContaining({ id, reviewerStatus: 'educator-approved' })))
+            }));
+
+            // Share link: a signed-off chapter is not the built-in one any more, so it travels as its own bundle that carries the upgrade.
+            expect(screen.getByTestId('pack-share-panel')).toHaveAttribute('data-encoding', 'custom');
+            const decoded = decodePackShareHash((screen.getByTestId('share-link-input') as HTMLInputElement).value);
+            expect(decoded.valid).toBe(true);
+            if (decoded.valid) {
+                expect(decoded.pack.packId).toBe('lost-clockwork-library-past-tense-story-clues');
+                expect(decoded.pack.reviewerStatus).toBe('educator-approved');
+                expect(decoded.pack.items).toHaveLength(GOLDEN_UNIT_PACK_ITEM_COUNT);
+                expect(decoded.pack.items.every((item) => item.reviewerStatus === 'educator-approved')).toBe(true);
+            }
+
+            // Revoking one item drops the pack back below educator-approved at once.
+            fireEvent.click(queueButton());
+            fireEvent.click(screen.getByTestId('signoff-revoke-item'));
+            fireEvent.keyDown(window, { key: 'Escape' });
+            expect(queueButton()).toHaveTextContent('Sign-Off: 22 / 23 approved');
+            expect(statusPill()).toHaveAttribute('data-state', 'partial');
+            const revoked = await buildPack();
+            expect(revoked.pack?.reviewerStatus).toBe('educator-edited');
+            expect(revoked.pack?.items.filter((item) => item.reviewerStatus === 'educator-approved')).toHaveLength(GOLDEN_UNIT_PACK_ITEM_COUNT - 1);
+        });
+
+        test('editing an already-approved item clears its approval until it is approved again', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+            const ITEM_ID = ITEM_IDS[0];
+
+            fireEvent.click(queueButton());
+            approve();
+            fireEvent.keyDown(window, { key: 'Escape' });
+            expect(pillFor(ITEM_ID)).toHaveTextContent('Approved');
+            expect(queueButton()).toHaveTextContent('Sign-Off: 1 / 23 approved');
+
+            // A saved edit (here: a reworded hint) withdraws the approval: the new text has not been read yet.
+            fireEvent.click(screen.getByTestId(`studio-edit-${ITEM_ID}`));
+            fireEvent.change(screen.getByTestId(`studio-edit-hint-${ITEM_ID}`), { target: { value: 'Find the word that tells you when it happened.' } });
+            fireEvent.click(screen.getByTestId(`studio-edit-save-${ITEM_ID}`));
+            expect(screen.getByTestId(`studio-edited-${ITEM_ID}`)).toHaveTextContent('Edited');
+            expect(pillFor(ITEM_ID)).toHaveAttribute('data-state', 'pending');
+            expect(pillFor(ITEM_ID)).toHaveTextContent('Needs Review');
+            expect(queueButton()).toHaveTextContent('Sign-Off: 0 / 23 approved');
+            expect(statusPill()).toHaveAttribute('data-state', 'pending');
+
+            // The export agrees: that item is back to its authored status, and the pack is not educator-approved.
+            const parsed = await buildPack();
+            expect(parsed.pack?.reviewerStatus).toBe('educator-edited');
+            expect(parsed.pack?.items.find((item) => item.id === ITEM_ID)?.reviewerStatus).toBe('system-reviewed');
+            expect(parsed.pack?.items.some((item) => item.reviewerStatus === 'educator-approved')).toBe(false);
+
+            // Re-approving the edited text restores the stamp on it alone.
+            fireEvent.click(queueButton());
+            expect(screen.getByTestId('signoff-item')).toHaveAttribute('data-item-id', ITEM_ID);
+            expect(screen.getByTestId('signoff-hint')).toHaveTextContent('Find the word that tells you when it happened.');
+            approve();
+            fireEvent.keyDown(window, { key: 'Escape' });
+            expect(pillFor(ITEM_ID)).toHaveTextContent('Approved');
+            expect(queueButton()).toHaveTextContent('Sign-Off: 1 / 23 approved');
+        });
+
+        test('the queue\'s Edit This Item hands off to the inline editor on that exact item, with focus on its Edit button, and a saved edit withdraws that approval', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+            const ITEM_ID = ITEM_IDS[1];
+
+            fireEvent.click(queueButton());
+            approve();
+            // Item 2 is current now; approve it too, then hand it to the editor straight from the queue.
+            approve();
+            fireEvent.click(screen.getByTestId('signoff-previous'));
+            expect(screen.getByTestId('signoff-item')).toHaveAttribute('data-item-id', ITEM_ID);
+            expect(screen.getByTestId('signoff-approval-state')).toHaveAttribute('data-state', 'approved');
+            fireEvent.click(screen.getByTestId('signoff-edit-item'));
+
+            // The queue is gone, the editor is open on exactly that item, and focus landed on its Edit button.
+            expect(screen.queryByTestId('signoff-modal')).not.toBeInTheDocument();
+            expect(screen.getByTestId(`studio-editor-${ITEM_ID}`)).toBeInTheDocument();
+            expect(screen.getByTestId(`studio-edit-stem-${ITEM_ID}`)).toHaveValue(GOLDEN_UNIT_PACK.items[1].question);
+            expect(screen.getByTestId(`studio-edit-${ITEM_ID}`)).toHaveFocus();
+            expect(screen.getByTestId(`studio-edit-${ITEM_ID}`)).toHaveAttribute('aria-expanded', 'true');
+            expect(screen.queryByTestId(`studio-editor-${ITEM_IDS[0]}`)).not.toBeInTheDocument();
+            // Nothing changed yet: the approval stands until the edit is actually saved.
+            expect(pillFor(ITEM_ID)).toHaveTextContent('Approved');
+            expect(queueButton()).toHaveTextContent('Sign-Off: 2 / 23 approved');
+
+            fireEvent.change(screen.getByTestId(`studio-edit-explanation-${ITEM_ID}`), { target: { value: 'A clearer explanation written during sign-off.' } });
+            fireEvent.click(screen.getByTestId(`studio-edit-save-${ITEM_ID}`));
+            expect(pillFor(ITEM_ID)).toHaveTextContent('Needs Review');
+            expect(queueButton()).toHaveTextContent('Sign-Off: 1 / 23 approved');
+        });
+
+        test('a hint the editor lets through with a warning blocks approval in the queue, and the studio never counts that item', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+            const ITEM_ID = ITEM_IDS[0];
+            const answer = GOLDEN_UNIT_PACK.items[0].correctAnswer;
+
+            fireEvent.click(screen.getByTestId(`studio-edit-${ITEM_ID}`));
+            fireEvent.change(screen.getByTestId(`studio-edit-hint-${ITEM_ID}`), { target: { value: `The answer is ${answer}.` } });
+            fireEvent.click(screen.getByTestId(`studio-edit-save-${ITEM_ID}`));
+            expect(screen.getByTestId(`studio-edited-${ITEM_ID}`)).toHaveTextContent('Edited');
+
+            fireEvent.click(queueButton());
+            expect(screen.getByTestId('signoff-item')).toHaveAttribute('data-item-id', ITEM_ID);
+            expect(screen.getByTestId('signoff-check-no-hint-leak')).toHaveAttribute('data-state', 'blocking');
+            expect(screen.getByTestId('signoff-check-no-hint-leak')).toHaveTextContent('Blocks approval');
+            expect(screen.getByTestId('signoff-approve-item')).toBeDisabled();
+            expect(screen.getByTestId('signoff-blocked')).toHaveAttribute('role', 'alert');
+            fireEvent.click(screen.getByTestId('signoff-approve-item'));
+            expect(queueButton()).toHaveTextContent('Sign-Off: 0 / 23 approved');
+            fireEvent.keyDown(window, { key: 'Escape' });
+
+            const parsed = await buildPack();
+            expect(parsed.pack?.reviewerStatus).toBe('educator-edited');
+            expect(parsed.pack?.items.find((item) => item.id === ITEM_ID)?.reviewerStatus).toBe('system-reviewed');
+        });
+
+        test('switching chapters or sources clears the approvals with the rest of the chapter state', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+            fireEvent.click(queueButton());
+            approve();
+            fireEvent.keyDown(window, { key: 'Escape' });
+            expect(queueButton()).toHaveTextContent('Sign-Off: 1 / 23 approved');
+
+            fireEvent.click(screen.getByTestId('studio-starter-starter-moonlit-observatory'));
+            expect(queueButton()).toHaveTextContent('Sign-Off: 0 / 18 approved');
+            expect(statusPill()).toHaveAttribute('data-state', 'pending');
+            fireEvent.click(screen.getByTestId('studio-starter-golden-lost-clockwork-library'));
+            expect(queueButton()).toHaveTextContent('Sign-Off: 0 / 23 approved');
+            expect(pillFor(ITEM_IDS[0])).toHaveTextContent('Needs Review');
+
+            // The queue is modal, but a chapter switch from the coverage inspector still closes it cleanly.
+            fireEvent.click(queueButton());
+            approve();
+            fireEvent.keyDown(window, { key: 'Escape' });
+            fireEvent.click(screen.getByTestId('studio-edit-past-visited-spot-fix'));
+            fireEvent.click(screen.getByTestId('coverage-scope-library'));
+            fireEvent.click(screen.getByTestId(`coverage-inspect-${WHISPERING_HARBOR_PACK_ID}`));
+            fireEvent.click(screen.getByTestId(`studio-edit-harbor-past-found-spot-fix`));
+            fireEvent.click(queueButton());
+            approve();
+            fireEvent.keyDown(window, { key: 'Escape' });
+            fireEvent.click(screen.getByRole('button', { name: 'My approved questions' }));
+            expect(queueButton()).toBeDisabled();
+            expect(statusPill()).toHaveAttribute('data-state', 'empty');
+        });
+
+        test('renders the sign-off in Chinese inside a zh studio', async () => {
+            render(<EducatorPackStudio t={translations.zh as unknown as (typeof translations)['en']} language="zh" />);
+            await screen.findByTestId('studio-items');
+            expect(queueButton()).toHaveTextContent('签字确认：0 / 23 已通过');
+            expect(statusPill()).toHaveTextContent('23 题中还有 23 题待你审核 · 导出文件不会标记为 educator-approved');
+            expect(pillFor(ITEM_IDS[0])).toHaveTextContent('待审核');
+            expect(screen.getByRole('heading', { level: 3, name: '教师签字确认' })).toBeInTheDocument();
+
+            fireEvent.click(queueButton());
+            expect(screen.getByRole('dialog', { name: '教师签字确认队列' })).toBeInTheDocument();
+            expect(screen.getByTestId('signoff-position')).toHaveTextContent('第 1 / 23 题');
+            fireEvent.click(screen.getByTestId('signoff-approve-item'));
+            expect(screen.getByTestId('signoff-position')).toHaveTextContent('第 2 / 23 题');
+            fireEvent.keyDown(window, { key: 'Escape' });
+            expect(queueButton()).toHaveTextContent('签字确认：1 / 23 已通过');
+            expect(pillFor(ITEM_IDS[0])).toHaveTextContent('已通过');
+        });
+    });
 });
