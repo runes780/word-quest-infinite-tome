@@ -12,6 +12,7 @@ import { gremlinForCauseTag, gremlinName, gremlinStrategyTip, type GremlinProfil
 import { logMissionHistory } from '@/lib/data/history';
 import type { RetentionProbeStage } from '@/lib/data/learningEvidenceContract';
 import { objectiveTitle } from '@/lib/data/learningObjectives';
+import { getActiveSeatId, scopedSeatStorageKey } from '@/lib/offline/seatProfiles';
 import {
     buildDailyWarmupEvidence,
     buildDailyWarmupQueue,
@@ -56,7 +57,7 @@ const sound = {
     victory: () => playSound.victory()
 };
 
-/** Kept for backward compatibility with records written before V3. */
+/** Kept for backward compatibility with records written before V3; scoped per anonymous seat (R04). */
 const DAILY_STATS_KEY = 'word-quest-daily-challenge';
 
 interface DailyChallengeStats {
@@ -296,7 +297,7 @@ function fill(template: string, values: Record<string, string | number>): string
 function loadDailyStats(): DailyChallengeStats | null {
     if (typeof window === 'undefined') return null;
     try {
-        const raw = localStorage.getItem(DAILY_STATS_KEY);
+        const raw = localStorage.getItem(scopedSeatStorageKey(DAILY_STATS_KEY, getActiveSeatId()));
         if (!raw) return null;
         const stats = JSON.parse(raw) as DailyChallengeStats;
         if (!stats || typeof stats !== 'object' || stats.date !== dailyWarmupDateKey()) return null;
@@ -309,7 +310,7 @@ function loadDailyStats(): DailyChallengeStats | null {
 function saveDailyStats(stats: DailyChallengeStats): void {
     if (typeof window === 'undefined') return;
     try {
-        localStorage.setItem(DAILY_STATS_KEY, JSON.stringify(stats));
+        localStorage.setItem(scopedSeatStorageKey(DAILY_STATS_KEY, getActiveSeatId()), JSON.stringify(stats));
     } catch (error) {
         console.error('Failed to save daily stats:', error);
     }

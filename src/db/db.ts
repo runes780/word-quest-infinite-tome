@@ -15,6 +15,13 @@
  *
  * Schema or migration changes belong in `./schema`; behaviour changes belong in
  * the relevant repository with focused tests next to the domain logic.
+ *
+ * Anonymous seats (Classroom Ecosystem V4 / R04) add no table and no schema version: `db` is a
+ * transparent proxy for the active seat's database, and `getActiveSeatId`, `switchActiveSeat` and
+ * `resetActiveSeatData` (all from `./schema`) switch or clear exactly one seat. Learner-scoped
+ * localStorage readers import `getActiveSeatId` straight from the pure registry
+ * (`@/lib/offline/seatProfiles`), so a hand-written `jest.mock('@/db/db', ...)` factory keeps
+ * working without knowing about seats.
  */
 export * from './schema';
 export { dateKeyFromTimestamp } from './repositories/sharedRepoHelpers';

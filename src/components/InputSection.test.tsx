@@ -103,7 +103,11 @@ jest.mock('@/db/db', () => ({
     db: {
         learningEvents: { toArray: jest.fn(async () => [] as unknown[]) },
         objectiveMastery: { toArray: jest.fn(async () => [] as unknown[]) }
-    }
+    },
+    // The anonymous seat pill (V4 / R04) renders for real; its own suite drives these three.
+    SEAT_CHANGED_EVENT: 'wordquest:seat-changed',
+    switchActiveSeat: jest.fn(),
+    resetActiveSeatData: jest.fn()
 }));
 
 jest.mock('@/lib/data/dailyPracticePlan', () => ({
@@ -760,6 +764,58 @@ describe('InputSection Kid Focus Mode (calm learner desk)', () => {
         expect(setLearnerFocusMode).toHaveBeenCalledTimes(1);
         expect(startGame).not.toHaveBeenCalled();
         expect(generateQuestionPackMock).not.toHaveBeenCalled();
+    });
+
+    test('shows the anonymous seat pill in both modes as a quiet footer line beside the resilience pill (V4 / R04)', async () => {
+        const view = render(<InputSection />);
+        rerenderForFocusMode = () => view.rerender(<InputSection />);
+
+        const pill = await screen.findByTestId('seat-switcher-trigger');
+        expect(pill).toHaveAttribute('data-seat', 'seat-default');
+        expect(pill).toHaveTextContent('📖 Default Desk');
+        expect(pill).toHaveAttribute('aria-haspopup', 'dialog');
+        expect(pill).toHaveAttribute('aria-expanded', 'false');
+        expect(pill.closest('[data-testid="offline-status-row"]')).not.toBeNull();
+        expect(screen.getByTestId('offline-status-badge')).toBeInTheDocument();
+        expect(screen.queryByRole('dialog')).toBeNull();
+        // Like the resilience pill it sits after every studio control, never between them.
+        const composer = screen.getByLabelText('Learning material composer');
+        expect(composer.compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+        fireEvent.click(screen.getByTestId('learner-focus-toggle'));
+
+        expect(screen.getByTestId('learner-focus-desk')).toBeInTheDocument();
+        expect(screen.getByTestId('seat-switcher-trigger')).toHaveTextContent('📖 Default Desk');
+        expect(screen.queryByLabelText('Learning material composer')).not.toBeInTheDocument();
+        expect(startGame).not.toHaveBeenCalled();
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+    });
+
+    test('opening and closing the seat picker from the desk touches no game, AI pipeline, or settings', async () => {
+        const { switchActiveSeat, resetActiveSeatData } = jest.requireMock('@/db/db') as {
+            switchActiveSeat: jest.Mock;
+            resetActiveSeatData: jest.Mock;
+        };
+        render(<InputSection />);
+
+        fireEvent.click(await screen.findByTestId('seat-switcher-trigger'));
+
+        const dialog = await screen.findByRole('dialog');
+        expect(dialog).toHaveAttribute('aria-modal', 'true');
+        expect(within(dialog).getByText('Who is at this desk?')).toBeInTheDocument();
+        expect(within(dialog).getByText(/No real student names are ever stored/)).toBeInTheDocument();
+        expect(within(dialog).getAllByTestId(/^select-seat-/)).toHaveLength(6);
+
+        fireEvent.click(within(dialog).getByTestId('seat-switcher-close'));
+
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(screen.getByTestId('seat-switcher-trigger')).toHaveAttribute('aria-expanded', 'false');
+        expect(switchActiveSeat).not.toHaveBeenCalled();
+        expect(resetActiveSeatData).not.toHaveBeenCalled();
+        expect(startGame).not.toHaveBeenCalled();
+        expect(startLearningRun).not.toHaveBeenCalled();
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+        expect(setSettingsOpen).not.toHaveBeenCalled();
     });
 });
 

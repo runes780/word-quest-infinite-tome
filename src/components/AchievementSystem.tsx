@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { Trophy, Star, Zap, Heart, Coins, Target, BookOpen, Clock, Flame, Shield, Sparkles, X } from 'lucide-react';
 import { playSound } from '@/lib/audio';
 import { useSettingsStore } from '@/store/settingsStore';
+import { getActiveSeatId, scopedSeatStorageKey } from '@/lib/offline/seatProfiles';
 
 /**
  * Achievement System - Gamification for long-term engagement
@@ -324,7 +325,8 @@ export const ACHIEVEMENTS: Achievement[] = [
     },
 ];
 
-// Achievement storage key
+// Achievement storage keys. Both are learner data, so each anonymous seat keeps its own copy (R04)
+// while the default seat keeps these exact legacy key names.
 const ACHIEVEMENT_STORAGE_KEY = 'word-quest-achievements';
 const STATS_STORAGE_KEY = 'word-quest-achievement-stats';
 
@@ -332,7 +334,7 @@ const STATS_STORAGE_KEY = 'word-quest-achievement-stats';
 export function loadUnlockedAchievements(): string[] {
     if (typeof window === 'undefined') return [];
     try {
-        const stored = localStorage.getItem(ACHIEVEMENT_STORAGE_KEY);
+        const stored = localStorage.getItem(scopedSeatStorageKey(ACHIEVEMENT_STORAGE_KEY, getActiveSeatId()));
         return stored ? JSON.parse(stored) : [];
     } catch {
         return [];
@@ -342,14 +344,14 @@ export function loadUnlockedAchievements(): string[] {
 // Save unlocked achievements to localStorage
 export function saveUnlockedAchievements(ids: string[]) {
     if (typeof window === 'undefined') return;
-    localStorage.setItem(ACHIEVEMENT_STORAGE_KEY, JSON.stringify(ids));
+    localStorage.setItem(scopedSeatStorageKey(ACHIEVEMENT_STORAGE_KEY, getActiveSeatId()), JSON.stringify(ids));
 }
 
 // Load player stats from localStorage
 export function loadPlayerStats(): PlayerAchievementStats {
     if (typeof window === 'undefined') return getDefaultStats();
     try {
-        const stored = localStorage.getItem(STATS_STORAGE_KEY);
+        const stored = localStorage.getItem(scopedSeatStorageKey(STATS_STORAGE_KEY, getActiveSeatId()));
         return stored ? { ...getDefaultStats(), ...JSON.parse(stored) } : getDefaultStats();
     } catch {
         return getDefaultStats();
@@ -359,7 +361,7 @@ export function loadPlayerStats(): PlayerAchievementStats {
 // Save player stats to localStorage
 export function savePlayerStats(stats: PlayerAchievementStats) {
     if (typeof window === 'undefined') return;
-    localStorage.setItem(STATS_STORAGE_KEY, JSON.stringify(stats));
+    localStorage.setItem(scopedSeatStorageKey(STATS_STORAGE_KEY, getActiveSeatId()), JSON.stringify(stats));
 }
 
 function getDefaultStats(): PlayerAchievementStats {

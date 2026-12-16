@@ -47,6 +47,7 @@ import { PackShortcutsSection } from './input/PackShortcutsSection';
 import { MaterialComposerPanel } from './input/MaterialComposerPanel';
 import { MemoryEchoCard } from './input/MemoryEchoCard';
 import { OfflineStatusBadge } from './offline/OfflineStatusBadge';
+import { SeatSwitcher } from './offline/SeatSwitcher';
 
 // Store blessing effect for the current run (passed to game state)
 let currentBlessingEffect: BlessingEffect | null = null;
@@ -544,10 +545,13 @@ export function InputSection() {
                  * Classroom resilience pill (V4 / R01): one quiet footer line in Kid Focus Mode and Full Mode
                  * alike. It only reports device state (online, offline-first worker active) so a teacher can
                  * see at a glance that a tablet will keep working without Wi-Fi; it changes no studio
-                 * control, no AI boundary, and no learning record.
+                 * control, no AI boundary, and no learning record. Beside it, the anonymous seat pill (V4 / R04)
+                 * names the learner slot this device is showing and opens the seat picker, so a shared tablet
+                 * can change hands without mixing Memory Echoes, FSRS cards, Codex seals or Casebooks.
                  */}
-                <div className="mt-4 flex min-w-0 justify-center" data-testid="offline-status-row">
+                <div className="mt-4 flex min-w-0 flex-wrap items-center justify-center gap-2" data-testid="offline-status-row">
                     <OfflineStatusBadge language={language} />
+                    <SeatSwitcher language={language} />
                 </div>
             </div>
 

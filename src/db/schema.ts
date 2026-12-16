@@ -15,6 +15,17 @@ import type {
 import type { LearningRunEncounterType, LearningRunStrategyId } from '@/lib/data/learningRunEngine';
 import type { LearningTaskContract } from '@/lib/data/learningTaskContract';
 import type { LinguisticStrategyId } from '@/lib/data/linguisticStrategies';
+import {
+    clearLearnerStorageForSeat,
+    getActiveSeatId,
+    getSeatDatabaseName,
+    getSeatProfile,
+    isValidSeatId,
+    setActiveSeatId,
+    writeStoredSeatId,
+    type LocalSeatId,
+    type LocalSeatProfile
+} from '@/lib/offline/seatProfiles';
 
 /**
  * Word Quest persistence layer: data contract and Dexie schema.
@@ -31,6 +42,12 @@ import type { LinguisticStrategyId } from '@/lib/data/linguisticStrategies';
  * - `WordQuestDB`: every `version(n).stores(...)` declaration and upgrade hook.
  *   Schema strings and upgrade callbacks MUST stay byte-for-byte identical unless
  *   a deliberate, tested migration is being added.
+ * - Seat-aware switching (Classroom Ecosystem V4 / R04): `db` is a transparent proxy for the
+ *   IndexedDB database of the active anonymous seat, `switchActiveSeat()` hands the desk to another
+ *   seat, and `resetActiveSeatData()` clears only the active seat's records. Seats add no schema
+ *   version and no table: each seat simply owns its own `WordQuestDB__<seatId>` database, while the
+ *   default seat keeps the legacy `WordQuestDB` name. The registry itself (`@/lib/offline/seatProfiles`)
+ *   is a pure leaf module, so importing it here keeps this file free of repository dependencies.
  */
 
 export interface SkillStatSlice {
@@ -596,8 +613,9 @@ export class WordQuestDB extends Dexie {
     practicePlanRuns!: Table<PracticePlanRunRecord>;
     contentReviews!: Table<ContentReviewRecord>;
 
-    constructor(name = 'WordQuestDB') {
-        super(name);
+    /** `dbName` defaults to the legacy `WordQuestDB`; each extra anonymous seat passes its own name. */
+    constructor(dbName: string = 'WordQuestDB') {
+        super(dbName);
         this.version(1).stores({
             history: '++id, timestamp, score',
             mistakes: '++id, timestamp, questionId'
@@ -781,4 +799,132 @@ export class WordQuestDB extends Dexie {
     }
 }
 
-export const db = new WordQuestDB();
+// --- Seat-aware database switching --------------------------------------------------------------------------
+
+export { getActiveSeatId } from '@/lib/offline/seatProfiles';
+export type { LocalSeatId, LocalSeatProfile } from '@/lib/offline/seatProfiles';
+
+/** Fired on `window` with `detail: { seatId }` after the active seat changed and `db` already points at it. */
+export const SEAT_CHANGED_EVENT = 'wordquest:seat-changed';
+/** The desk's existing refresh signal; a seat switch or reset re-fires it so every panel re-reads local evidence. */
+export const LEARNING_EVIDENCE_UPDATED_EVENT = 'wordquest:learning-evidence-updated';
+
+function dispatchLearningEvidenceUpdated(): void {
+    if (typeof window === 'undefined') return;
+    window.dispatchEvent(new Event(LEARNING_EVIDENCE_UPDATED_EVENT));
+}
+
+/**
+ * The Dexie instance behind `db` for the seat this desk is showing. Only `switchActiveSeat()` and
+ * `resetActiveSeatData()` ever replace it, and it is never exported: every caller goes through the
+ * `db` proxy, so no module can hold on to one seat's instance by accident.
+ */
+let activeDbInstance: WordQuestDB = new WordQuestDB(getSeatDatabaseName(getActiveSeatId()));
+
+// The proxy target is an empty object with the `WordQuestDB` prototype so `db instanceof WordQuestDB`
+// still holds; every trap delegates to whatever `activeDbInstance` currently is.
+const seatDbProxyTarget: WordQuestDB = Object.create(WordQuestDB.prototype) as WordQuestDB;
+
+/**
+ * The single database handle the rest of the app imports (`import { db } from '@/db/db'`).
+ *
+ * It is a transparent proxy for the active seat's database: property reads and writes, `in` checks,
+ * key enumeration and descriptors all go to `activeDbInstance`, so after `switchActiveSeat()` every
+ * existing `db.history.put(...)`, `db.transaction(...)` or `db.open()` silently talks to the new
+ * seat's isolated IndexedDB database without any call-site change.
+ *
+ * Methods declared on the Dexie prototype (`open`, `close`, `transaction`, `table`, ...) are bound
+ * to the real instance so they always run with the right `this`, even when detached (`const f = db.open`).
+ * Own callable members are passed through untouched: the event hub `db.on` carries its
+ * `populate` / `ready` / ... subscriptions as properties (binding would drop them), and the
+ * per-database constructors (`db.Table`, ...) already close over their instance.
+ */
+export const db: WordQuestDB = new Proxy(seatDbProxyTarget, {
+    get(_target, property) {
+        const instance = activeDbInstance;
+        const value = Reflect.get(instance, property, instance);
+        if (typeof value !== 'function') return value;
+        return Object.prototype.hasOwnProperty.call(instance, property) ? value : value.bind(instance);
+    },
+    set(_target, property, value) {
+        const instance = activeDbInstance;
+        return Reflect.set(instance, property, value, instance);
+    },
+    has(_target, property) {
+        return property in activeDbInstance;
+    },
+    deleteProperty(_target, property) {
+        return Reflect.deleteProperty(activeDbInstance, property);
+    },
+    ownKeys() {
+        return Reflect.ownKeys(activeDbInstance);
+    },
+    getOwnPropertyDescriptor(_target, property) {
+        return Object.getOwnPropertyDescriptor(activeDbInstance, property);
+    },
+    defineProperty(_target, property, descriptor) {
+        Object.defineProperty(activeDbInstance, property, descriptor);
+        return true;
+    }
+});
+
+/**
+ * Hands this desk to another anonymous seat.
+ *
+ * Everything happens synchronously inside the call (the `Promise` is only for the caller's `await`):
+ * the previous instance is closed, the seat is persisted, a fresh instance for the target seat
+ * becomes `db`, and the desk is told to refresh. Selecting the seat that is already active is a
+ * clean no-op that returns the current profile without closing anything.
+ *
+ * `close()` is used even when the previous instance was never opened: Dexie's `close()` also
+ * disables auto-open, so a stale `Table` reference captured before the switch rejects with
+ * `DatabaseClosed` instead of silently reopening the previous learner's database. Transactions
+ * that already started are allowed to finish on their own database.
+ */
+export async function switchActiveSeat(seatId: LocalSeatId): Promise<LocalSeatProfile> {
+    if (!isValidSeatId(seatId)) throw new Error(`Unknown local seat: ${String(seatId)}`);
+    const databaseName = getSeatDatabaseName(seatId);
+    if (seatId === getActiveSeatId() && activeDbInstance.name === databaseName) return getSeatProfile(seatId);
+
+    activeDbInstance.close();
+    setActiveSeatId(seatId);
+    writeStoredSeatId(seatId);
+    activeDbInstance = new WordQuestDB(databaseName);
+
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(SEAT_CHANGED_EVENT, { detail: { seatId } }));
+        dispatchLearningEvidenceUpdated();
+    }
+    return getSeatProfile(seatId);
+}
+
+/**
+ * "Clear This Seat": wipes only the active seat's records.
+ *
+ * - IndexedDB: the active seat's database is deleted and a fresh instance is created in its place.
+ *   `close()` runs first (synchronously, cancelling an in-flight open) so `delete()` can never wait
+ *   on an open that will not complete. No other seat's database is referenced.
+ * - localStorage: only the learner-scoped keys of the active seat (`LEARNER_SCOPED_STORAGE_KEYS`).
+ *   `word-quest-settings` (API key, language, theme), `word-quest-active-seat` and every other
+ *   seat's namespace are left exactly as they were.
+ *
+ * The desk is told to refresh afterwards. If the database could not be deleted the error is
+ * rethrown to the caller (the storage keys are already gone) after a usable instance is restored.
+ */
+export async function resetActiveSeatData(): Promise<void> {
+    const seatId = getActiveSeatId();
+    const databaseName = getSeatDatabaseName(seatId);
+    const instance = activeDbInstance;
+
+    clearLearnerStorageForSeat(seatId);
+
+    instance.close();
+    try {
+        await instance.delete();
+    } catch (error) {
+        activeDbInstance = new WordQuestDB(databaseName);
+        throw error;
+    }
+    activeDbInstance = new WordQuestDB(databaseName);
+    dispatchLearningEvidenceUpdated();
+}

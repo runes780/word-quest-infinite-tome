@@ -1,3 +1,6 @@
+import { getActiveSeatId, scopedSeatStorageKey } from '@/lib/offline/seatProfiles';
+
+/** Battle session snapshot; scoped per anonymous seat (R04), so the default seat keeps the legacy key. */
 const GAME_STATE_KEY = 'word-quest-game-state';
 const MAX_SAVE_AGE_MS = 24 * 60 * 60 * 1000;
 
@@ -64,7 +67,7 @@ export function saveGameStateSnapshot<
         };
 
         if (toSave.questions.length > 0 && toSave.currentIndex < toSave.questions.length) {
-            window.localStorage.setItem(GAME_STATE_KEY, JSON.stringify(toSave));
+            window.localStorage.setItem(scopedSeatStorageKey(GAME_STATE_KEY, getActiveSeatId()), JSON.stringify(toSave));
             console.log('[Recovery] Game state saved');
         }
     } catch (error) {
@@ -83,12 +86,12 @@ export function loadSavedGameStateSnapshot<
     if (typeof window === 'undefined') return null;
 
     try {
-        const raw = window.localStorage.getItem(GAME_STATE_KEY);
+        const raw = window.localStorage.getItem(scopedSeatStorageKey(GAME_STATE_KEY, getActiveSeatId()));
         if (!raw) return null;
 
         const saved = JSON.parse(raw) as SavedGameState<TQuestion, TPlayerStats, TItem, TKnowledgeCard, TSessionSource>;
         if (Date.now() - saved.savedAt > MAX_SAVE_AGE_MS) {
-            window.localStorage.removeItem(GAME_STATE_KEY);
+            window.localStorage.removeItem(scopedSeatStorageKey(GAME_STATE_KEY, getActiveSeatId()));
             return null;
         }
 
@@ -103,7 +106,7 @@ export function clearSavedGameStateSnapshot() {
     if (typeof window === 'undefined') return;
 
     try {
-        window.localStorage.removeItem(GAME_STATE_KEY);
+        window.localStorage.removeItem(scopedSeatStorageKey(GAME_STATE_KEY, getActiveSeatId()));
         console.log('[Recovery] Game state cleared');
     } catch (error) {
         console.error('[Recovery] Failed to clear game state:', error);
