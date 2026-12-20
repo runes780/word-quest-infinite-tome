@@ -3,7 +3,7 @@
   "branch": "feat/classroom-ecosystem-v4",
   "stackedOn": "feat/pedagogy-mastery-v3",
   "baselineCommit": "e6ee203",
-  "updatedAt": "2026-12-20T23:25:00+08:00",
+  "updatedAt": "2026-12-21T07:32:00+08:00",
   "tasks": [
     {
       "id": "R01",
@@ -49,16 +49,17 @@
       "id": "R06",
       "wave": "W2",
       "title": "Deterministic zero-key Passage-to-Pack Draft Assistant inside Educator Studio",
-      "status": "paused_quota",
-      "commit": null,
-      "notes": "GLM-5.4 hit 5h rate limit (429 code 1308, resets 2026-12-21 02:37:29 +08:00). Pure engine src/lib/data/passagePackDrafter.ts (1352 lines) + passagePackDrafter.test.ts are complete and passing (73/73 combined with EducatorPackStudio.test.tsx) and preserved in working tree. Remaining: build PassageDraftPanel.tsx + tests, wire 3rd source into EducatorPackStudio.tsx + translations.ts, verify lint/build/tests, commit & continue R07->R10. Auto-resume scheduled for 2026-12-21T02:39:30+08:00."
+      "status": "done",
+      "commit": "bbddeef",
+      "notes": "Added pure zero-AI passagePackDrafter.ts (4 mechanics, leak/sign-off gated, email/phone privacy detector, 2 synthetic samples) and controlled PassageDraftPanel.tsx wired as 3rd source into EducatorPackStudio (375px 0 overflow, all text >=5.13:1). Full Jest 155 suites / 2502 tests + lint 0/0 + build green."
     },
     {
       "id": "R07",
       "wave": "W3",
       "title": "Longitudinal 4-week mastery trajectory digest & printable 1-page Family Learning Note",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     },
     {
       "id": "R08",
