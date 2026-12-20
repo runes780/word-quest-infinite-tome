@@ -3,7 +3,7 @@
   "branch": "feat/classroom-ecosystem-v4",
   "stackedOn": "feat/pedagogy-mastery-v3",
   "baselineCommit": "e6ee203",
-  "updatedAt": "2026-12-21T07:32:00+08:00",
+  "updatedAt": "2026-12-21T07:59:00+08:00",
   "tasks": [
     {
       "id": "R01",
@@ -57,16 +57,17 @@
       "id": "R07",
       "wave": "W3",
       "title": "Longitudinal 4-week mastery trajectory digest & printable 1-page Family Learning Note",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Delegating to GLM-5.4."
+      "status": "done",
+      "commit": "df0faf4",
+      "notes": "Added longitudinalTrajectory.ts (4 rolling 7-day buckets, 3-attempt small-sample floor, independence trend, day-1/day-7 retention, Gremlin timeline, anonymous seat-label allowlist) + LongitudinalDigestCard + FamilyLearningNoteModal wired into ParentDashboard via shared single-read in-flight loader + PRIVACY_AND_AI_SAFETY threat row. 69/69 focused tests + lint 0/0 + build green."
     },
     {
       "id": "R08",
       "wave": "W3",
       "title": "Universal accessibility, Reading Comfort mode, keyboard shortcuts & Tailwind dark fix",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     },
     {
       "id": "R09",
