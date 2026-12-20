@@ -3,7 +3,7 @@
   "branch": "feat/classroom-ecosystem-v4",
   "stackedOn": "feat/pedagogy-mastery-v3",
   "baselineCommit": "e6ee203",
-  "updatedAt": "2026-12-16T14:11:00+08:00",
+  "updatedAt": "2026-12-20T21:42:00+08:00",
   "tasks": [
     {
       "id": "R01",
@@ -41,8 +41,9 @@
       "id": "R05",
       "wave": "W2",
       "title": "Curriculum ladder Chapters 5 & 6 (Bridge Track) + StorybookShelf track filters",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     },
     {
       "id": "R06",
