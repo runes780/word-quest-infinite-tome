@@ -1243,18 +1243,21 @@ test('Flow 3 · Mechanic-as-scaffold ladder: trap tiles in Sentence Builder and 
 // Flow 4
 // ---------------------------------------------------------------------------
 
-/** The later built-in chapters exactly as the shelf names them (P11; Chapter 4 from V3 / Q02). */
+/** The later built-in chapters exactly as the shelf names them (P11; Chapter 4 from V3 / Q02; Chapters 5–6 from V4 / R05). */
 const SHELF_CHAPTERS = [
-    { packId: 'starter-moonlit-observatory', badge: 'Chapter 2', title: 'Moonlit Botanical Observatory', titleZh: '月光植物天文台', focus: 'Routines, prepositions & reading clues', items: 18, slug: 'moonlit-botanical-observatory-routines-prepositions-clues' },
-    { packId: 'starter-whispering-harbor', badge: 'Chapter 3', title: 'Harbor of Whispering Maps', titleZh: '低语海港地图集', focus: 'Pronouns, inference & irregular past', items: 18, slug: 'harbor-of-whispering-maps-pronouns-inference-irregular-past' },
-    { packId: 'starter-lantern-market', badge: 'Chapter 4', title: 'Lantern Market of Irregular Verbs', titleZh: '不规则动词灯笼集市', focus: 'Irregular past, routines & reading clues', items: 25, slug: 'lantern-market-of-irregular-verbs-shape-shifters-routines-clues' }
+    { packId: 'starter-moonlit-observatory', badge: 'Chapter 2', title: 'Moonlit Botanical Observatory', titleZh: '月光植物天文台', focus: 'Routines, prepositions & reading clues', items: 18, track: 'Foundations', slug: 'moonlit-botanical-observatory-routines-prepositions-clues' },
+    { packId: 'starter-whispering-harbor', badge: 'Chapter 3', title: 'Harbor of Whispering Maps', titleZh: '低语海港地图集', focus: 'Pronouns, inference & irregular past', items: 18, track: 'Foundations', slug: 'harbor-of-whispering-maps-pronouns-inference-irregular-past' },
+    { packId: 'starter-lantern-market', badge: 'Chapter 4', title: 'Lantern Market of Irregular Verbs', titleZh: '不规则动词灯笼集市', focus: 'Irregular past, routines & reading clues', items: 25, track: 'Foundations', slug: 'lantern-market-of-irregular-verbs-shape-shifters-routines-clues' },
+    { packId: 'starter-cloudbridge-weather', badge: 'Chapter 5', title: 'Cloudbridge Weather Station', titleZh: '云桥气象站', focus: 'Irregular past, routines & storm clues', items: 20, track: 'Bridge', slug: 'cloudbridge-weather-station-shape-shifters-logbooks-storm-clues' },
+    { packId: 'starter-forgotten-letters', badge: 'Chapter 6', title: 'Archive of Forgotten Letters', titleZh: '遗忘信件档案馆', focus: 'Irregular past, pronoun reference & postmark clues', items: 20, track: 'Bridge', slug: 'archive-of-forgotten-letters-shape-shifters-pronouns-postmark-cl' }
 ] as const;
 
+/** The shelf opens on `All`, so every later chapter card is on the desk and carries its track pill (V4 / R05). */
 async function expectShelfCards(page: Page, label: string) {
     const shelf = page.getByTestId('storybook-shelf');
     await expect(shelf).toBeVisible();
     await expect(shelf.getByRole('heading', { level: 3, name: 'Storybook Shelf' })).toBeVisible();
-    await expect(shelf).toContainText('Four built-in story chapters');
+    await expect(shelf).toContainText('Six built-in story chapters');
     await expect(shelf).toContainText('no AI key');
     for (const chapter of SHELF_CHAPTERS) {
         const card = page.getByTestId(`play-starter-pack-${chapter.packId}`);
@@ -1266,9 +1269,21 @@ async function expectShelfCards(page: Page, label: string) {
         await expect(card).toContainText(chapter.focus);
         await expect(card).toContainText(`${chapter.items} items`);
         await expect(card).toContainText('Play this chapter');
+        await expect(page.getByTestId(`shelf-track-${chapter.packId}`)).toHaveText(chapter.track);
         // WCAG 2.5.3 Label in Name: the visible card text *is* the accessible name, with no aria-label to drift from it.
         await expect(card).not.toHaveAttribute('aria-label', /./);
     }
+    // The track filter is a labelled group of three 44px aria-pressed toggles, `All` pressed by default (V4 / R05).
+    const filter = shelf.getByRole('group', { name: 'Filter chapters by track' });
+    await expect(filter).toBeVisible();
+    await expect(filter.getByRole('button')).toHaveCount(3);
+    await expect(page.getByTestId('shelf-filter-all')).toHaveText('All (5)');
+    await expect(page.getByTestId('shelf-filter-all')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('shelf-filter-foundations')).toHaveText('Foundations (Ch 2–4)');
+    await expect(page.getByTestId('shelf-filter-foundations')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByTestId('shelf-filter-bridge')).toHaveText('Bridge (Ch 5–6)');
+    await expect(page.getByTestId('shelf-filter-bridge')).toHaveAttribute('aria-pressed', 'false');
+    await expectTouchTargetsAtLeast44(page, '[data-testid^="shelf-filter-"]');
     // Chapter 1 is not repeated on the shelf: it keeps its own button right above it.
     await expect(page.locator('[data-testid="play-starter-pack-golden-lost-clockwork-library"]')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Play the Golden Storybook Pack' })).toBeVisible();
@@ -1279,6 +1294,29 @@ async function expectShelfCards(page: Page, label: string) {
     await expectNoSeriousAxeViolations(page, label);
 }
 
+/** The track filter narrows the shelf to one track and `All` brings every chapter back, in both themes (V4 / R05). */
+async function expectShelfTrackFilter(page: Page, label: string) {
+    await page.getByTestId('shelf-filter-foundations').click();
+    await expect(page.getByTestId('shelf-filter-foundations')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('shelf-filter-all')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('[data-testid^="play-starter-pack-"]')).toHaveCount(3);
+    await expect(page.getByTestId('play-starter-pack-starter-cloudbridge-weather')).toHaveCount(0);
+    await expect(page.getByTestId('play-starter-pack-starter-forgotten-letters')).toHaveCount(0);
+
+    await page.getByTestId('shelf-filter-bridge').click();
+    await expect(page.getByTestId('shelf-filter-bridge')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-testid^="play-starter-pack-"]')).toHaveCount(2);
+    await expect(page.getByTestId('play-starter-pack-starter-moonlit-observatory')).toHaveCount(0);
+    await expect(page.getByTestId('play-starter-pack-starter-cloudbridge-weather')).toBeVisible();
+    await expect(page.getByTestId('play-starter-pack-starter-forgotten-letters')).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAxeViolations(page, label);
+
+    await page.getByTestId('shelf-filter-all').click();
+    await expect(page.getByTestId('shelf-filter-all')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-testid^="play-starter-pack-"]')).toHaveCount(5);
+}
+
 test('Flow 4 · Storybook Shelf: Chapters 2 and 3 launch from the home desk with zero AI (also in Kid Focus Mode), the Pack Studio exports any chapter, at 375px in light and dark (P11)', async ({ page, browser }) => {
     test.setTimeout(180_000);
     const aiRequests = await coldStartMobile(page, { width: 375 });
@@ -1286,6 +1324,7 @@ test('Flow 4 · Storybook Shelf: Chapters 2 and 3 launch from the home desk with
 
     // ---- The shelf on the home desk: calm, 44px, bilingual, AA, no overflow ----------------------
     await expectShelfCards(page, 'home screen with the Storybook Shelf (light, 375px)');
+    await expectShelfTrackFilter(page, 'home screen with the Storybook Shelf track filter (light, 375px)');
 
     // ---- Kid Focus Mode keeps the shelf on the calm desk ------------------------------------------
     await page.getByTestId('learner-focus-toggle').click();
@@ -1342,8 +1381,10 @@ test('Flow 4 · Storybook Shelf: Chapters 2 and 3 launch from the home desk with
     await expect(page.getByTestId('educator-pack-studio')).toBeVisible();
     const pills = page.getByRole('group', { name: 'Built-in storybook chapters' });
     await expect(pills).toBeVisible();
-    // Four built-in chapters since Pedagogy V3 / Q02 (Chapter 4 · Lantern Market of Irregular Verbs).
-    await expect(pills.getByRole('button')).toHaveCount(4);
+    // Six built-in chapters: four Foundations (Pedagogy V3 / Q02) and two Bridge (Classroom Ecosystem V4 / R05).
+    await expect(pills.getByRole('button')).toHaveCount(6);
+    await expect(pills.getByTestId('studio-starter-starter-cloudbridge-weather')).toContainText('Chapter 5');
+    await expect(pills.getByTestId('studio-starter-starter-forgotten-letters')).toContainText('Chapter 6');
     await expect(pills.getByTestId('studio-starter-starter-lantern-market')).toContainText('Chapter 4');
     await expect(pills.getByTestId('studio-starter-starter-lantern-market')).toHaveAttribute('aria-pressed', 'false');
     await expect(pills.getByTestId('studio-starter-golden-lost-clockwork-library')).toHaveAttribute('aria-pressed', 'true');
@@ -1395,6 +1436,7 @@ test('Flow 4 · Storybook Shelf: Chapters 2 and 3 launch from the home desk with
     await expect(dark.locator('html')).toHaveClass(/dark/);
     await dark.getByRole('button', { name: 'Import Unit Pack (.wqpack.json)' }).waitFor();
     await expectShelfCards(dark, 'home screen with the Storybook Shelf (dark, 375px)');
+    await expectShelfTrackFilter(dark, 'home screen with the Storybook Shelf track filter (dark, 375px)');
     await dark.getByTestId('learner-focus-toggle').click();
     await expect(dark.getByTestId('learner-focus-desk')).toBeVisible();
     await expectShelfCards(dark, 'home screen in Kid Focus Mode with the Storybook Shelf (dark, 375px)');

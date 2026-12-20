@@ -3,6 +3,10 @@ import { EducatorPackStudio, cachedQuestionToPackItem, slugifyPackId } from './E
 import { translations } from '@/lib/translations';
 import { GOLDEN_UNIT_PACK, GOLDEN_UNIT_PACK_ID, GOLDEN_UNIT_PACK_ITEM_COUNT } from '@/lib/data/goldenUnitPack';
 import {
+    CLOUDBRIDGE_WEATHER_PACK,
+    CLOUDBRIDGE_WEATHER_PACK_ID,
+    FORGOTTEN_LETTERS_PACK,
+    FORGOTTEN_LETTERS_PACK_ID,
     LANTERN_MARKET_PACK,
     LANTERN_MARKET_PACK_ID,
     MOONLIT_OBSERVATORY_PACK,
@@ -191,7 +195,10 @@ describe('EducatorPackStudio', () => {
         const LATER_CHAPTERS = [
             { pack: MOONLIT_OBSERVATORY_PACK, spotFix: 4, evidence: 4, build: 3, listen: 3 },
             { pack: WHISPERING_HARBOR_PACK, spotFix: 4, evidence: 4, build: 3, listen: 3 },
-            { pack: LANTERN_MARKET_PACK, spotFix: 4, evidence: 3, build: 2, listen: 3 }
+            { pack: LANTERN_MARKET_PACK, spotFix: 4, evidence: 3, build: 2, listen: 3 },
+            // Bridge Track (V4 / R05): every mechanic at least three times.
+            { pack: CLOUDBRIDGE_WEATHER_PACK, spotFix: 5, evidence: 3, build: 3, listen: 3 },
+            { pack: FORGOTTEN_LETTERS_PACK, spotFix: 4, evidence: 4, build: 3, listen: 3 }
         ] as const;
         const pillFor = (packId: string) => screen.getByTestId(`studio-starter-${packId}`);
         const kindCounts = (items: typeof GOLDEN_UNIT_PACK.items) => ({
@@ -201,20 +208,26 @@ describe('EducatorPackStudio', () => {
             listen: items.filter((item) => item.interactionPayload?.kind === 'listen-first').length
         });
 
-        test('offers a 44px pill for each of the four built-in chapters, with Chapter 1 pressed by default and the Golden Pack listed untouched', async () => {
+        test('offers a 44px pill for each of the six built-in chapters, with Chapter 1 pressed by default and the Golden Pack listed untouched', async () => {
             render(<EducatorPackStudio t={translations.en} />);
             await screen.findByTestId('studio-items');
 
             const group = screen.getByRole('group', { name: 'Built-in storybook chapters' });
             expect(group).toHaveAttribute('data-testid', 'studio-starter-chapters');
             const pills = within(group).getAllByRole('button');
-            expect(pills).toHaveLength(4);
+            expect(pills).toHaveLength(6);
             expect(pills.map((pill) => pill.getAttribute('data-testid'))).toEqual([
                 'studio-starter-golden-lost-clockwork-library',
                 `studio-starter-${MOONLIT_OBSERVATORY_PACK_ID}`,
                 `studio-starter-${WHISPERING_HARBOR_PACK_ID}`,
-                `studio-starter-${LANTERN_MARKET_PACK_ID}`
+                `studio-starter-${LANTERN_MARKET_PACK_ID}`,
+                `studio-starter-${CLOUDBRIDGE_WEATHER_PACK_ID}`,
+                `studio-starter-${FORGOTTEN_LETTERS_PACK_ID}`
             ]);
+            expect(pillFor(CLOUDBRIDGE_WEATHER_PACK_ID)).toHaveTextContent('Chapter 5');
+            expect(pillFor(CLOUDBRIDGE_WEATHER_PACK_ID)).toHaveTextContent('Cloudbridge Weather Station');
+            expect(pillFor(FORGOTTEN_LETTERS_PACK_ID)).toHaveTextContent('Chapter 6');
+            expect(pillFor(FORGOTTEN_LETTERS_PACK_ID)).toHaveTextContent('20 items');
             expect(pillFor(LANTERN_MARKET_PACK_ID)).toHaveTextContent('Chapter 4');
             expect(pillFor(LANTERN_MARKET_PACK_ID)).toHaveTextContent('Lantern Market of Irregular Verbs');
             expect(pillFor(LANTERN_MARKET_PACK_ID)).toHaveTextContent('25 items');
@@ -254,10 +267,10 @@ describe('EducatorPackStudio', () => {
                 if (other.pack.packId !== pack.packId) expect(pillFor(other.pack.packId)).toHaveAttribute('aria-pressed', 'false');
             });
 
-            // The metadata resets to the selected chapter's own values, not the edits made on Chapter 1.
+            // The metadata resets to the selected chapter's own values, not the edits made on Chapter 1 (Bridge chapters carry the `bridge` band).
             expect(screen.getByTestId('studio-title')).toHaveValue(pack.title);
             expect(screen.getByTestId('studio-title-zh')).toHaveValue(pack.titleZh);
-            expect(screen.getByTestId('studio-grade-band')).toHaveValue('upper-primary');
+            expect(screen.getByTestId('studio-grade-band')).toHaveValue(pack.gradeBand);
 
             // The item list is the chapter's own items, every one enabled again, and the previous build is gone.
             const items = screen.getByTestId('studio-items');
@@ -290,7 +303,7 @@ describe('EducatorPackStudio', () => {
                 packId: slugifyPackId(pack.title),
                 title: pack.title,
                 titleZh: pack.titleZh,
-                gradeBand: 'upper-primary',
+                gradeBand: pack.gradeBand,
                 reviewerStatus: 'educator-edited'
             }));
             expect(parsed.pack?.items.map((item) => item.id)).toEqual(pack.items.map((item) => item.id));
@@ -368,7 +381,7 @@ describe('EducatorPackStudio', () => {
             expect(matrix).toHaveAttribute('data-export-private', 'true');
             expect(screen.getByTestId('coverage-count')).toHaveTextContent('13 / 28 slots covered');
             expect(screen.getByTestId('coverage-badge')).toHaveTextContent('15 slots still open');
-            expect(screen.getByTestId('coverage-library-hint')).toHaveTextContent('With the built-in 4 chapters: 28 / 28 slots covered.');
+            expect(screen.getByTestId('coverage-library-hint')).toHaveTextContent('With the built-in 6 chapters: 28 / 28 slots covered.');
             expect(cell('past_tense_basic', 'practice')).toHaveTextContent('6');
             expect(cell('present_simple', 'day-7')).toHaveTextContent(/^0$/);
 
@@ -380,7 +393,7 @@ describe('EducatorPackStudio', () => {
             expect(cell('past_tense_basic', 'practice')).toHaveAttribute('data-filled', 'true');
             expect(screen.getByTestId('coverage-count')).toHaveTextContent('13 / 28 slots covered');
             expect(screen.getByTestId('coverage-badge')).toHaveTextContent('15 slots still open');
-            expect(screen.getByTestId('coverage-library-hint')).toHaveTextContent('With the built-in 4 chapters: 28 / 28 slots covered.');
+            expect(screen.getByTestId('coverage-library-hint')).toHaveTextContent('With the built-in 6 chapters: 28 / 28 slots covered.');
             fireEvent.click(within(toggled).getByRole('checkbox'));
             expect(cell('past_tense_basic', 'practice')).toHaveTextContent('6');
             expect(screen.getByTestId('coverage-count')).toHaveTextContent('13 / 28 slots covered');
@@ -390,7 +403,7 @@ describe('EducatorPackStudio', () => {
             fireEvent.click(within(screen.getByTestId(`studio-item-${DAY7_PROBE_ID}`)).getByRole('checkbox'));
             expect(cell('past_tense_basic', 'day-7')).toHaveTextContent(/^0$/);
             expect(screen.getByTestId('coverage-count')).toHaveTextContent('12 / 28 slots covered');
-            expect(screen.getByTestId('coverage-library-hint')).toHaveTextContent('With the built-in 4 chapters: 27 / 28 slots covered.');
+            expect(screen.getByTestId('coverage-library-hint')).toHaveTextContent('With the built-in 6 chapters: 27 / 28 slots covered.');
             fireEvent.click(screen.getByTestId('coverage-scope-library'));
             expect(screen.getByTestId('coverage-count')).toHaveTextContent('27 / 28 slots covered');
             expect(screen.getByTestId('coverage-badge')).toHaveAttribute('data-state', 'partial');
@@ -408,7 +421,7 @@ describe('EducatorPackStudio', () => {
             expect(screen.getByTestId('coverage-count')).toHaveTextContent('13 / 28 slots covered');
         });
 
-        test('shows the full 4-chapter library at 28 / 28 with the edited chapter marked and the others one tap away', async () => {
+        test('shows the full 6-chapter library at 28 / 28 with the edited chapter marked and the others one tap away', async () => {
             render(<EducatorPackStudio t={translations.en} />);
             await screen.findByTestId('studio-items');
 
@@ -420,11 +433,12 @@ describe('EducatorPackStudio', () => {
             expect(badge).toHaveTextContent('All 7 Gold Seals Ready Offline');
             expect(badge).toHaveClass('text-emerald-700');
             screen.getAllByRole('cell').forEach((element) => expect(element).toHaveAttribute('data-filled', 'true'));
-            expect(cell('past_tense_basic', 'practice')).toHaveTextContent('18');
+            // Past-tense practice grew from 18 to 28 with the two Bridge chapters (six shape-shifters between them); vocab transfer is still Chapter 4's alone.
+            expect(cell('past_tense_basic', 'practice')).toHaveTextContent('28');
             expect(cell('vocab_context_meaning', 'transfer')).toHaveTextContent('1');
 
             const rows = screen.getAllByTestId(/^coverage-chapter-/);
-            expect(rows).toHaveLength(4);
+            expect(rows).toHaveLength(6);
             STARTER_UNIT_PACKS.forEach((meta, index) => {
                 expect(rows[index]).toHaveTextContent(meta.badge);
                 expect(rows[index]).toHaveTextContent(meta.shortTitle);
@@ -432,7 +446,7 @@ describe('EducatorPackStudio', () => {
             expect(rows[0]).toHaveAttribute('data-active', 'true');
             expect(rows[0]).toHaveTextContent('Editing');
             expect(within(rows[0]).queryByRole('button')).not.toBeInTheDocument();
-            [1, 2, 3].forEach((index) => expect(within(rows[index]).getByRole('button')).toHaveClass('min-h-[44px]'));
+            [1, 2, 3, 4, 5].forEach((index) => expect(within(rows[index]).getByRole('button')).toHaveClass('min-h-[44px]'));
             // Switching back is instant and keeps the chapter's own view.
             fireEvent.click(screen.getByTestId('coverage-scope-pack'));
             expect(screen.getByTestId('coverage-count')).toHaveTextContent('13 / 28 slots covered');
@@ -503,7 +517,7 @@ describe('EducatorPackStudio', () => {
             expect(screen.getByTestId(`coverage-chapter-${MOONLIT_OBSERVATORY_PACK_ID}`)).toHaveTextContent('17 items · 7/7 objectives · 10/28 slots');
         });
 
-        test('audits the approved-questions list as a custom pack layered beside the four chapters, and Inspect returns to the library', async () => {
+        test('audits the approved-questions list as a custom pack layered beside the six chapters, and Inspect returns to the library', async () => {
             mockGetContentReviewQueue.mockResolvedValue([
                 approvedQuestion(),
                 approvedQuestion({ id: 502, assessmentRole: 'delayed-probe', probeStage: 'day-1', contextId: 'review_context_2' })
@@ -518,13 +532,13 @@ describe('EducatorPackStudio', () => {
             expect(cell('past_tense_basic', 'practice')).toHaveTextContent('1');
             expect(cell('past_tense_basic', 'day-1')).toHaveTextContent('1');
             expect(screen.getByTestId('coverage-badge')).toHaveTextContent('26 slots still open');
-            expect(screen.getByTestId('coverage-library-hint')).toHaveTextContent('With the built-in 4 chapters: 28 / 28 slots covered.');
+            expect(screen.getByTestId('coverage-library-hint')).toHaveTextContent('With the built-in 6 chapters: 28 / 28 slots covered.');
 
-            // The library scope lists the custom pack first (under its export slug), then the four untouched chapters.
+            // The library scope lists the custom pack first (under its export slug), then the six untouched chapters.
             fireEvent.click(screen.getByTestId('coverage-scope-library'));
             expect(screen.getByTestId('coverage-count')).toHaveTextContent('28 / 28 slots covered');
             const rows = screen.getAllByTestId(/^coverage-chapter-/);
-            expect(rows).toHaveLength(5);
+            expect(rows).toHaveLength(7);
             expect(rows[0]).toHaveAttribute('data-testid', `coverage-chapter-${slugifyPackId(GOLDEN_UNIT_PACK.title)}`);
             expect(rows[0]).toHaveAttribute('data-active', 'true');
             expect(rows[0]).toHaveTextContent('This pack');
@@ -540,7 +554,7 @@ describe('EducatorPackStudio', () => {
             expect(screen.queryByTestId('studio-item-review-501')).not.toBeInTheDocument();
             expect(screen.getByTestId('coverage-scope-library')).toHaveAttribute('aria-pressed', 'true');
             expect(screen.getByTestId(`coverage-chapter-${WHISPERING_HARBOR_PACK_ID}`)).toHaveAttribute('data-active', 'true');
-            expect(screen.getAllByTestId(/^coverage-chapter-/)).toHaveLength(4);
+            expect(screen.getAllByTestId(/^coverage-chapter-/)).toHaveLength(6);
             expect(screen.getByTestId('coverage-count')).toHaveTextContent('28 / 28 slots covered');
         });
 

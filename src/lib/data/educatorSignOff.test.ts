@@ -206,11 +206,11 @@ describe('educatorSignOff · inspectStudioItemForSignOff', () => {
         expect(checkById({ ...ORIGINAL, supportLevel: 3 }, 'measurement-context').passed).toBe(true);
     });
 
-    test('every one of the 84 built-in starter items is ready to approve (zero blocking issues across all four chapters)', () => {
-        const every = STARTER_UNIT_PACKS.flatMap((meta) => meta.pack.items.map((item) => ({ chapter: meta.chapterNumber, item })));
+    test('every one of the 124 built-in starter items is ready to approve (zero blocking issues across all six chapters), and both Bridge chapters pass every advisory too', () => {
+        const every = STARTER_UNIT_PACKS.flatMap((meta) => meta.pack.items.map((item) => ({ chapter: meta.chapterNumber, track: meta.track, item })));
         expect(every).toHaveLength(STARTER_UNIT_PACK_ITEM_COUNT);
-        expect(STARTER_UNIT_PACK_ITEM_COUNT).toBe(84);
-        expect(STARTER_UNIT_PACKS.map((meta) => meta.pack.items.length)).toEqual([23, 18, 18, 25]);
+        expect(STARTER_UNIT_PACK_ITEM_COUNT).toBe(124);
+        expect(STARTER_UNIT_PACKS.map((meta) => meta.pack.items.length)).toEqual([23, 18, 18, 25, 20, 20]);
         const notReady = every.filter(({ item }) => !inspectStudioItemForSignOff(item).readyToApprove);
         expect(notReady.map(({ chapter, item }) => `chapter ${chapter}: ${item.id}`)).toEqual([]);
         every.forEach(({ item }) => {
@@ -222,6 +222,12 @@ describe('educatorSignOff · inspectStudioItemForSignOff', () => {
                 expect(check.detailZh).not.toMatch(/\b(?:undefined|NaN)\b/);
             });
         });
+        // The Bridge chapters (V4 / R05) are held to the stricter bar: bilingual coaching on every wrong option and a Gremlin on every item,
+        // Sentence Builders included, so both advisories pass on all forty items.
+        const bridge = every.filter(({ track }) => track === 'bridge');
+        expect(bridge).toHaveLength(40);
+        const advisoryMisses = bridge.filter(({ item }) => inspectStudioItemForSignOff(item).checks.some((check) => !check.passed));
+        expect(advisoryMisses.map(({ item }) => item.id)).toEqual([]);
     });
 
     test('pins which checks veto approval', () => {

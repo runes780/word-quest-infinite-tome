@@ -6,6 +6,8 @@ import { getActiveUnitPack, setActiveUnitPack } from './learningRunAdapter';
 import { GOLDEN_UNIT_PACK } from './goldenUnitPack';
 import { LEARNING_OBJECTIVES } from './learningObjectives';
 import {
+    CLOUDBRIDGE_WEATHER_PACK,
+    FORGOTTEN_LETTERS_PACK,
     LANTERN_MARKET_PACK,
     MOONLIT_OBSERVATORY_PACK,
     STARTER_UNIT_PACKS,
@@ -99,7 +101,10 @@ const STARTER_PACKS: ReadonlyArray<[string, ReviewedUnitPack]> = [
     ['Chapter 1 · Lost Clockwork Library', GOLDEN_UNIT_PACK],
     ['Chapter 2 · Moonlit Botanical Observatory', MOONLIT_OBSERVATORY_PACK],
     ['Chapter 3 · Harbor of Whispering Maps', WHISPERING_HARBOR_PACK],
-    ['Chapter 4 · Lantern Market of Irregular Verbs', LANTERN_MARKET_PACK]
+    ['Chapter 4 · Lantern Market of Irregular Verbs', LANTERN_MARKET_PACK],
+    // Bridge Track (Classroom Ecosystem V4 / R05)
+    ['Chapter 5 · Cloudbridge Weather Station', CLOUDBRIDGE_WEATHER_PACK],
+    ['Chapter 6 · Archive of Forgotten Letters', FORGOTTEN_LETTERS_PACK]
 ];
 
 const SYNTHETIC_STEP = 'Synthetic public-safe simulation step';
@@ -326,9 +331,10 @@ describe('the transfer gate across the whole starter library', () => {
 const LIBRARY: readonly ReviewedUnitPack[] = STARTER_UNIT_PACKS.map((meta) => meta.pack);
 const MEASUREMENT_STAGES = ['day-1', 'day-7'] as const;
 /**
- * The wall-clock budget for the whole 4-chapter × 2-stage × 500-seed cross-pack matrix, determinism re-run
- * included. A regression guard against an order-of-magnitude slowdown of the selector or the routing loop
- * (the matrix takes well under a tenth of this locally), not a benchmark.
+ * The wall-clock budget for the whole 6-chapter × 2-stage × 500-seed cross-pack matrix (26 runs since the two
+ * Bridge chapters of V4 / R05 joined the four Foundations chapters), determinism re-run included. A regression
+ * guard against an order-of-magnitude slowdown of the selector or the routing loop (the matrix still takes well
+ * under a tenth of this locally), not a benchmark.
  */
 const CROSS_PACK_MATRIX_FAST_BUDGET_MS = 20_000;
 
@@ -595,7 +601,7 @@ describe('cross-pack measurement resolution with no pack active and under tamper
     });
 });
 
-describe('the 4-chapter × 500-seed cross-pack matrix', () => {
+describe('the 6-chapter × 500-seed cross-pack matrix', () => {
     afterEach(() => {
         setActiveUnitPack(null);
     });
@@ -616,14 +622,14 @@ describe('the 4-chapter × 500-seed cross-pack matrix', () => {
         return reports;
     }
 
-    test('stays fast and is 100% deterministic across all 4 chapters × 500 seeds', () => {
+    test('stays fast and is 100% deterministic across all 6 chapters × 500 seeds', () => {
         const startedAt = Date.now();
         const first = runMatrix();
         const elapsedMs = Date.now() - startedAt;
         const second = runMatrix();
 
-        // Deterministic: 18 simulations × 500 seeds = 9,000 runs reproduce every routing total, every gate, and the exact served-item sequence.
-        expect(first).toHaveLength(18);
+        // Deterministic: 26 simulations × 500 seeds = 13,000 runs reproduce every routing total, every gate, and the exact served-item sequence.
+        expect(first).toHaveLength(26);
         expect(first.every((report) => report.seeds === 500 && report.completedRuns === 500 && report.deadEnds === 0)).toBe(true);
         expect(second).toEqual(first);
         expect(second.map((report) => report.crossPack.servedSequenceHash)).toEqual(first.map((report) => report.crossPack.servedSequenceHash));

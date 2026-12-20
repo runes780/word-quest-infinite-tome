@@ -196,16 +196,17 @@ describe('landingI18n EN/ZH parity', () => {
 // Accurate V3 copy
 // ---------------------------------------------------------------------------
 describe('accurate V3 copy', () => {
-    test('English page names the four chapters, the content counts, the four mechanics, the Strategy Pouch, the six Gremlins, Memory Echo, the untimed Daily Warm-Up, the 8-key receipt, and the research boundary', () => {
+    test('English page names the six chapters on two tracks, the content counts, the four mechanics, the Strategy Pouch, the six Gremlins, Memory Echo, the untimed Daily Warm-Up, the 8-key receipt, and the research boundary', () => {
         const { container, text } = renderLanding('en');
 
-        // 4 illustrated storybook chapters
-        for (const chapter of ['Lost Clockwork Library', 'Moonlit Botanical Observatory', 'Harbor of Whispering Maps', 'Lantern Market of Irregular Verbs']) {
+        // 6 illustrated storybook chapters: four Foundations, two Bridge (V4 / R05)
+        for (const chapter of ['Lost Clockwork Library', 'Moonlit Botanical Observatory', 'Harbor of Whispering Maps', 'Lantern Market of Irregular Verbs', 'Cloudbridge Weather Station', 'Archive of Forgotten Letters']) {
             expect(text).toContain(chapter);
         }
-        // 84 reviewed items, 20 illustrated pages, 28 / 28 slots
-        expect(text).toMatch(/84/);
-        expect(text).toMatch(/20/);
+        expect(text).toMatch(/Bridge/);
+        // 124 reviewed items, 30 illustrated pages, 28 / 28 slots
+        expect(text).toMatch(/124/);
+        expect(text).toMatch(/30/);
         expect(text).toContain('illustrated story pages');
         expect(text).toContain('28 / 28');
         // 4 mechanics
@@ -256,10 +257,11 @@ describe('accurate V3 copy', () => {
     test('Chinese page carries the same V3 facts in Chinese', () => {
         const { text } = renderLanding('zh');
 
-        for (const chapter of ['失落的发条图书馆', '月光植物天文台', '低语海港地图集', '不规则动词灯笼集市']) {
+        for (const chapter of ['失落的发条图书馆', '月光植物天文台', '低语海港地图集', '不规则动词灯笼集市', '云桥气象站', '遗忘信件档案馆']) {
             expect(text).toContain(chapter);
         }
-        expect(text).toMatch(/84/);
+        expect(text).toContain('初中衔接');
+        expect(text).toMatch(/124/);
         expect(text).toContain('28 / 28');
         for (const mechanic of ['寻证高亮', '排雷修复', '语块组句', '听音先行']) {
             expect(text).toContain(mechanic);

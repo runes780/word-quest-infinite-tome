@@ -282,11 +282,14 @@ describe('learning run adapter cross-pack measurement items', () => {
 
     it('fills a delayed-probe node from the starter chapters when no pack is active, preferring the step’s own family', () => {
         const items = selectCrossPackItemsForStep(tookProbeStep(), { activePack: null });
-        // Chapter 3 carries the `took` echo itself; Chapter 1's other past-tense family fills the remaining count.
-        expect(items.map((item) => item.packItemId)).toEqual(['harbor-past-took-day-1', 'past-visited-day-1']);
+        // Chapter 3 carries the `took` echo itself; Chapter 1's and the two Bridge chapters' other past-tense families fill the
+        // remaining count in chapter order (V4 / R05).
+        expect(items.map((item) => item.packItemId)).toEqual(['harbor-past-took-day-1', 'past-visited-day-1', 'cloudbridge-past-flew-day-1', 'archive-past-sent-day-1']);
         expect(items[0].contentPackId).toBe(WHISPERING_HARBOR_PACK_ID);
         expect(items[0].itemFamilyId).toBe('family_past_irregular_took');
         expect(items[1].itemFamilyId).toBe('family_past_irregular_took');
+        expect(items[2].itemFamilyId).toBe('family_past_irregular_took');
+        expect(items[3].itemFamilyId).toBe('family_past_irregular_took');
         items.forEach((item) => {
             expect(item).toEqual(expect.objectContaining({
                 assessmentRole: 'delayed-probe',
@@ -305,8 +308,8 @@ describe('learning run adapter cross-pack measurement items', () => {
             originalContextId: 'golden_past_visited_context_4'
         });
         const items = selectCrossPackItemsForStep(visitedStep, { activePack: null });
-        // Chapter 1's probe sits in the forbidden context; Chapter 3's `took` probe stands in.
-        expect(items.map((item) => item.packItemId)).toEqual(['harbor-past-took-day-1']);
+        // Chapter 1's probe sits in the forbidden context; Chapter 3's `took` probe and the Bridge chapters' `flew` / `sent` echoes stand in.
+        expect(items.map((item) => item.packItemId)).toEqual(['harbor-past-took-day-1', 'cloudbridge-past-flew-day-1', 'archive-past-sent-day-1']);
         expect(items[0]).toEqual(expect.objectContaining({
             itemFamilyId: 'family_past_regular_visited',
             equivalenceGroup: 'equiv_past_regular_ed',
@@ -329,8 +332,8 @@ describe('learning run adapter cross-pack measurement items', () => {
     it('never promotes practice items into measurement roles, keeps practice nodes on the active pack, and honours the limit', () => {
         // Only Chapter 4 authors a present-simple transfer (V3 / Q02): exactly that reviewed item fills the node.
         expect(selectCrossPackItemsForStep(measurementStep({ assessmentRole: 'transfer', attemptKind: 'transfer', type: 'transfer', probeStage: undefined, objectiveId: 'present_simple' }), { activePack: null }).map((item) => item.packItemId)).toEqual(['lantern-present-hangs-transfer']);
-        // Only Chapter 4 authors a present-simple day-7 probe: a day-1 probe is never served for a day-7 step.
-        expect(selectCrossPackItemsForStep(measurementStep({ probeStage: 'day-7', objectiveId: 'present_simple' }), { activePack: null }).map((item) => item.packItemId)).toEqual(['lantern-present-lights-day-7']);
+        // Chapters 4 and 5 author the present-simple day-7 probes: a day-1 probe is never served for a day-7 step.
+        expect(selectCrossPackItemsForStep(measurementStep({ probeStage: 'day-7', objectiveId: 'present_simple' }), { activePack: null }).map((item) => item.packItemId)).toEqual(['lantern-present-lights-day-7', 'cloudbridge-present-records-day-7']);
         // Without Chapter 4 both steps still wait: nothing is promoted from practice to fill them.
         const firstThreeChapters = { activePack: null, starterPacks: [GOLDEN_UNIT_PACK, MOONLIT_OBSERVATORY_PACK, WHISPERING_HARBOR_PACK] };
         expect(selectCrossPackItemsForStep(measurementStep({ assessmentRole: 'transfer', attemptKind: 'transfer', type: 'transfer', probeStage: undefined, objectiveId: 'present_simple' }), firstThreeChapters)).toEqual([]);
@@ -352,8 +355,8 @@ describe('learning run adapter cross-pack measurement items', () => {
             items: WHISPERING_HARBOR_PACK.items.map((item) => (item.assessmentRole === 'delayed-probe' ? { ...item, reviewerStatus: 'unreviewed' as const } : item))
         };
         const items = selectCrossPackItemsForStep(tookProbeStep(), { activePack: tampered });
-        // Harbor's unreviewed probe is refused; the stock Harbor chapter is skipped (same packId); Chapter 1 stands in.
-        expect(items.map((item) => item.packItemId)).toEqual(['past-visited-day-1']);
+        // Harbor's unreviewed probe is refused; the stock Harbor chapter is skipped (same packId); Chapter 1 and the Bridge chapters stand in.
+        expect(items.map((item) => item.packItemId)).toEqual(['past-visited-day-1', 'cloudbridge-past-flew-day-1', 'archive-past-sent-day-1']);
         expect(items[0].itemFamilyId).toBe('family_past_irregular_took');
         expect(items[0].reviewerStatus).toBe('system-reviewed');
     });
@@ -363,9 +366,9 @@ describe('learning run adapter cross-pack measurement items', () => {
         // Chapter 2 owns the `waters` echo; Chapter 1's `walks` family fills the count in chapter order; Chapter 3 has no
         // present-simple probe, and Chapter 4's only present-simple probe is a day-7 one, so it stays out of a day-1 step.
         expect(items.map((item) => item.packItemId)).toEqual(['observatory-waters-day-1', 'present-walks-day-1']);
-        // The same family's day-7 step is carried by Chapter 4 alone, tagged with the scheduled family so the answer closes it.
+        // The same family's day-7 step is carried by Chapters 4 and 5, tagged with the scheduled family so the answer closes it.
         const day7 = selectCrossPackItemsForStep(measurementStep({ probeStage: 'day-7', objectiveId: 'present_simple', itemFamilyId: 'family_present_routine_waters', equivalenceGroup: 'equiv_present_routine_waters_s', originalContextId: 'observatory_present_waters_context_1' }), { activePack: null });
-        expect(day7.map((item) => item.packItemId)).toEqual(['lantern-present-lights-day-7']);
+        expect(day7.map((item) => item.packItemId)).toEqual(['lantern-present-lights-day-7', 'cloudbridge-present-records-day-7']);
         expect(day7[0]).toEqual(expect.objectContaining({ itemFamilyId: 'family_present_routine_waters', equivalenceGroup: 'equiv_present_routine_waters_s', probeStage: 'day-7', supportLevel: 0 }));
         expect(items[0].contentPackId).toBe(MOONLIT_OBSERVATORY_PACK.packId);
     });

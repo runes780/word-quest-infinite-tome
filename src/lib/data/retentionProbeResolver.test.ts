@@ -10,7 +10,11 @@ import {
     WHISPERING_HARBOR_PACK,
     WHISPERING_HARBOR_PACK_ID,
     LANTERN_MARKET_PACK,
-    LANTERN_MARKET_PACK_ID
+    LANTERN_MARKET_PACK_ID,
+    CLOUDBRIDGE_WEATHER_PACK,
+    CLOUDBRIDGE_WEATHER_PACK_ID,
+    FORGOTTEN_LETTERS_PACK,
+    FORGOTTEN_LETTERS_PACK_ID
 } from './starterUnitPacks';
 import { setActiveUnitPack } from './learningRunAdapter';
 import { buildDueRetentionProbes, type DueRetentionProbe } from './retentionProbes';
@@ -567,7 +571,7 @@ describe('answering a resolved probe closes the due probe and earns retention ev
     });
 
     it('Q02: every one of the seven objectives can earn a Gold Seal from the starter library alone, with no pack active and no API key', () => {
-        // One reviewed practice context per objective, taken from across the four chapters.
+        // One reviewed practice context per objective, taken from across the six chapters.
         const starts: ReadonlyArray<[LearningObjectiveId, string, string, string]> = [
             ['present_simple', WATERS, WATERS_EQUIV, 'observatory_present_waters_context_1'],
             ['past_tense_basic', TOOK, TOOK_EQUIV, 'harbor_past_took_context_1'],
@@ -720,32 +724,34 @@ describe('buildMemoryEchoLaunch', () => {
 // --- Offline measurement coverage audit ---------------------------------------------
 
 describe('summarizeOfflineMeasurementCoverage', () => {
-    it('reports all 7 canonical objectives in catalog order with reviewed practice, day-1, day-7 and transfer counts for the four-chapter starter library', () => {
+    it('reports all 7 canonical objectives in catalog order with reviewed practice, day-1, day-7 and transfer counts for the six-chapter starter library on two tracks', () => {
         const coverage = summarizeOfflineMeasurementCoverage();
         expect(coverage.objectives.map((entry) => entry.objectiveId)).toEqual(LEARNING_OBJECTIVES.map((objective) => objective.objectiveId));
-        expect(coverage.packCount).toBe(4);
-        expect(coverage.itemCount).toBe(84);
+        expect(coverage.packCount).toBe(6);
+        expect(coverage.itemCount).toBe(124);
         expect(coverage.itemCount).toBe(STARTER_UNIT_PACK_ITEM_COUNT);
-        expect(coverage.totals).toEqual({ practice: 57, 'day-1': 9, 'day-7': 7, transfer: 11 });
-        expect(coverage.packs.map((pack) => pack.packId)).toEqual([GOLDEN_UNIT_PACK_ID, MOONLIT_OBSERVATORY_PACK_ID, WHISPERING_HARBOR_PACK_ID, LANTERN_MARKET_PACK_ID]);
+        expect(coverage.totals).toEqual({ practice: 85, 'day-1': 13, 'day-7': 11, transfer: 15 });
+        expect(coverage.packs.map((pack) => pack.packId)).toEqual([
+            GOLDEN_UNIT_PACK_ID, MOONLIT_OBSERVATORY_PACK_ID, WHISPERING_HARBOR_PACK_ID, LANTERN_MARKET_PACK_ID, CLOUDBRIDGE_WEATHER_PACK_ID, FORGOTTEN_LETTERS_PACK_ID
+        ]);
 
         const countsByObjective = Object.fromEntries(coverage.objectives.map((entry) => [entry.objectiveId, entry.counts]));
         expect(countsByObjective).toEqual({
-            present_simple: { practice: 11, 'day-1': 2, 'day-7': 1, transfer: 1 },
-            past_tense_basic: { practice: 18, 'day-1': 2, 'day-7': 1, transfer: 2 },
-            vocab_context_meaning: { practice: 4, 'day-1': 1, 'day-7': 1, transfer: 1 },
-            pronoun_reference: { practice: 5, 'day-1': 1, 'day-7': 1, transfer: 1 },
-            preposition_place_time: { practice: 11, 'day-1': 1, 'day-7': 1, transfer: 1 },
-            reading_detail: { practice: 4, 'day-1': 1, 'day-7': 1, transfer: 2 },
-            reading_inference: { practice: 4, 'day-1': 1, 'day-7': 1, transfer: 3 }
+            present_simple: { practice: 16, 'day-1': 2, 'day-7': 2, transfer: 1 },
+            past_tense_basic: { practice: 28, 'day-1': 4, 'day-7': 1, transfer: 2 },
+            vocab_context_meaning: { practice: 6, 'day-1': 1, 'day-7': 3, transfer: 1 },
+            pronoun_reference: { practice: 8, 'day-1': 2, 'day-7': 1, transfer: 1 },
+            preposition_place_time: { practice: 15, 'day-1': 1, 'day-7': 1, transfer: 3 },
+            reading_detail: { practice: 6, 'day-1': 2, 'day-7': 2, transfer: 2 },
+            reading_inference: { practice: 6, 'day-1': 1, 'day-7': 1, transfer: 5 }
         });
         expect(coverage.objectives.find((entry) => entry.objectiveId === 'past_tense_basic')).toEqual(expect.objectContaining({
             title: 'Basic Past Tense',
-            counts: { practice: 18, 'day-1': 2, 'day-7': 1, transfer: 2 },
-            families: { practice: 12, 'day-1': 2, 'day-7': 1, transfer: 2 },
+            counts: { practice: 28, 'day-1': 4, 'day-7': 1, transfer: 2 },
+            families: { practice: 18, 'day-1': 4, 'day-7': 1, transfer: 2 },
             missingSlots: []
         }));
-        expect(coverage.objectives.find((entry) => entry.objectiveId === 'preposition_place_time')?.families).toEqual({ practice: 6, 'day-1': 1, 'day-7': 1, transfer: 1 });
+        expect(coverage.objectives.find((entry) => entry.objectiveId === 'preposition_place_time')?.families).toEqual({ practice: 8, 'day-1': 1, 'day-7': 1, transfer: 3 });
 
         // Q02 (Chapter 4) filled the 13 slots the first three chapters lacked: the 7 × 4 offline Gold-Seal matrix is complete.
         expect(coverage.missingSlots).toEqual([]);
@@ -770,6 +776,24 @@ describe('summarizeOfflineMeasurementCoverage', () => {
         }, 0);
         expect(chapter4Measurement).toBe(13);
         expect(new Set(filled.map((slot) => `${slot.objectiveId}:${slot.slot}`)).size).toBe(13);
+
+        // The Bridge Track (V4 / R05) widens the matrix with a second family per slot it touches, and only deepens it: the
+        // Foundations chapters alone are still 28 / 28 at the pre-R05 counts, and the two Bridge chapters alone are not complete.
+        const foundations = summarizeOfflineMeasurementCoverage([GOLDEN_UNIT_PACK, MOONLIT_OBSERVATORY_PACK, WHISPERING_HARBOR_PACK, LANTERN_MARKET_PACK]);
+        expect(foundations).toEqual(expect.objectContaining({ packCount: 4, itemCount: 84, complete: true, totals: { practice: 57, 'day-1': 9, 'day-7': 7, transfer: 11 } }));
+        expect(foundations.objectives.find((entry) => entry.objectiveId === 'past_tense_basic')?.counts).toEqual({ practice: 18, 'day-1': 2, 'day-7': 1, transfer: 2 });
+        const bridge = summarizeOfflineMeasurementCoverage([CLOUDBRIDGE_WEATHER_PACK, FORGOTTEN_LETTERS_PACK]);
+        expect(bridge).toEqual(expect.objectContaining({ packCount: 2, itemCount: 40, complete: false, totals: { practice: 28, 'day-1': 4, 'day-7': 4, transfer: 4 } }));
+        expect(bridge.objectives.find((entry) => entry.objectiveId === 'present_simple')?.counts).toEqual({ practice: 5, 'day-1': 0, 'day-7': 1, transfer: 0 });
+        expect(bridge.objectives.find((entry) => entry.objectiveId === 'pronoun_reference')?.counts).toEqual({ practice: 3, 'day-1': 1, 'day-7': 0, transfer: 0 });
+        // Every slot a Bridge measurement item lands in was already filled by a Foundations chapter: depth, never a new slot.
+        const bridgeSlots = [CLOUDBRIDGE_WEATHER_PACK, FORGOTTEN_LETTERS_PACK].flatMap((pack) => pack.items.filter((item) => item.assessmentRole !== 'practice'))
+            .map((item) => `${item.learningObjectiveId}:${measurementSlotForItem(item)}`);
+        expect(bridgeSlots).toHaveLength(12);
+        bridgeSlots.forEach((key) => {
+            const [objectiveId, slot] = key.split(':') as [string, 'day-1' | 'day-7' | 'transfer'];
+            expect(foundations.objectives.find((entry) => entry.objectiveId === objectiveId)!.counts[slot]).toBeGreaterThanOrEqual(1);
+        });
     });
 
     it('still reports the 13 missing slots for the first three chapters alone, so the audit keeps its teeth', () => {
@@ -796,7 +820,7 @@ describe('summarizeOfflineMeasurementCoverage', () => {
         expect(coverage.complete).toBe(false);
         // Chapter 4 on its own is not complete either: it carries only the slots the first three chapters lacked
         // (plus the day-7 / transfer partners its own probes needed), so the complete matrix is a property of the
-        // four-chapter library, not of any one chapter.
+        // four-chapter Foundations library, not of any one chapter.
         const chapter4Only = summarizeOfflineMeasurementCoverage([LANTERN_MARKET_PACK]);
         expect(chapter4Only.complete).toBe(false);
         expect(chapter4Only.missingSlots).toEqual([

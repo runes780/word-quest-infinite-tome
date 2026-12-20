@@ -1,7 +1,11 @@
 import { GOLDEN_UNIT_PACK_ID } from './goldenUnitPack';
-import { LANTERN_MARKET_PACK_ID, MOONLIT_OBSERVATORY_PACK_ID, WHISPERING_HARBOR_PACK_ID } from './starterUnitPacks';
+import { CLOUDBRIDGE_WEATHER_PACK_ID, FORGOTTEN_LETTERS_PACK_ID, LANTERN_MARKET_PACK_ID, MOONLIT_OBSERVATORY_PACK_ID, WHISPERING_HARBOR_PACK_ID } from './starterUnitPacks';
 import { isKnownObjectiveId } from './learningObjectives';
 import {
+    CLOUDBRIDGE_WEATHER_CHAPTER,
+    CLOUDBRIDGE_WEATHER_STORY_PACK_ID,
+    FORGOTTEN_LETTERS_CHAPTER,
+    FORGOTTEN_LETTERS_STORY_PACK_ID,
     GOLDEN_STORY_CHAPTER,
     LANTERN_MARKET_CHAPTER,
     LANTERN_MARKET_STORY_PACK_ID,
@@ -14,13 +18,15 @@ import {
     type StorySceneId
 } from './storyChapter';
 
-/** Illustration keys per chapter, in page order: five for Chapter 1 (P07), five each for Chapters 2 and 3 (P11), five for Chapter 4 (V3 / Q02). */
+/** Illustration keys per chapter, in page order: five for Chapter 1 (P07), five each for Chapters 2 and 3 (P11), five for Chapter 4 (V3 / Q02), five each for Chapters 5 and 6 (V4 / R05). */
 const GOLDEN_SCENES: readonly StorySceneId[] = ['clock-gate', 'brass-shelves', 'glowing-owl', 'silver-gear', 'lantern-hall'];
 const OBSERVATORY_SCENES: readonly StorySceneId[] = ['moonlit-dome', 'moon-blooms', 'star-charts', 'glass-key', 'seed-vault'];
 const HARBOR_SCENES: readonly StorySceneId[] = ['map-table', 'whisper-route', 'brass-compass', 'mist-wharf', 'ferry-dawn'];
 const LANTERN_SCENES: readonly StorySceneId[] = ['lantern-arch', 'ink-stall', 'tea-stall', 'ribbon-bridge', 'midnight-glow'];
-/** Every illustration key the registry may use: four chapters, twenty pages, each with its own inline SVG. */
-const ALL_SCENES: readonly StorySceneId[] = [...GOLDEN_SCENES, ...OBSERVATORY_SCENES, ...HARBOR_SCENES, ...LANTERN_SCENES];
+const CLOUDBRIDGE_SCENES: readonly StorySceneId[] = ['cloud-bridge', 'wind-vane', 'barometer-wall', 'signal-kite', 'rainbow-ridge'];
+const FORGOTTEN_LETTERS_SCENES: readonly StorySceneId[] = ['brass-mailbox', 'wax-seal', 'timetable-desk', 'ink-postcards', 'harbor-post'];
+/** Every illustration key the registry may use: six chapters, thirty pages, each with its own inline SVG. */
+const ALL_SCENES: readonly StorySceneId[] = [...GOLDEN_SCENES, ...OBSERVATORY_SCENES, ...HARBOR_SCENES, ...LANTERN_SCENES, ...CLOUDBRIDGE_SCENES, ...FORGOTTEN_LETTERS_SCENES];
 
 function splitSentences(paragraph: string): string[] {
     return paragraph.split(/(?<=[.!?])\s+/).map((sentence) => sentence.trim()).filter(Boolean);
@@ -74,24 +80,39 @@ describe('storyChapter registry', () => {
         expect(new Set(packIds).size).toBe(packIds.length);
     });
 
-    test('registers all four chapters (P07 + P11 + Q02) with 20 pages, 20 unique scenes, and no scene left unillustrated', () => {
-        expect(STORY_CHAPTERS).toEqual([GOLDEN_STORY_CHAPTER, MOONLIT_OBSERVATORY_CHAPTER, WHISPERING_HARBOR_CHAPTER, LANTERN_MARKET_CHAPTER]);
+    test('registers all six chapters (P07 + P11 + Q02 + R05) with 30 pages, 30 unique scenes, and no scene left unillustrated', () => {
+        expect(STORY_CHAPTERS).toEqual([
+            GOLDEN_STORY_CHAPTER,
+            MOONLIT_OBSERVATORY_CHAPTER,
+            WHISPERING_HARBOR_CHAPTER,
+            LANTERN_MARKET_CHAPTER,
+            CLOUDBRIDGE_WEATHER_CHAPTER,
+            FORGOTTEN_LETTERS_CHAPTER
+        ]);
         STORY_CHAPTERS.forEach((chapter, index) => {
             expect(chapter.pages).toHaveLength(5);
             expect(chapter.pages.map((page) => page.sceneId)).toHaveLength(new Set(chapter.pages.map((page) => page.sceneId)).size);
-            expect(chapter.subtitle).toMatch(/^Chapter [1234] · /);
+            expect(chapter.subtitle).toMatch(/^Chapter [1-6] · /);
             expect(chapter.subtitle.startsWith(`Chapter ${index + 1} · `)).toBe(true);
-            expect(chapter.subtitleZh).toMatch(/^第[一二三四]章 · /);
+            expect(chapter.subtitleZh).toMatch(/^第[一二三四五六]章 · /);
+            expect(chapter.subtitleZh.startsWith(`第${['一', '二', '三', '四', '五', '六'][index]}章 · `)).toBe(true);
         });
-        expect(STORY_CHAPTERS.map((chapter) => chapter.title)).toEqual(['Lost Clockwork Library', 'Moonlit Botanical Observatory', 'Harbor of Whispering Maps', 'Lantern Market of Irregular Verbs']);
-        expect(STORY_CHAPTERS.map((chapter) => chapter.titleZh)).toEqual(['失落的发条图书馆', '月光植物天文台', '低语海港地图集', '不规则动词灯笼集市']);
+        expect(STORY_CHAPTERS.map((chapter) => chapter.title)).toEqual([
+            'Lost Clockwork Library', 'Moonlit Botanical Observatory', 'Harbor of Whispering Maps', 'Lantern Market of Irregular Verbs',
+            'Cloudbridge Weather Station', 'Archive of Forgotten Letters'
+        ]);
+        expect(STORY_CHAPTERS.map((chapter) => chapter.titleZh)).toEqual([
+            '失落的发条图书馆', '月光植物天文台', '低语海港地图集', '不规则动词灯笼集市', '云桥气象站', '遗忘信件档案馆'
+        ]);
         const everyScene = STORY_CHAPTERS.flatMap((chapter) => chapter.pages.map((page) => page.sceneId));
-        expect(everyScene).toHaveLength(20);
-        expect(new Set(everyScene).size).toBe(20);
+        expect(everyScene).toHaveLength(30);
+        expect(new Set(everyScene).size).toBe(30);
         expect(new Set(everyScene)).toEqual(new Set(ALL_SCENES));
         expect(MOONLIT_OBSERVATORY_CHAPTER.pages.map((page) => page.sceneId)).toEqual(OBSERVATORY_SCENES);
         expect(WHISPERING_HARBOR_CHAPTER.pages.map((page) => page.sceneId)).toEqual(HARBOR_SCENES);
         expect(LANTERN_MARKET_CHAPTER.pages.map((page) => page.sceneId)).toEqual(LANTERN_SCENES);
+        expect(CLOUDBRIDGE_WEATHER_CHAPTER.pages.map((page) => page.sceneId)).toEqual(CLOUDBRIDGE_SCENES);
+        expect(FORGOTTEN_LETTERS_CHAPTER.pages.map((page) => page.sceneId)).toEqual(FORGOTTEN_LETTERS_SCENES);
         // Bilingual copy everywhere: every title, subtitle, page title, and paragraph has a Chinese twin.
         STORY_CHAPTERS.forEach((chapter) => {
             expect(chapter.title).not.toMatch(/[\u3400-\u9FFF]/);
@@ -111,19 +132,94 @@ describe('storyChapter registry', () => {
         });
         // No page is copied across chapters.
         const paragraphs = STORY_CHAPTERS.flatMap((chapter) => chapter.pages.map((page) => page.paragraph));
-        expect(new Set(paragraphs).size).toBe(20);
-        expect(new Set(STORY_CHAPTERS.flatMap((chapter) => chapter.pages.map((page) => page.title))).size).toBe(20);
+        expect(new Set(paragraphs).size).toBe(30);
+        expect(new Set(STORY_CHAPTERS.flatMap((chapter) => chapter.pages.map((page) => page.title))).size).toBe(30);
     });
 
-    test('pins Chapters 2, 3, and 4 to their starter pack ids and resolves them by pack id', () => {
+    test('pins Chapters 2–6 to their starter pack ids and resolves them by pack id', () => {
         expect(MOONLIT_OBSERVATORY_CHAPTER.packId).toBe(MOONLIT_OBSERVATORY_PACK_ID);
         expect(WHISPERING_HARBOR_CHAPTER.packId).toBe(WHISPERING_HARBOR_PACK_ID);
         expect(LANTERN_MARKET_CHAPTER.packId).toBe(LANTERN_MARKET_PACK_ID);
+        expect(CLOUDBRIDGE_WEATHER_CHAPTER.packId).toBe(CLOUDBRIDGE_WEATHER_PACK_ID);
+        expect(FORGOTTEN_LETTERS_CHAPTER.packId).toBe(FORGOTTEN_LETTERS_PACK_ID);
         expect(LANTERN_MARKET_STORY_PACK_ID).toBe(LANTERN_MARKET_PACK_ID);
+        expect(CLOUDBRIDGE_WEATHER_STORY_PACK_ID).toBe(CLOUDBRIDGE_WEATHER_PACK_ID);
+        expect(FORGOTTEN_LETTERS_STORY_PACK_ID).toBe(FORGOTTEN_LETTERS_PACK_ID);
         expect(getStoryChapterForPack(MOONLIT_OBSERVATORY_PACK_ID)).toBe(MOONLIT_OBSERVATORY_CHAPTER);
         expect(getStoryChapterForPack(WHISPERING_HARBOR_PACK_ID)).toBe(WHISPERING_HARBOR_CHAPTER);
         expect(getStoryChapterForPack(LANTERN_MARKET_PACK_ID)).toBe(LANTERN_MARKET_CHAPTER);
+        expect(getStoryChapterForPack(CLOUDBRIDGE_WEATHER_PACK_ID)).toBe(CLOUDBRIDGE_WEATHER_CHAPTER);
+        expect(getStoryChapterForPack(FORGOTTEN_LETTERS_PACK_ID)).toBe(FORGOTTEN_LETTERS_CHAPTER);
         expect(getStoryChapterForPack(GOLDEN_UNIT_PACK_ID)).toBe(GOLDEN_STORY_CHAPTER);
+    });
+
+    test('authors five distinct, three-sentence Chapter 5 pages that weave the four shape-shifters, the routine, `beside`, `gust`, and a pronoun across a clause', () => {
+        expectReadablePages(CLOUDBRIDGE_WEATHER_CHAPTER);
+        const [bridge, vane, wall, kite, ridge] = CLOUDBRIDGE_WEATHER_CHAPTER.pages;
+        expect(CLOUDBRIDGE_WEATHER_CHAPTER.subtitleZh).toBe('第五章 · 风暴镜与信号风筝');
+
+        // Page 1 plants the routines, the clock-time preposition, and the place preposition the pack practises.
+        expect(bridge.highlightWords).toEqual(expect.arrayContaining(['At seven o’clock', 'records', 'every morning', 'checks', 'beside the old signal tower']));
+        expect(bridge.objectiveIds).toEqual(expect.arrayContaining(['present_simple', 'preposition_place_time']));
+
+        // Page 2 carries three shape-shifters the pack teaches, never their -ed traps.
+        expect(vane.highlightWords).toEqual(expect.arrayContaining(['Yesterday', 'flew', 'knew', 'Last night', 'kept']));
+        expect(vane.objectiveIds).toContain('past_tense_basic');
+
+        // Page 3 carries the fourth shape-shifter beside the vocabulary, a stated detail, and the storm inference.
+        expect(wall.highlightWords).toEqual(expect.arrayContaining(['three brass dials', 'gust', 'tied down', 'told']));
+        expect(wall.objectiveIds).toEqual(expect.arrayContaining(['past_tense_basic', 'reading_detail', 'reading_inference', 'vocab_context_meaning']));
+
+        // Page 4 resolves a pronoun across a subordinate clause: the Bridge step up from adjacent-sentence pronouns.
+        expect(kite.paragraph).toMatch(/while Mei studied the storm glass\. She tapped/);
+        expect(kite.highlightWords).toEqual(expect.arrayContaining(['She', 'They']));
+        expect(kite.objectiveIds).toEqual(expect.arrayContaining(['pronoun_reference', 'reading_inference']));
+
+        // The payoff page names the chapter and lights the final scene.
+        expect(ridge.paragraph).toMatch(/Cloudbridge Weather Station was restored/);
+        expect(ridge.highlightWords).toEqual(expect.arrayContaining(['flew', 'was restored']));
+        expect(countOccurrences(ridge.paragraph, 'restored')).toBe(1);
+
+        // All four irregular past forms the pack teaches appear in the story, and no overgeneralized trap ever does.
+        const text = CLOUDBRIDGE_WEATHER_CHAPTER.pages.map((page) => page.paragraph).join(' ');
+        ['flew', 'knew', 'kept', 'told'].forEach((past) => expect(new RegExp(`\\b${past}\\b`).test(text)).toBe(true));
+        expect(text).not.toMatch(/\b(flied|knowed|keeped|telled)\b/);
+        // Nothing in the chapter resembles a real person, school, or textbook.
+        expect(text).not.toMatch(/school|classroom|grade \d|student|teacher/i);
+    });
+
+    test('authors five distinct, three-sentence Chapter 6 pages that weave `sent`, `brought`, pronouns across clauses and to a thing, `smudged`, and `behind`', () => {
+        expectReadablePages(FORGOTTEN_LETTERS_CHAPTER);
+        const [mailbox, seal, timetable, postcards, dusk] = FORGOTTEN_LETTERS_CHAPTER.pages;
+        expect(FORGOTTEN_LETTERS_CHAPTER.subtitleZh).toBe('第六章 · 蜡封与末班车');
+
+        // Page 1 plants the routines, the clock-time preposition, and the place preposition the pack practises.
+        expect(mailbox.highlightWords).toEqual(expect.arrayContaining(['At eight o’clock', 'sorts', 'Every morning', 'wipes', 'behind the heavy oak door']));
+        expect(mailbox.objectiveIds).toEqual(expect.arrayContaining(['present_simple', 'preposition_place_time']));
+
+        // Page 2 carries `sent` and resolves `It` to the wax seal: the first pronoun-to-a-thing on the ladder.
+        expect(seal.paragraph).toMatch(/with a cracked wax seal\. It still held/);
+        expect(seal.highlightWords).toEqual(expect.arrayContaining(['Yesterday', 'sent', 'It', 'She']));
+        expect(seal.objectiveIds).toEqual(expect.arrayContaining(['past_tense_basic', 'pronoun_reference']));
+        expect(seal.paragraph).not.toMatch(/\b(sended|bringed)\b/);
+
+        // Page 3 carries `brought` beside the vocabulary and a stated detail.
+        expect(timetable.highlightWords).toEqual(expect.arrayContaining(['Last week', 'brought', 'smudged', 'the line was closed']));
+        expect(timetable.objectiveIds).toEqual(expect.arrayContaining(['past_tense_basic', 'vocab_context_meaning', 'reading_detail']));
+
+        // Page 4 resolves `They` across a clause and infers the walk home.
+        expect(postcards.highlightWords).toEqual(expect.arrayContaining(['They', 'in armfuls', 'walking boots']));
+        expect(postcards.objectiveIds).toContain('reading_inference');
+
+        // The payoff page names the chapter and lights the final scene.
+        expect(dusk.paragraph).toMatch(/Archive of Forgotten Letters was restored/);
+        expect(dusk.highlightWords).toEqual(expect.arrayContaining(['sent', 'brought', 'was restored', 'behind the oak door']));
+        expect(countOccurrences(dusk.paragraph, 'restored')).toBe(1);
+
+        const text = FORGOTTEN_LETTERS_CHAPTER.pages.map((page) => page.paragraph).join(' ');
+        ['sent', 'brought'].forEach((past) => expect(new RegExp(`\\b${past}\\b`).test(text)).toBe(true));
+        expect(text).not.toMatch(/\b(sended|bringed)\b/);
+        expect(text).not.toMatch(/school|classroom|grade \d|student|teacher/i);
     });
 
     test('authors five distinct, two-to-three-sentence Chapter 4 pages that weave the four shape-shifters, the routine, `between`, and `dim`', () => {
@@ -348,8 +444,8 @@ describe('deriveStoryChapterProgress', () => {
         expect(restoredPages(2.9).restoredPageCount).toBe(2);
     });
 
-    test('restores the Chapter 2, Chapter 3, and Chapter 4 pages by the same honest, monotonic rule', () => {
-        [MOONLIT_OBSERVATORY_CHAPTER, WHISPERING_HARBOR_CHAPTER, LANTERN_MARKET_CHAPTER].forEach((chapter) => {
+    test('restores the Chapter 2 through Chapter 6 pages by the same honest, monotonic rule', () => {
+        [MOONLIT_OBSERVATORY_CHAPTER, WHISPERING_HARBOR_CHAPTER, LANTERN_MARKET_CHAPTER, CLOUDBRIDGE_WEATHER_CHAPTER, FORGOTTEN_LETTERS_CHAPTER].forEach((chapter) => {
             const pages = (count: number) => deriveStoryChapterProgress(chapter, { restoredCount: count });
             expect(pages(0).restoredPageCount).toBe(0);
             expect(pages(0).fullRestoredNarrationText).toBe('');

@@ -9,6 +9,8 @@ import {
 import { summarizeOfflineMeasurementCoverage } from './retentionProbeResolver';
 import { GOLDEN_UNIT_PACK, GOLDEN_UNIT_PACK_ID } from './goldenUnitPack';
 import {
+    CLOUDBRIDGE_WEATHER_PACK_ID,
+    FORGOTTEN_LETTERS_PACK_ID,
     LANTERN_MARKET_PACK_ID,
     MOONLIT_OBSERVATORY_PACK,
     MOONLIT_OBSERVATORY_PACK_ID,
@@ -25,7 +27,7 @@ import { UNIT_PACK_FORMAT, UNIT_PACK_VERSION, type UnitPackItem } from './unitPa
  * delegates to `summarizeOfflineMeasurementCoverage`. These tests pin that delegation (the studio
  * agrees with the library audit number for number) and the studio-specific behaviours: disabled
  * toggles remove items, edits are honoured item for item, and the library view replaces the chapter
- * being edited in place while a custom pack is layered beside the four built-in chapters.
+ * being edited in place while a custom pack is layered beside the six built-in chapters.
  */
 
 const GOLDEN_META = { packId: GOLDEN_UNIT_PACK_ID, title: GOLDEN_UNIT_PACK.title };
@@ -133,10 +135,10 @@ describe('summarizeSelectedStudioItems', () => {
 });
 
 describe('summarizeStarterLibraryWithDraft', () => {
-    test('with an untouched chapter it is exactly the stock four-chapter audit: 28 / 28, 4 packs, 84 items', () => {
+    test('with an untouched chapter it is exactly the stock six-chapter audit: 28 / 28, 6 packs, 124 items', () => {
         const coverage = summarizeStarterLibraryWithDraft(GOLDEN_UNIT_PACK_ID, GOLDEN_UNIT_PACK.items, GOLDEN_UNIT_PACK.title);
         expect(coverage).toEqual(summarizeOfflineMeasurementCoverage());
-        expect(coverage).toEqual(expect.objectContaining({ packCount: 4, itemCount: 84, complete: true, missingSlots: [] }));
+        expect(coverage).toEqual(expect.objectContaining({ packCount: 6, itemCount: 124, complete: true, missingSlots: [] }));
         expect(countFilledSlots(coverage)).toEqual({ filled: 28, total: 28 });
         expect(coverage.packs.map((pack) => pack.packId)).toEqual(STARTER_UNIT_PACKS.map((meta) => meta.pack.packId));
     });
@@ -147,11 +149,13 @@ describe('summarizeStarterLibraryWithDraft', () => {
             GOLDEN_UNIT_PACK_ID,
             MOONLIT_OBSERVATORY_PACK_ID,
             WHISPERING_HARBOR_PACK_ID,
-            LANTERN_MARKET_PACK_ID
+            LANTERN_MARKET_PACK_ID,
+            CLOUDBRIDGE_WEATHER_PACK_ID,
+            FORGOTTEN_LETTERS_PACK_ID
         ]);
         expect(coverage.packs[2]).toEqual(expect.objectContaining({ packId: WHISPERING_HARBOR_PACK_ID, title: 'My edited harbor', itemCount: 5 }));
         expect(coverage.packs[1]).toEqual(expect.objectContaining({ title: MOONLIT_OBSERVATORY_PACK.title, itemCount: MOONLIT_OBSERVATORY_PACK.items.length }));
-        expect(coverage.itemCount).toBe(84 - WHISPERING_HARBOR_PACK.items.length + 5);
+        expect(coverage.itemCount).toBe(124 - WHISPERING_HARBOR_PACK.items.length + 5);
     });
 
     test('reflects the live selection honestly: emptying Chapter 1 leaves only its unique 7-day past-tense echo open (27 / 28)', () => {
@@ -159,14 +163,14 @@ describe('summarizeStarterLibraryWithDraft', () => {
         expect(coverage.complete).toBe(false);
         expect(coverage.missingSlots).toEqual([{ objectiveId: 'past_tense_basic', slot: 'day-7' }]);
         expect(countFilledSlots(coverage)).toEqual({ filled: 27, total: 28 });
-        expect(coverage.itemCount).toBe(84 - GOLDEN_UNIT_PACK.items.length);
+        expect(coverage.itemCount).toBe(124 - GOLDEN_UNIT_PACK.items.length);
         expect(coverage.packs[0]).toEqual(expect.objectContaining({ packId: GOLDEN_UNIT_PACK_ID, itemCount: 0 }));
     });
 
-    test('layers a custom pack beside the four chapters (draft first) and counts what it adds', () => {
+    test('layers a custom pack beside the six chapters (draft first) and counts what it adds', () => {
         const custom = summarizeStarterLibraryWithDraft('my-past-booster', GOLDEN_UNIT_PACK.items, 'My Past Tense Booster');
-        expect(custom.packCount).toBe(5);
-        expect(custom.itemCount).toBe(84 + GOLDEN_UNIT_PACK.items.length);
+        expect(custom.packCount).toBe(7);
+        expect(custom.itemCount).toBe(124 + GOLDEN_UNIT_PACK.items.length);
         expect(custom.packs.map((pack) => pack.packId)).toEqual(['my-past-booster', ...STARTER_UNIT_PACKS.map((meta) => meta.pack.packId)]);
         expect(custom.packs[0]).toEqual(expect.objectContaining({ title: 'My Past Tense Booster', itemCount: GOLDEN_UNIT_PACK.items.length }));
         expect(custom.complete).toBe(true);
@@ -175,7 +179,7 @@ describe('summarizeStarterLibraryWithDraft', () => {
         expect(custom.packs[1]).toEqual(expect.objectContaining({ packId: GOLDEN_UNIT_PACK_ID, itemCount: GOLDEN_UNIT_PACK.items.length }));
 
         const emptyCustom = summarizeStarterLibraryWithDraft('my-past-booster', [], 'My Past Tense Booster');
-        expect(emptyCustom).toEqual(expect.objectContaining({ packCount: 5, itemCount: 84, complete: true }));
+        expect(emptyCustom).toEqual(expect.objectContaining({ packCount: 7, itemCount: 124, complete: true }));
         expect(emptyCustom.packs[0]).toEqual(expect.objectContaining({ packId: 'my-past-booster', itemCount: 0 }));
     });
 });
@@ -187,6 +191,9 @@ describe('countFilledSlots', () => {
         expect(countFilledSlots(summarizeOfflineMeasurementCoverage([MOONLIT_OBSERVATORY_PACK]))).toEqual({ filled: 11, total: 28 });
         expect(countFilledSlots(summarizeOfflineMeasurementCoverage([WHISPERING_HARBOR_PACK]))).toEqual({ filled: 11, total: 28 });
         expect(countFilledSlots(summarizeOfflineMeasurementCoverage(STARTER_UNIT_PACKS.map((meta) => meta.pack).filter((pack) => pack.packId === LANTERN_MARKET_PACK_ID)))).toEqual({ filled: 20, total: 28 });
+        // The Bridge chapters alone are depth, not completeness: each fills 13 slots, together 15, and the matrix still misses 13.
+        expect(countFilledSlots(summarizeOfflineMeasurementCoverage(STARTER_UNIT_PACKS.filter((meta) => meta.track === 'foundations').map((meta) => meta.pack)))).toEqual({ filled: 28, total: 28 });
+        expect(countFilledSlots(summarizeOfflineMeasurementCoverage(STARTER_UNIT_PACKS.filter((meta) => meta.track === 'bridge').map((meta) => meta.pack)))).toEqual({ filled: 15, total: 28 });
         expect(countFilledSlots(summarizeOfflineMeasurementCoverage([]))).toEqual({ filled: 0, total: 28 });
     });
 });
@@ -198,11 +205,14 @@ describe('countPackContribution', () => {
             { packId: GOLDEN_UNIT_PACK_ID, objectives: 7, slots: 13 },
             { packId: MOONLIT_OBSERVATORY_PACK_ID, objectives: 7, slots: 11 },
             { packId: WHISPERING_HARBOR_PACK_ID, objectives: 7, slots: 11 },
-            { packId: LANTERN_MARKET_PACK_ID, objectives: 7, slots: 20 }
+            { packId: LANTERN_MARKET_PACK_ID, objectives: 7, slots: 20 },
+            { packId: CLOUDBRIDGE_WEATHER_PACK_ID, objectives: 7, slots: 13 },
+            { packId: FORGOTTEN_LETTERS_PACK_ID, objectives: 7, slots: 13 }
         ]);
-        // The chapters overlap on purpose: 55 slot-fillings across four chapters tile the 28 slots with
-        // redundancy, which is why the complete matrix is a property of the library, not of any chapter.
-        expect(library.packs.reduce((sum, pack) => sum + countPackContribution(pack).slots, 0)).toBe(55);
+        // The chapters overlap on purpose: 81 slot-fillings across six chapters tile the 28 slots with
+        // redundancy (the four Foundations chapters alone already tile it 55 times over), which is why the complete
+        // matrix is a property of the library, not of any chapter.
+        expect(library.packs.reduce((sum, pack) => sum + countPackContribution(pack).slots, 0)).toBe(81);
     });
 
     test('reports nothing for an emptied chapter and is defensive about missing objective entries', () => {

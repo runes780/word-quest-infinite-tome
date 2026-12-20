@@ -3,6 +3,8 @@ import { StudioCoverageMatrix } from './StudioCoverageMatrix';
 import { translations } from '@/lib/translations';
 import { GOLDEN_UNIT_PACK, GOLDEN_UNIT_PACK_ID } from '@/lib/data/goldenUnitPack';
 import {
+    CLOUDBRIDGE_WEATHER_PACK_ID,
+    FORGOTTEN_LETTERS_PACK_ID,
     LANTERN_MARKET_PACK_ID,
     MOONLIT_OBSERVATORY_PACK_ID,
     STARTER_UNIT_PACKS,
@@ -18,7 +20,8 @@ import type { UnitPackItem } from '@/lib/data/unitPack';
  * The matrix is the studio's live view of `summarizeOfflineMeasurementCoverage`: both scopes, the
  * honest summary badge, the semantic table in a focusable scroll region, the chapter inspector, the
  * 44px controls, and full EN / ZH parity. Every number here is pinned against the same starter
- * library the resolver suite audits (Chapter 1 = 13 / 28, the four chapters together = 28 / 28).
+ * library the resolver suite audits (Chapter 1 = 13 / 28, the six chapters together = 28 / 28; V4 / R05 added the two
+ * Bridge chapters, which deepen the matrix without any slot depending on them).
  */
 
 const EMERALD = 'text-emerald-700';
@@ -51,7 +54,7 @@ describe('StudioCoverageMatrix', () => {
             expect(badge).toHaveTextContent('15 slots still open');
             expect(badge).toHaveClass(AMBER);
             expect(badge).not.toHaveClass(EMERALD);
-            expect(screen.getByTestId('coverage-library-hint')).toHaveTextContent('With the built-in 4 chapters: 28 / 28 slots covered.');
+            expect(screen.getByTestId('coverage-library-hint')).toHaveTextContent('With the built-in 6 chapters: 28 / 28 slots covered.');
             expect(screen.getByTestId('coverage-summary')).toHaveAttribute('role', 'status');
             // One calm sentence on what the columns mean, and an explicit "not student results".
             expect(screen.getByText(/Practice builds the skill; the 24h and 7d Memory Echoes and a Transfer item/)).toHaveTextContent(/These count reviewed items, never student results\./);
@@ -103,13 +106,13 @@ describe('StudioCoverageMatrix', () => {
         });
     });
 
-    describe('Full 4-Chapter Library scope', () => {
+    describe('Full 6-Chapter Library scope', () => {
         test('switches with two 44px toggle buttons and shows the complete 28 / 28 Gold-Seal-Ready banner', () => {
             renderMatrix();
             const pack = screen.getByTestId('coverage-scope-pack');
             const library = screen.getByTestId('coverage-scope-library');
             [pack, library].forEach((button) => expect(button).toHaveClass('min-h-[44px]'));
-            expect(library).toHaveTextContent('Full 4-Chapter Library');
+            expect(library).toHaveTextContent('Full 6-Chapter Library');
 
             fireEvent.click(library);
             expect(library).toHaveAttribute('aria-pressed', 'true');
@@ -123,7 +126,7 @@ describe('StudioCoverageMatrix', () => {
             expect(badge).toHaveClass(EMERALD);
             expect(badge).not.toHaveClass(AMBER);
             expect(screen.queryByTestId('coverage-library-hint')).not.toBeInTheDocument();
-            expect(screen.getByTestId('coverage-scroll-region')).toHaveAccessibleName('Measurement readiness by objective (scrolls): Full 4-Chapter Library');
+            expect(screen.getByTestId('coverage-scroll-region')).toHaveAccessibleName('Measurement readiness by objective (scrolls): Full 6-Chapter Library');
             // The combined matrix has no empty cell left.
             screen.getAllByRole('cell').forEach((element) => expect(element).toHaveAttribute('data-filled', 'true'));
             // Switching back restores the pack view.
@@ -132,7 +135,7 @@ describe('StudioCoverageMatrix', () => {
             expect(screen.getByTestId('coverage-badge')).toHaveTextContent('15 slots still open');
         });
 
-        test('lists the four chapters with their contribution and marks the chapter being edited', () => {
+        test('lists the six chapters with their contribution and marks the chapter being edited', () => {
             renderMatrix();
             fireEvent.click(screen.getByTestId('coverage-scope-library'));
 
@@ -142,13 +145,18 @@ describe('StudioCoverageMatrix', () => {
                 'coverage-chapter-golden-lost-clockwork-library',
                 `coverage-chapter-${MOONLIT_OBSERVATORY_PACK_ID}`,
                 `coverage-chapter-${WHISPERING_HARBOR_PACK_ID}`,
-                `coverage-chapter-${LANTERN_MARKET_PACK_ID}`
+                `coverage-chapter-${LANTERN_MARKET_PACK_ID}`,
+                `coverage-chapter-${CLOUDBRIDGE_WEATHER_PACK_ID}`,
+                `coverage-chapter-${FORGOTTEN_LETTERS_PACK_ID}`
             ]);
             const pinned = [
                 { badge: 'Chapter 1', title: PACK_TITLE, stats: '23 items · 7/7 objectives · 13/28 slots' },
                 { badge: 'Chapter 2', title: 'Moonlit Botanical Observatory', stats: '18 items · 7/7 objectives · 11/28 slots' },
                 { badge: 'Chapter 3', title: 'Harbor of Whispering Maps', stats: '18 items · 7/7 objectives · 11/28 slots' },
-                { badge: 'Chapter 4', title: 'Lantern Market of Irregular Verbs', stats: '25 items · 7/7 objectives · 20/28 slots' }
+                { badge: 'Chapter 4', title: 'Lantern Market of Irregular Verbs', stats: '25 items · 7/7 objectives · 20/28 slots' },
+                // The Bridge chapters (V4 / R05): each fills thirteen slots on its own, deepening slots the Foundations already cover.
+                { badge: 'Chapter 5', title: 'Cloudbridge Weather Station', stats: '20 items · 7/7 objectives · 13/28 slots' },
+                { badge: 'Chapter 6', title: 'Archive of Forgotten Letters', stats: '20 items · 7/7 objectives · 13/28 slots' }
             ];
             pinned.forEach((expected, index) => {
                 expect(rows[index]).toHaveTextContent(expected.badge);
@@ -161,13 +169,15 @@ describe('StudioCoverageMatrix', () => {
             expect(within(rows[0]).getByText('Editing')).toBeInTheDocument();
             expect(within(rows[0]).queryByRole('button')).not.toBeInTheDocument();
             // Every other chapter is one tap away.
-            [1, 2, 3].forEach((index) => {
+            [1, 2, 3, 4, 5].forEach((index) => {
                 expect(rows[index]).toHaveAttribute('data-active', 'false');
                 expect(within(rows[index]).queryByText('Editing')).not.toBeInTheDocument();
                 expect(within(rows[index]).getAllByRole('button')).toHaveLength(1);
             });
             expect(screen.getByTestId(`coverage-inspect-${MOONLIT_OBSERVATORY_PACK_ID}`)).toHaveTextContent('Inspect Chapter 2');
             expect(screen.getByTestId(`coverage-inspect-${LANTERN_MARKET_PACK_ID}`)).toHaveTextContent('Inspect Chapter 4');
+            expect(screen.getByTestId(`coverage-inspect-${CLOUDBRIDGE_WEATHER_PACK_ID}`)).toHaveTextContent('Inspect Chapter 5');
+            expect(screen.getByTestId(`coverage-inspect-${FORGOTTEN_LETTERS_PACK_ID}`)).toHaveTextContent('Inspect Chapter 6');
             expect(screen.queryByTestId(`coverage-inspect-${GOLDEN_UNIT_PACK_ID}`)).not.toBeInTheDocument();
         });
 
@@ -186,7 +196,7 @@ describe('StudioCoverageMatrix', () => {
         test('offers no Inspect buttons without a chapter-switch callback', () => {
             renderMatrix({ onSelectStarterPack: undefined });
             fireEvent.click(screen.getByTestId('coverage-scope-library'));
-            expect(screen.getAllByTestId(/^coverage-chapter-/)).toHaveLength(4);
+            expect(screen.getAllByTestId(/^coverage-chapter-/)).toHaveLength(6);
             expect(screen.queryAllByTestId(/^coverage-inspect-/)).toHaveLength(0);
         });
 
@@ -209,20 +219,21 @@ describe('StudioCoverageMatrix', () => {
             expect(screen.getByTestId('coverage-count')).toHaveTextContent('0 / 28 slots covered');
             expect(screen.getByTestId('coverage-badge')).toHaveAttribute('data-state', 'empty');
             expect(screen.getByTestId('coverage-badge')).toHaveTextContent('No slots covered yet');
-            // Chapter 4 emptied instead: the thirteen slots only it supplies open, and the badge pluralises.
+            // Chapter 4 emptied instead: of the thirteen slots only it supplied before R05, the seven the Bridge chapters do not
+            // touch still open, and the badge pluralises.
             fireEvent.click(screen.getByTestId('coverage-scope-library'));
-            expect(screen.getByTestId('coverage-count')).toHaveTextContent('15 / 28 slots covered');
+            expect(screen.getByTestId('coverage-count')).toHaveTextContent('21 / 28 slots covered');
             expect(screen.getByTestId('coverage-badge')).toHaveAttribute('data-state', 'partial');
-            expect(screen.getByTestId('coverage-badge')).toHaveTextContent('13 slots still open');
+            expect(screen.getByTestId('coverage-badge')).toHaveTextContent('7 slots still open');
             expect(screen.getByTestId(`coverage-chapter-${LANTERN_MARKET_PACK_ID}`)).toHaveAttribute('data-active', 'true');
             expect(screen.getByTestId(`coverage-inspect-${GOLDEN_UNIT_PACK_ID}`)).toBeInTheDocument();
         });
 
-        test('layers a custom pack first as "This pack" with no Inspect button, beside all four inspectable chapters', () => {
+        test('layers a custom pack first as "This pack" with no Inspect button, beside all six inspectable chapters', () => {
             renderMatrix({ packId: 'my-past-booster', title: 'My Past Tense Booster' });
             fireEvent.click(screen.getByTestId('coverage-scope-library'));
             const rows = screen.getAllByTestId(/^coverage-chapter-/);
-            expect(rows).toHaveLength(5);
+            expect(rows).toHaveLength(7);
             expect(rows[0]).toHaveAttribute('data-testid', 'coverage-chapter-my-past-booster');
             expect(rows[0]).toHaveAttribute('data-active', 'true');
             expect(rows[0]).toHaveTextContent('This pack');
@@ -275,7 +286,7 @@ describe('StudioCoverageMatrix', () => {
             rerender(<StudioCoverageMatrix t={translations.en} items={GOLDEN_UNIT_PACK.items.filter((item) => item.id !== day7.id)} packId={GOLDEN_UNIT_PACK_ID} title={PACK_TITLE} onSelectStarterPack={jest.fn()} />);
             expect(cell('past_tense_basic', 'day-7')).toHaveTextContent(/^0$/);
             expect(screen.getByTestId('coverage-count')).toHaveTextContent('12 / 28 slots covered');
-            expect(screen.getByTestId('coverage-library-hint')).toHaveTextContent('With the built-in 4 chapters: 27 / 28 slots covered.');
+            expect(screen.getByTestId('coverage-library-hint')).toHaveTextContent('With the built-in 6 chapters: 27 / 28 slots covered.');
         });
 
         test('adds no checkbox, never claims student results, and stays export-private like the rest of the educator controls', () => {
@@ -296,11 +307,11 @@ describe('StudioCoverageMatrix', () => {
             expect(screen.getByRole('heading', { name: '测量就绪矩阵' })).toBeInTheDocument();
             expect(screen.getByRole('group', { name: '覆盖范围' })).toBeInTheDocument();
             expect(screen.getByTestId('coverage-scope-pack')).toHaveTextContent('本包');
-            expect(screen.getByTestId('coverage-scope-library')).toHaveTextContent('完整 4 章库');
+            expect(screen.getByTestId('coverage-scope-library')).toHaveTextContent('完整 6 章库');
             expect(screen.getByTestId('coverage-toggle')).toHaveTextContent('收起矩阵');
             expect(screen.getByTestId('coverage-count')).toHaveTextContent('已覆盖 13 / 28 个测量位');
             expect(screen.getByTestId('coverage-badge')).toHaveTextContent('还有 15 个测量位空缺');
-            expect(screen.getByTestId('coverage-library-hint')).toHaveTextContent('加上内置 4 章：已覆盖 28 / 28 个测量位。');
+            expect(screen.getByTestId('coverage-library-hint')).toHaveTextContent('加上内置 6 章：已覆盖 28 / 28 个测量位。');
             const table = screen.getByRole('table');
             expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['目标', 'Practice 练习', '24 小时回声', '7 天回声', 'Transfer 迁移']);
             expect(screen.getByTestId('coverage-gremlin-past_tense_basic')).toHaveTextContent('时光偷词怪');
@@ -317,6 +328,7 @@ describe('StudioCoverageMatrix', () => {
             expect(first).toHaveTextContent('编辑中');
             expect(first).toHaveTextContent('23 题 · 7/7 个目标 · 13/28 个测量位');
             expect(screen.getByTestId(`coverage-inspect-${MOONLIT_OBSERVATORY_PACK_ID}`)).toHaveTextContent('查看第 2 章');
+            expect(screen.getByTestId(`coverage-inspect-${FORGOTTEN_LETTERS_PACK_ID}`)).toHaveTextContent('查看第 6 章');
             expect(screen.getByTestId(`coverage-chapter-${MOONLIT_OBSERVATORY_PACK_ID}`)).toHaveTextContent('月光植物天文台');
             fireEvent.click(screen.getByTestId('coverage-toggle'));
             expect(screen.getByTestId('coverage-toggle')).toHaveTextContent('展开矩阵');

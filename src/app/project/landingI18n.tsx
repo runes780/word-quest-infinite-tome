@@ -36,7 +36,7 @@ export const landingCopy = {
       eyebrow: 'Open Source · AI + Education · Local-First',
       title: 'Word Quest: Infinite Tome',
       descriptionStart:
-        'A calm, evidence-honest English learning game for primary classrooms. Four authentic language mechanics, a bilingual strategy pouch, four illustrated storybook chapters, and an educator studio — all running offline with zero accounts and zero API keys',
+        'A calm, evidence-honest English learning game for primary and lower-secondary classrooms. Four authentic language mechanics, a bilingual strategy pouch, six illustrated storybook chapters on two tracks, and an educator studio — all running offline with zero accounts and zero API keys',
       descriptionEmphasis: 'built by a teacher',
       descriptionEnd: '.',
       tryDemo: 'Try Demo',
@@ -212,12 +212,12 @@ export const landingCopy = {
     },
     storybook: {
       eyebrow: 'Storybook Curriculum',
-      title: 'Four Illustrated Chapters, Zero API Key',
+      title: 'Six Illustrated Chapters, Zero API Key',
       description:
         'Every chapter is built in, passes automated checks, and plays offline. Correct answers restore the chapter\u2019s illustrated story page by page; a wrong answer never costs anything — it opens a repair round with the clue showing.',
       stats: [
-        { value: '84', label: 'built-in items, all passing automated checks' },
-        { value: '20', label: 'illustrated story pages' },
+        { value: '124', label: 'built-in items, all passing automated checks' },
+        { value: '30', label: 'illustrated story pages' },
         { value: '7', label: 'canonical learning objectives' },
         { value: '28 / 28', label: 'offline Gold-Seal measurement slots covered' },
       ],
@@ -242,6 +242,16 @@ export const landingCopy = {
           meta: '25 items · 5 illustrated pages',
           focus: 'Shape-shifting verbs make → made, write → wrote, buy → bought, come → came; routines; reading clues.',
         },
+        {
+          title: 'Cloudbridge Weather Station (Bridge)',
+          meta: '20 items · 5 illustrated pages',
+          focus: 'Bridge track: fly → flew, know → knew, keep → kept, tell → told; routines; pronouns across clauses; storm clues.',
+        },
+        {
+          title: 'Archive of Forgotten Letters (Bridge)',
+          meta: '20 items · 5 illustrated pages',
+          focus: 'Bridge track: send → sent, bring → brought; pronouns across clauses and to things; postmark and timetable clues.',
+        },
       ],
       readAlong: {
         title: 'Interactive Read-Along',
@@ -249,7 +259,7 @@ export const landingCopy = {
       },
       goldSeal: {
         title: '100% Offline Gold-Seal Earnability',
-        body: 'Each of the seven canonical objectives holds a reviewed practice, 24-hour, 7-day, and transfer item across the four chapters — 28 of 28 measurement slots — so every Gold Seal can be earned with no pack active and no AI request. Seals are a motivation signal, not a measure of learning.',
+        body: 'Each of the seven canonical objectives holds a reviewed practice, 24-hour, 7-day, and transfer item across the four Foundations chapters — 28 of 28 measurement slots — so every Gold Seal can be earned with no pack active and no AI request; the two Bridge chapters add a second family per slot without any slot depending on them. Seals are a motivation signal, not a measure of learning.',
       },
       memoryEcho: {
         title: 'Memory Echo & the Untimed Daily Warm-Up',
@@ -285,7 +295,7 @@ export const landingCopy = {
       features: [
         'Educator Pack Studio: live editing of stems, hints, explanations, and one bilingual coaching tip per wrong option, with answer-leak blocking',
         '.wqpack.json v1 Reviewed Unit Packs: students import a lesson with zero API key and zero account',
-        '7-Objective Readiness Matrix: practice, 24-hour, 7-day, and transfer coverage per objective — 28 / 28 across the four-chapter library',
+        '7-Objective Readiness Matrix: practice, 24-hour, 7-day, and transfer coverage per objective — 28 / 28 across the six-chapter library',
         'Printable Classroom Worksheet with blank Name / Date lines and a Teacher Answer Key that is off by default',
         'Adult Three Questions: counts only — what was done independently, where clues helped, and the next 10-minute step',
         'Anonymous Classroom Receipts and Class Heatmap: a strict 8-key allowlist, percentages hidden below three attempts',
@@ -356,7 +366,7 @@ export const landingCopy = {
       items: [
         {
           title: 'Primary English Teachers',
-          body: 'Run a two-week, zero-cloud classroom pilot with the four built-in chapters, printable worksheets, and an anonymous Class Heatmap.',
+          body: 'Run a two-week, zero-cloud classroom pilot with the six built-in chapters, printable worksheets, and an anonymous Class Heatmap.',
         },
         {
           title: 'Parents / Guardians',
@@ -477,7 +487,7 @@ export const landingCopy = {
       eyebrow: '开源 · AI + 教育 · 本地优先',
       title: 'Word Quest: Infinite Tome',
       descriptionStart:
-        '一款安静、证据诚实的英语学习游戏，面向小学课堂。四种真实的语言机制、一个双语策略工具包、四章插图故事和一个教师工坊——全部离线运行，零账号、零 API 密钥',
+        '一款安静、证据诚实的英语学习游戏，面向小学与初中低年级课堂。四种真实的语言机制、一个双语策略工具包、两条轨道上的六章插图故事和一个教师工坊——全部离线运行，零账号、零 API 密钥',
       descriptionEmphasis: '由一线教师发起设计',
       descriptionEnd: '。',
       tryDemo: '体验 Demo',
@@ -648,12 +658,12 @@ export const landingCopy = {
     },
     storybook: {
       eyebrow: '故事书课程',
-      title: '四章插图故事，零 API 密钥',
+      title: '六章插图故事，零 API 密钥',
       description:
         '每一章都内置、通过自动检查、可离线游玩。答对一题就修复一页插图故事；答错不会损失任何东西——它会开启一轮显示线索的修复。',
       stats: [
-        { value: '84', label: '道内置题目，全部通过自动检查' },
-        { value: '20', label: '页插图故事' },
+        { value: '124', label: '道内置题目，全部通过自动检查' },
+        { value: '30', label: '页插图故事' },
         { value: '7', label: '个核心学习目标' },
         { value: '28 / 28', label: '个离线黄金印章测量槽位全部覆盖' },
       ],
@@ -678,6 +688,16 @@ export const landingCopy = {
           meta: '25 题 · 5 页插图',
           focus: '变形动词 make → made、write → wrote、buy → bought、come → came；日常习惯；阅读线索。',
         },
+        {
+          title: '云桥气象站 Cloudbridge Weather Station（初中衔接）',
+          meta: '20 题 · 5 页插图',
+          focus: '衔接轨道：fly → flew、know → knew、keep → kept、tell → told；日常习惯；跨从句代词指代；风暴线索。',
+        },
+        {
+          title: '遗忘信件档案馆 Archive of Forgotten Letters（初中衔接）',
+          meta: '20 题 · 5 页插图',
+          focus: '衔接轨道：send → sent、bring → brought；跨从句与指物的代词指代；邮戳与时刻表线索。',
+        },
       ],
       readAlong: {
         title: '逐句跟读',
@@ -685,7 +705,7 @@ export const landingCopy = {
       },
       goldSeal: {
         title: '100% 离线可获得黄金印章',
-        body: '七个核心学习目标中的每一个，在四章里都拥有已审核的练习、24 小时、7 天和迁移题——28 个测量槽位全部覆盖——因此无需激活任何单元包、无需任何 AI 请求，每一枚黄金印章都能获得。印章是动机信号，不是学习效果的度量。',
+        body: '七个核心学习目标中的每一个，在四章基础进阶里都拥有已审核的练习、24 小时、7 天和迁移题——28 个测量槽位全部覆盖——因此无需激活任何单元包、无需任何 AI 请求，每一枚黄金印章都能获得；两章初中衔接为每个槽位增加第二个语料家族，而任何槽位都不依赖它们。印章是动机信号，不是学习效果的度量。',
       },
       memoryEcho: {
         title: '记忆回声与不限时的每日热身',
@@ -721,7 +741,7 @@ export const landingCopy = {
       features: [
         '造包工坊：实时编辑题干、提示、解析，以及每个错误选项的一条双语辅导提示，并阻止答案泄露',
         '.wqpack.json v1 已审核单元包：学生零 API 密钥、零账号导入一节课',
-        '7 目标测量就绪矩阵：每个目标的练习、24 小时、7 天与迁移覆盖——四章文库合计 28 / 28',
+        '7 目标测量就绪矩阵：每个目标的练习、24 小时、7 天与迁移覆盖——六章文库合计 28 / 28',
         '可打印课堂练习单：姓名、日期留空，教师答案页默认关闭',
         '成人三问：只有计数——独立完成了什么、哪里用到了线索、下一步 10 分钟做什么',
         '匿名班级回执与班级热力图：严格的 8 个字段白名单，作答少于三次时隐藏百分比',
@@ -791,7 +811,7 @@ export const landingCopy = {
       items: [
         {
           title: '小学英语教师',
-          body: '用四章内置故事、可打印练习单和匿名班级热力图，开展两周零云端的课堂试点。',
+          body: '用六章内置故事、可打印练习单和匿名班级热力图，开展两周零云端的课堂试点。',
         },
         {
           title: '家长 / 监护人',

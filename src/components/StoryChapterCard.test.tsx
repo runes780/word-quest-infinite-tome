@@ -5,6 +5,8 @@ import { speakText, stopSpeech, type SpeakTextOptions, type TtsPlaybackStatus } 
 import { translations } from '@/lib/translations';
 import { STORY_READ_SPEEDS, splitStorySentences } from '@/lib/data/storyReadAlong';
 import {
+    CLOUDBRIDGE_WEATHER_CHAPTER,
+    FORGOTTEN_LETTERS_CHAPTER,
     GOLDEN_STORY_CHAPTER,
     LANTERN_MARKET_CHAPTER,
     MOONLIT_OBSERVATORY_CHAPTER,
@@ -323,7 +325,9 @@ describe('StoryChapterCard', () => {
     describe.each([
         ['Chapter 2 · Moonlit Botanical Observatory', MOONLIT_OBSERVATORY_CHAPTER],
         ['Chapter 3 · Harbor of Whispering Maps', WHISPERING_HARBOR_CHAPTER],
-        ['Chapter 4 · Lantern Market of Irregular Verbs', LANTERN_MARKET_CHAPTER]
+        ['Chapter 4 · Lantern Market of Irregular Verbs', LANTERN_MARKET_CHAPTER],
+        ['Chapter 5 · Cloudbridge Weather Station', CLOUDBRIDGE_WEATHER_CHAPTER],
+        ['Chapter 6 · Archive of Forgotten Letters', FORGOTTEN_LETTERS_CHAPTER]
     ] as const)('%s', (_label, chapter) => {
         const restored = () => deriveStoryChapterProgress(chapter, { restoredCount: 6 });
 
@@ -363,12 +367,12 @@ describe('StoryChapterCard', () => {
                 goldenHtml.push(screen.getByTestId('story-scene').innerHTML);
             });
             html.forEach((scene) => expect(goldenHtml).not.toContain(scene));
-            // No scene repeats any other chapter's illustration either: four chapters, twenty pages, twenty distinct drawings.
+            // No scene repeats any other chapter's illustration either: six chapters, thirty pages, thirty distinct drawings.
             const otherScenes = STORY_CHAPTERS.filter((entry) => entry !== chapter).flatMap((entry) => entry.pages.map((page) => page.sceneId));
-            expect(otherScenes).toHaveLength(15);
+            expect(otherScenes).toHaveLength(25);
             chapter.pages.forEach((page) => expect(otherScenes).not.toContain(page.sceneId));
-            expect(STORY_CHAPTERS.flatMap((entry) => entry.pages.map((page) => page.sceneId))).toHaveLength(20);
-            expect(new Set(STORY_CHAPTERS.flatMap((entry) => entry.pages.map((page) => page.sceneId))).size).toBe(20);
+            expect(STORY_CHAPTERS.flatMap((entry) => entry.pages.map((page) => page.sceneId))).toHaveLength(30);
+            expect(new Set(STORY_CHAPTERS.flatMap((entry) => entry.pages.map((page) => page.sceneId))).size).toBe(30);
         });
 
         test('narrates the restored chapter, keeps the Chinese peek optional, and narrates nothing while fogged', () => {
@@ -965,7 +969,7 @@ describe('StoryChapterCard', () => {
 });
 
 // --------------------------------------------------------------------------------------------------
-// V3 / Q06 · StorySceneArt.tsx extraction: every one of the 20 scenes, drawn inline
+// V3 / Q06 · StorySceneArt.tsx extraction: every one of the 30 scenes (20 Foundations + 10 Bridge), drawn inline
 // --------------------------------------------------------------------------------------------------
 describe('StorySceneIllustration (StorySceneArt.tsx)', () => {
     beforeEach(() => {
@@ -974,9 +978,14 @@ describe('StorySceneIllustration (StorySceneArt.tsx)', () => {
 
     const chapterSceneIds = STORY_CHAPTERS.flatMap((chapter) => chapter.pages.map((page) => page.sceneId));
 
-    test('draws exactly the 20 scenes the four chapters use, each under its own key', () => {
-        expect(STORY_SCENE_IDS).toHaveLength(20);
-        expect(new Set(STORY_SCENE_IDS).size).toBe(20);
+    test('draws exactly the 30 scenes the six chapters use, each under its own key', () => {
+        expect(STORY_SCENE_IDS).toHaveLength(30);
+        expect(new Set(STORY_SCENE_IDS).size).toBe(30);
+        // The ten Bridge Track scenes (V4 / R05) are all present, in chapter order.
+        expect(STORY_SCENE_IDS.slice(20)).toEqual([
+            'cloud-bridge', 'wind-vane', 'barometer-wall', 'signal-kite', 'rainbow-ridge',
+            'brass-mailbox', 'wax-seal', 'timetable-desk', 'ink-postcards', 'harbor-post'
+        ]);
         expect([...STORY_SCENE_IDS].sort()).toEqual([...chapterSceneIds].sort());
     });
 
@@ -1028,7 +1037,7 @@ describe('StorySceneIllustration (StorySceneArt.tsx)', () => {
         expect(svg.querySelectorAll('path, rect, circle, ellipse, line').length).toBeGreaterThan(5);
     });
 
-    test('gives all 20 scenes their own drawing: no two pages share markup', () => {
+    test('gives all 30 scenes their own drawing: no two pages share markup', () => {
         const drawings = [...STORY_SCENE_IDS].map((sceneId) => {
             const { unmount } = render(<StorySceneIllustration sceneId={sceneId} restored />);
             // The gradient id is per instance; everything else is the drawing itself.
@@ -1036,7 +1045,7 @@ describe('StorySceneIllustration (StorySceneArt.tsx)', () => {
             unmount();
             return markup;
         });
-        expect(new Set(drawings).size).toBe(20);
+        expect(new Set(drawings).size).toBe(30);
     });
 
     test('gives two illustrations on one page different, both resolvable, gradient ids', () => {

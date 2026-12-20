@@ -401,7 +401,7 @@ export function GremlinsSection() {
 }
 
 // ---------------------------------------------------------------------------
-// Storybook Curriculum — 4 chapters, 84 items, 20 pages, 28/28 slots
+// Storybook Curriculum — 6 chapters on two tracks, 124 items, 30 pages, 28/28 slots
 // ---------------------------------------------------------------------------
 export function StorybookSection() {
   const { copy } = useLandingCopy();
@@ -437,7 +437,7 @@ export function StorybookSection() {
           ))}
         </StaggerContainer>
 
-        {/* Four chapters */}
+        {/* Six chapters (Foundations 1–4, Bridge 5–6) */}
         <StaggerContainer className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
           {t.chapters.map((chapter) => (
             <StaggerItem key={chapter.title}>

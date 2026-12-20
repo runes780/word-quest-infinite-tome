@@ -1,5 +1,15 @@
 # Word Quest TODO（执行清单）
 
+## 2026-12-20 Classroom Ecosystem V4 — R05 课程阶梯扩展（分支 `feat/classroom-ecosystem-v4`）
+
+> 逐任务状态以 [`docs/CLASSROOM_V4/PROGRESS.json`](docs/CLASSROOM_V4/PROGRESS.json) 为准；以下只记录已落地的工程结果，不宣称任何真实学生成效。
+
+- [x] R05 第 5 章《云桥气象站》（`starter-cloudbridge-weather`，`gradeBand: 'bridge'`，20 题 = 14 练习 + 6 测量；`fly → flew`、`know → knew`、`keep → kept`、`tell → told` 与 `flied / knowed / keeped / telled` 陷阱；`clock-thief`、`IRREGULAR_PAST_HINT`、不规则 Spot & Fix 全部 `allowFreeInput`；每个错误选项双语辅导；介词 Spot & Fix 不带 `clueIndex`，Time-Lens 不出现；5 页插图故事 + 5 个离线 SVG 场景）
+- [x] R05 第 6 章《遗忘信件档案馆》（`starter-forgotten-letters`，`gradeBand: 'bridge'`，20 题 = 14 练习 + 6 测量；`send → sent`、`bring → brought` 与 `sended / bringed` 陷阱；跨从句代词 `They` 与指物代词 `It`；三句阅读细节 / 推断段落；5 页插图故事 + 5 个离线 SVG 场景）
+- [x] R05 注册与轨道元数据：`CurriculumTrack`、`StarterPackMeta.track`、`STARTER_UNIT_PACKS` 扩至 6 章 124 题；`STORY_CHAPTERS` 扩至 30 页 / 30 个场景
+- [x] R05 故事书架轨道筛选（`All (5)` / `Foundations (Ch 2–4)` / `Bridge (Ch 5–6)`，44px、`aria-pressed`、`role="group"`）与双语轨道标签；`translations.ts` 文案 EN/ZH 键对齐（“Six built-in story chapters” / “内置六章故事课程包”）
+- [x] R05 全仓测试与规范同步（6 章 / 124 题 / 30 页），新增 `StorybookShelf.test.tsx`；不变量套件 124 题 × 992 单元格 / 600 压力会话；`educatorSignOff` 124 题全部可签署；`test:sim` 6 包 × 500 种子
+
 ## 2026-12-16 Pedagogy & Mastery V3 — Wave 1–4（Q01–Q12，分支 `feat/pedagogy-mastery-v3`）
 
 > 逐任务状态以 [`docs/PEDAGOGY_V3/PROGRESS.json`](docs/PEDAGOGY_V3/PROGRESS.json) 为准；以下只记录已落地的工程结果，不宣称任何真实学生成效。Q01–Q12 工程全部完成；仍开放的是人工/外部门禁（见本节末尾）。

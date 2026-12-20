@@ -5,6 +5,11 @@ import { buildImmediateRepairQuestion } from '@/store/modules/questionFlow';
 import { deriveAdultThreeQuestions } from '@/components/educator/AdultThreeQuestionsCard';
 import { detectSpeechLocale } from '@/lib/tts';
 import {
+    CLOUDBRIDGE_WEATHER_PACK,
+    CLOUDBRIDGE_WEATHER_PACK_ID,
+    CLOUDBRIDGE_WEATHER_PACK_JSON,
+    FORGOTTEN_LETTERS_PACK,
+    FORGOTTEN_LETTERS_PACK_JSON,
     LANTERN_MARKET_PACK,
     LANTERN_MARKET_PACK_ID,
     LANTERN_MARKET_PACK_JSON,
@@ -14,6 +19,8 @@ import {
     STARTER_UNIT_PACK_ITEM_COUNT,
     WHISPERING_HARBOR_PACK,
     WHISPERING_HARBOR_PACK_JSON,
+    cloudbridgeWeatherMonsters,
+    forgottenLettersMonsters,
     lanternMarketMonsters,
     moonlitObservatoryMonsters,
     whisperingHarborMonsters,
@@ -71,6 +78,7 @@ import { buildDueRetentionProbes, type DueRetentionProbe } from './retentionProb
 import {
     MEASUREMENT_SLOTS,
     buildMemoryEchoLaunch,
+    measurementSlotForItem,
     resolveRetentionProbeItem,
     summarizeOfflineMeasurementCoverage
 } from './retentionProbeResolver';
@@ -101,9 +109,9 @@ import { LEARNING_OBJECTIVES, type LearningObjectiveId } from './learningObjecti
 /**
  * Pedagogy & Safety Constitution · Pedagogy V2 / P17.
  *
- * One exhaustive, cross-pack matrix over everything Wave 1–3 and V3 built: the four starter
- * curriculum packs (84 items, including Chapter 4 from V3 / Q02), the twenty illustrated story pages, all four linguistic
- * strategy tools, the twin-repair scheduler, Silver seal fairness, the printable worksheet,
+ * One exhaustive, cross-pack matrix over everything Wave 1–3, V3, and V4 / R05 built: the six starter
+ * curriculum packs (124 items: four Foundations chapters plus the two Bridge chapters), the thirty illustrated story pages,
+ * all four linguistic strategy tools, the twin-repair scheduler, Silver seal fairness, the printable worksheet,
  * and the classroom receipt. Every block below is a constitution clause from
  * `docs/PEDAGOGY_JOY_V2/BLUEPRINT.md`, checked against every item rather than a sample:
  *
@@ -111,14 +119,14 @@ import { LEARNING_OBJECTIVES, type LearningObjectiveId } from './learningObjecti
  *                                       hints, coaching keys, trap tiles, English audio, and the
  *                                       validator's own guards (leaky stem, bogus coaching, broken
  *                                       key, colliding trap) exercised on every item.
- *   B. M2 Linguistic Strategy         — 84 items × 4 strategies × 2 languages (672 cells):
+ *   B. M2 Linguistic Strategy         — 124 items × 4 strategies × 2 languages (992 cells):
  *                                       hint-honest, leak-free, never eliminates the answer.
  *   C. Evidence Honesty & Anti-Farming— a strategy always caps evidence at `supported`, on
  *                                       practice, probe, transfer, and twin items alike; seals
  *                                       cannot be farmed by repetition.
  *   D. Twin-Repair Sovereignty        — twins are practice-only, never measurement, never the
  *                                       repaired context, bounded to 2 per session and 12 items;
- *                                       poisoned pools and a 100-session stress loop per pack (400).
+ *                                       poisoned pools and a 100-session stress loop per pack (600).
  *   E. Storybook & Worksheet Privacy  — chapters resolve and restore monotonically; student
  *                                       sheets never carry answer-key data.
  *   F. Receipt & Telemetry Sentinel   — sentinel strings, tool ids, and twin flags never reach
@@ -135,7 +143,7 @@ import { LEARNING_OBJECTIVES, type LearningObjectiveId } from './learningObjecti
  *                                       inflated, and never fed by the clock.
  *   I. V3 Gremlin Casebook Integrity   — six zero-AI Counter-Attack sessions of reviewed practice
  *                                       items; corrupted records never surface a placeholder option.
- *   J. V3 Read-Along Integrity         — all 20 pages split word for word, every highlight intact.
+ *   J. V3 Read-Along Integrity         — all 30 pages split word for word, every highlight intact.
  *   K. V3 Receipt Allowlist            — rich V3 events still yield exactly eight anonymous keys.
  *
  * Each block collects every violation before asserting, so one run shows the whole picture.
@@ -174,10 +182,17 @@ const FIXTURES: readonly PackFixture[] = [
     { meta: STARTER_UNIT_PACKS[0], pack: GOLDEN_UNIT_PACK, json: GOLDEN_UNIT_PACK_JSON, monsters: goldenUnitPackMonsters() },
     { meta: STARTER_UNIT_PACKS[1], pack: MOONLIT_OBSERVATORY_PACK, json: MOONLIT_OBSERVATORY_PACK_JSON, monsters: moonlitObservatoryMonsters() },
     { meta: STARTER_UNIT_PACKS[2], pack: WHISPERING_HARBOR_PACK, json: WHISPERING_HARBOR_PACK_JSON, monsters: whisperingHarborMonsters() },
-    { meta: STARTER_UNIT_PACKS[3], pack: LANTERN_MARKET_PACK, json: LANTERN_MARKET_PACK_JSON, monsters: lanternMarketMonsters() }
+    { meta: STARTER_UNIT_PACKS[3], pack: LANTERN_MARKET_PACK, json: LANTERN_MARKET_PACK_JSON, monsters: lanternMarketMonsters() },
+    // Bridge Track (Classroom Ecosystem V4 / R05)
+    { meta: STARTER_UNIT_PACKS[4], pack: CLOUDBRIDGE_WEATHER_PACK, json: CLOUDBRIDGE_WEATHER_PACK_JSON, monsters: cloudbridgeWeatherMonsters() },
+    { meta: STARTER_UNIT_PACKS[5], pack: FORGOTTEN_LETTERS_PACK, json: FORGOTTEN_LETTERS_PACK_JSON, monsters: forgottenLettersMonsters() }
 ];
 const PACKS: readonly ReviewedUnitPack[] = FIXTURES.map((fixture) => fixture.pack);
-/** All 84 items as battle-ready monsters, which every runtime API below takes. */
+/** The Foundations Track (Chapters 1–4) on its own, which already completes the offline matrix. */
+const FOUNDATIONS_PACKS: readonly ReviewedUnitPack[] = PACKS.filter((pack) => pack.gradeBand !== 'bridge');
+/** The Bridge Track (Chapters 5–6), which deepens it. */
+const BRIDGE_PACKS: readonly ReviewedUnitPack[] = PACKS.filter((pack) => pack.gradeBand === 'bridge');
+/** All 124 items as battle-ready monsters, which every runtime API below takes. */
 const ALL_MONSTERS: readonly UnitPackMonster[] = FIXTURES.flatMap((fixture) => fixture.monsters);
 const PRACTICE_MONSTERS: readonly UnitPackMonster[] = ALL_MONSTERS.filter((monster) => monster.assessmentRole === 'practice');
 const PROBE_MONSTERS: readonly UnitPackMonster[] = ALL_MONSTERS.filter((monster) => monster.assessmentRole === 'delayed-probe');
@@ -231,15 +246,24 @@ function seededShuffle<T>(items: readonly T[], random: () => number): T[] {
 // --- A. Curriculum & Anti-Leakage Constitution ----------------------------------
 
 describe('Pedagogy & Safety Constitution · A. Curriculum & Anti-Leakage', () => {
-    test('the library is exactly four reviewed chapters holding 84 synthetic items', () => {
-        expect(STARTER_UNIT_PACKS.map((meta) => meta.chapterNumber)).toEqual([1, 2, 3, 4]);
-        expect(PACKS.map((pack) => pack.items.length)).toEqual([23, 18, 18, 25]);
-        expect(STARTER_UNIT_PACK_ITEM_COUNT).toBe(84);
-        expect(ALL_MONSTERS).toHaveLength(84);
+    test('the library is exactly six reviewed chapters holding 124 synthetic items: four upper-primary Foundations chapters and two lower-secondary Bridge chapters', () => {
+        expect(STARTER_UNIT_PACKS.map((meta) => meta.chapterNumber)).toEqual([1, 2, 3, 4, 5, 6]);
+        expect(PACKS.map((pack) => pack.items.length)).toEqual([23, 18, 18, 25, 20, 20]);
+        expect(STARTER_UNIT_PACK_ITEM_COUNT).toBe(124);
+        expect(ALL_MONSTERS).toHaveLength(124);
+        expect(FIXTURES.map((fixture) => fixture.pack.packId)).toEqual([
+            ...FOUNDATIONS_PACKS.map((pack) => pack.packId),
+            CLOUDBRIDGE_WEATHER_PACK_ID,
+            FORGOTTEN_LETTERS_PACK.packId
+        ]);
+        // The V3 / Q02 pin still holds: Chapter 4 is the library's fourth chapter.
         expect(FIXTURES.map((fixture) => fixture.pack.packId)).toContain(LANTERN_MARKET_PACK_ID);
+        expect(FOUNDATIONS_PACKS.map((pack) => pack.gradeBand)).toEqual(['upper-primary', 'upper-primary', 'upper-primary', 'upper-primary']);
+        expect(BRIDGE_PACKS.map((pack) => pack.gradeBand)).toEqual(['bridge', 'bridge']);
+        expect(STARTER_UNIT_PACKS.map((meta) => meta.track)).toEqual(['foundations', 'foundations', 'foundations', 'foundations', 'bridge', 'bridge']);
         PACKS.forEach((pack) => {
             expect(pack.reviewerStatus).toBe('system-reviewed');
-            expect(pack.gradeBand).toBe('upper-primary');
+            expect(pack.gradeBand).toBe(STARTER_UNIT_PACKS.find((meta) => meta.pack === pack)?.track === 'bridge' ? 'bridge' : 'upper-primary');
             expect(pack.format).toBe('word-quest-unit-pack');
             expect(pack.version).toBe(1);
         });
@@ -275,11 +299,11 @@ describe('Pedagogy & Safety Constitution · A. Curriculum & Anti-Leakage', () =>
         expectNoViolations(forbiddenKeys);
     });
 
-    test('item ids and context ids are globally unique across all 84 items, and every monster remembers its pack', () => {
-        expect(new Set(ALL_MONSTERS.map((monster) => monster.packItemId)).size).toBe(84);
-        expect(new Set(ALL_MONSTERS.map((monster) => monster.contextId)).size).toBe(84);
-        expect(new Set(PACKS.flatMap((pack) => pack.items.map((item) => item.id))).size).toBe(84);
-        expect(new Set(PACKS.flatMap((pack) => pack.items.map((item) => item.contextId))).size).toBe(84);
+    test('item ids and context ids are globally unique across all 124 items, and every monster remembers its pack', () => {
+        expect(new Set(ALL_MONSTERS.map((monster) => monster.packItemId)).size).toBe(124);
+        expect(new Set(ALL_MONSTERS.map((monster) => monster.contextId)).size).toBe(124);
+        expect(new Set(PACKS.flatMap((pack) => pack.items.map((item) => item.id))).size).toBe(124);
+        expect(new Set(PACKS.flatMap((pack) => pack.items.map((item) => item.contextId))).size).toBe(124);
         FIXTURES.forEach(({ pack, monsters }) => {
             expect(monsters.map((monster) => monster.packItemId)).toEqual(pack.items.map((item) => item.id));
             monsters.forEach((monster) => {
@@ -365,8 +389,8 @@ describe('Pedagogy & Safety Constitution · A. Curriculum & Anti-Leakage', () =>
                 seen.add(key);
             });
         });
-        expect(builders.length).toBe(11);
-        expect(withTraps).toBe(10);
+        expect(builders.length).toBe(17);
+        expect(withTraps).toBe(16);
         expectNoViolations(violations);
     });
 
@@ -390,8 +414,8 @@ describe('Pedagogy & Safety Constitution · A. Curriculum & Anti-Leakage', () =>
                 expect(parsed.errors).toEqual([`unreviewed-measurement-item:${index}:${item.id}`]);
             }
         }));
-        expect(stems).toBe(52);
-        expect(measurement).toBe(27);
+        expect(stems).toBe(76);
+        expect(measurement).toBe(39);
     });
 
     test('the validator drops coaching aimed at the correct answer or at a non-option on every coached item, and says so', () => {
@@ -413,7 +437,7 @@ describe('Pedagogy & Safety Constitution · A. Curriculum & Anti-Leakage', () =>
             if (repaired && lookupDistractorFeedback(repaired, item.correctAnswer, 'en') !== null) violations.push(`${item.id}: coaching keyed by the answer survived`);
             if (!parsed.warnings.some((warning) => warning.includes(item.id))) violations.push(`${item.id}: the drop was not reported as a warning`);
         }));
-        expect(tampered).toBe(51);
+        expect(tampered).toBe(91);
         expectNoViolations(violations);
     });
 
@@ -460,15 +484,15 @@ describe('Pedagogy & Safety Constitution · A. Curriculum & Anti-Leakage', () =>
             if (!degraded || degraded.interactionPayload !== undefined) violations.push(`${item.id}: a colliding trap tile survived validation`);
             if (!collidingParsed.warnings.some((warning) => warning.includes(item.id) && warning.includes('interactionPayload'))) violations.push(`${item.id}: the dropped payload was not reported`);
         }));
-        expect(broken).toBe(84);
-        expect(shifted).toBe(84);
-        expect(collided).toBe(10);
+        expect(broken).toBe(124);
+        expect(shifted).toBe(124);
+        expect(collided).toBe(16);
         expectNoViolations(violations);
     });
 
     test('every Listen-First target and transcript is English text, so it resolves to the en-US voice', () => {
         const listeners = ALL_MONSTERS.filter((monster) => monster.interactionPayload?.kind === 'listen-first');
-        expect(listeners.length).toBe(12);
+        expect(listeners.length).toBe(18);
         const violations: string[] = [];
         listeners.forEach((monster) => {
             const payload = payloadOf<ListenFirstPayload>(monster);
@@ -482,7 +506,7 @@ describe('Pedagogy & Safety Constitution · A. Curriculum & Anti-Leakage', () =>
 
 // --- B. M2 Linguistic Strategy Constitution -------------------------------------
 
-describe('Pedagogy & Safety Constitution · B. M2 linguistic strategy tools (84 items × 4 strategies × 2 languages)', () => {
+describe('Pedagogy & Safety Constitution · B. M2 linguistic strategy tools (124 items × 4 strategies × 2 languages)', () => {
     const PRIORITY_ORDER: readonly LinguisticStrategyId[] = ['time-lens', 'subject-link', 'eliminate-trap', 'echo-read'];
 
     /** True when `b` is `a`'s sentence with `b`'s option in the very slot `a`'s option occupies. */
@@ -555,7 +579,7 @@ describe('Pedagogy & Safety Constitution · B. M2 linguistic strategy tools (84 
         });
     });
 
-    test('all 672 cells (84 items × 4 strategies × 2 languages): an offered tool always runs, and every result is a leak-free hint', () => {
+    test('all 992 cells (124 items × 4 strategies × 2 languages): an offered tool always runs, and every result is a leak-free hint', () => {
         const violations: string[] = [];
         let cells = 0;
         let executed = 0;
@@ -591,7 +615,7 @@ describe('Pedagogy & Safety Constitution · B. M2 linguistic strategy tools (84 
                 }
             }
         });
-        expect(cells).toBe(84 * 4 * 2);
+        expect(cells).toBe(124 * 4 * 2);
         expect(executed).toBeGreaterThan(0);
         // Every tool ran on every pack, in both languages, so the matrix is not vacuous.
         FIXTURES.forEach(({ pack }) => LINGUISTIC_STRATEGY_IDS.forEach((id) => LANGUAGES.forEach((language) => {
@@ -746,7 +770,7 @@ describe('Pedagogy & Safety Constitution · B. M2 linguistic strategy tools (84 
 
     test('sentence builders get no tool that could reveal tile order', () => {
         const builders = ALL_MONSTERS.filter((monster) => monster.interactionPayload?.kind === 'sentence-build');
-        expect(builders).toHaveLength(11);
+        expect(builders).toHaveLength(17);
         builders.forEach((monster) => {
             expect(availableStrategiesForQuestion(monster)).toEqual([]);
             expect(applyLinguisticStrategy('eliminate-trap', monster, 'en')).toBeNull();
@@ -781,13 +805,13 @@ describe('Pedagogy & Safety Constitution · C. Evidence honesty & anti-farming',
             if (monster.assessmentRole === 'delayed-probe' && monster.supportLevel !== 0) violations.push(`${monster.packItemId}: probe is not at zero support`);
             if (monster.assessmentRole === 'transfer' && (monster.supportLevel !== 0 || monster.transferDistance === 'same-context')) violations.push(`${monster.packItemId}: transfer item is not a fresh-context, zero-support item`);
         });
-        expect(PRACTICE_MONSTERS).toHaveLength(57);
-        expect(PROBE_MONSTERS).toHaveLength(16);
-        expect(TRANSFER_MONSTERS).toHaveLength(11);
+        expect(PRACTICE_MONSTERS).toHaveLength(85);
+        expect(PROBE_MONSTERS).toHaveLength(24);
+        expect(TRANSFER_MONSTERS).toHaveLength(15);
         expectNoViolations(violations);
     });
 
-    test('on all 84 items, any strategy tool forces hintUsed and caps evidence at supported, on practice, delayed-probe, and transfer items alike', () => {
+    test('on all 124 items, any strategy tool forces hintUsed and caps evidence at supported, on practice, delayed-probe, and transfer items alike', () => {
         const violations: string[] = [];
         let checks = 0;
         ALL_MONSTERS.forEach((monster) => {
@@ -814,7 +838,7 @@ describe('Pedagogy & Safety Constitution · C. Evidence honesty & anti-farming',
                 }
             }
         });
-        expect(checks).toBe(84 * 4 * 2);
+        expect(checks).toBe(124 * 4 * 2);
         expectNoViolations(violations);
     });
 
@@ -870,7 +894,7 @@ describe('Pedagogy & Safety Constitution · C. Evidence honesty & anti-farming',
         ...overrides
     } as LearningEvent);
 
-    test('repeating any single one of the 84 items 50 times stays bronze', () => {
+    test('repeating any single one of the 124 items 50 times stays bronze', () => {
         const violations: string[] = [];
         ALL_MONSTERS.forEach((monster) => {
             const events = Array.from({ length: 50 }, (_, index) => solo(monster, { timestamp: 1_000 + index }));
@@ -959,7 +983,7 @@ describe('Pedagogy & Safety Constitution · C. Evidence honesty & anti-farming',
 describe('Pedagogy & Safety Constitution · D. Twin-repair sovereignty & zero contamination', () => {
     const repairedCopy = (monster: Monster): Monster => ({ ...monster, isImmediateRepair: true, isTwinRepairCheck: false });
 
-    test('for every practice item in all four packs, the twin picker returns null or an unused practice sibling: never a probe, a transfer, a repair, or the repaired context', () => {
+    test('for every practice item in all six packs, the twin picker returns null or an unused practice sibling: never a probe, a transfer, a repair, or the repaired context', () => {
         const violations: string[] = [];
         let checks = 0;
         let withCandidate = 0;
@@ -989,8 +1013,8 @@ describe('Pedagogy & Safety Constitution · D. Twin-repair sovereignty & zero co
                 if (candidate.learningObjectiveId !== repaired.learningObjectiveId) violations.push(`${label}: another objective`);
             }
         });
-        expect(PRACTICE_MONSTERS).toHaveLength(57);
-        expect(checks).toBe(171);
+        expect(PRACTICE_MONSTERS).toHaveLength(85);
+        expect(checks).toBe(255);
         // The picker is not vacuous: every pack has real twins to give.
         PACKS.forEach((pack) => expect(candidatesPerPack[pack.packId] ?? 0).toBeGreaterThan(0));
         expect(withCandidate).toBeGreaterThan(0);
@@ -1076,7 +1100,7 @@ describe('Pedagogy & Safety Constitution · D. Twin-repair sovereignty & zero co
                 if (candidate && candidate.packItemId.endsWith('-poison')) violations.push(`${repaired.packItemId}: picked the poisoned ${candidate.packItemId}`);
             }
         });
-        expect(checks).toBe(114);
+        expect(checks).toBe(170);
         expectNoViolations(violations);
     });
 
@@ -1183,7 +1207,7 @@ describe('Pedagogy & Safety Constitution · D. Twin-repair sovereignty & zero co
         }
     }
 
-    test('100 randomized miss-and-repair sessions per pack never exceed 2 twins or 12 questions, and never chain twin → twin', () => {
+    test('100 randomized miss-and-repair sessions per pack across all six chapters never exceed 2 twins or 12 questions, and never chain twin → twin', () => {
         const violations: string[] = [];
         const totals: Record<string, SessionStats> = {};
         FIXTURES.forEach(({ pack, monsters }) => {
@@ -1203,9 +1227,9 @@ describe('Pedagogy & Safety Constitution · D. Twin-repair sovereignty & zero co
         }), emptyStats());
 
         expectNoViolations(violations);
-        // The loop really exercised the bounds: 400 sessions, twins scheduled and answered in every pack,
+        // The loop really exercised the bounds: 600 sessions, twins scheduled and answered in every pack,
         // both caps hit (a third twin refused, a repair refused at 12 questions), and never a breach.
-        expect(overall.sessions).toBe(400);
+        expect(overall.sessions).toBe(600);
         PACKS.forEach((pack) => {
             expect(totals[pack.packId].twinsScheduled).toBeGreaterThan(0);
             expect(totals[pack.packId].twinTurns).toBeGreaterThan(0);
@@ -1255,10 +1279,10 @@ describe('Pedagogy & Safety Constitution · D. Twin-repair sovereignty & zero co
 // --- E. Storybook Chapter & Printable Worksheet Privacy Constitution ------------
 
 describe('Pedagogy & Safety Constitution · E. Storybook chapters & printable worksheets', () => {
-    test('every starter pack resolves to a registered five-page chapter under its own name, four chapters and twenty pages in all', () => {
-        expect(STORY_CHAPTERS).toHaveLength(4);
+    test('every starter pack resolves to a registered five-page chapter under its own name, six chapters and thirty pages in all', () => {
+        expect(STORY_CHAPTERS).toHaveLength(6);
         expect(STORY_CHAPTERS.map((chapter) => chapter.packId)).toEqual(PACKS.map((pack) => pack.packId));
-        expect(new Set(STORY_CHAPTERS.map((chapter) => chapter.packId)).size).toBe(4);
+        expect(new Set(STORY_CHAPTERS.map((chapter) => chapter.packId)).size).toBe(6);
         let pages = 0;
         STARTER_UNIT_PACKS.forEach((meta) => {
             const chapter = getStoryChapterForPack(meta.pack.packId);
@@ -1269,7 +1293,7 @@ describe('Pedagogy & Safety Constitution · E. Storybook chapters & printable wo
             expect(chapter?.titleZh).toBe(meta.shortTitleZh);
             pages += chapter?.pages.length ?? 0;
         });
-        expect(pages).toBe(20);
+        expect(pages).toBe(30);
         expect(getStoryChapterForPack('unknown-pack')).toBeUndefined();
     });
 
@@ -1330,7 +1354,7 @@ describe('Pedagogy & Safety Constitution · E. Storybook chapters & printable wo
     const STUDENT_ITEM_KEYS: ReadonlySet<string> = new Set(['number', 'id', 'objectiveId', 'prompt', 'options', 'interactionKind', 'spotFixSentence', 'wordBankTiles', 'passage']);
     const ANSWER_KEY_FIELD_NAMES = ['correctAnswer', 'correctIndex', 'explanation', 'hint', 'evidenceIndices', 'correctOrder', 'distractorFeedback', 'spokenText', 'transcriptHint', 'tipZh', 'causeTag'];
 
-    test('student sheets for all four packs never carry an explanation, an answer key, or any other answer-key field', () => {
+    test('student sheets for all six packs never carry an explanation, an answer key, or any other answer-key field', () => {
         const violations: string[] = [];
         let studentRows = 0;
         PACKS.forEach((pack) => {
@@ -1368,7 +1392,7 @@ describe('Pedagogy & Safety Constitution · E. Storybook chapters & printable wo
                 if (Object.keys(page).sort().join(',') !== 'pageNumber,paragraph,title,titleZh') violations.push(`${pack.packId}: story page carries more than static text`);
             });
         });
-        expect(studentRows).toBe(84);
+        expect(studentRows).toBe(124);
         expectNoViolations(violations);
     });
 
@@ -1393,7 +1417,7 @@ describe('Pedagogy & Safety Constitution · E. Storybook chapters & printable wo
             });
         });
         expect(withheld).toBe(2);
-        expect(printed).toBe(13);
+        expect(printed).toBe(20);
         expectNoViolations(violations);
     });
 });
@@ -1605,14 +1629,14 @@ function must<T>(value: T | null | undefined, label: string): T {
 // --- G. V3 Offline Gold-Seal Earnability Constitution (28 / 28 matrix) -----------
 
 describe('Pedagogy & Safety Constitution · G. V3 offline Gold-Seal earnability (28 / 28 matrix, no pack, no key)', () => {
-    test('the four reviewed chapters fill every one of the 28 offline Gold-Seal slots (7 objectives × practice / 24-hour / 7-day / transfer) with 84 reviewed items, and every chapter is needed', () => {
+    test('the six reviewed chapters fill every one of the 28 offline Gold-Seal slots (7 objectives × practice / 24-hour / 7-day / transfer) with 124 reviewed items: the Foundations chapters alone complete it, every Foundations chapter is still needed, and the Bridge chapters only deepen it', () => {
         expect(getActiveUnitPack()).toBeNull();
         expect(LEARNING_OBJECTIVES).toHaveLength(7);
         expect(MEASUREMENT_SLOTS).toEqual(['practice', 'day-1', 'day-7', 'transfer']);
         expect(MEASUREMENT_SLOT_TOTAL).toBe(28);
 
         const coverage = summarizeOfflineMeasurementCoverage(PACKS);
-        expect(coverage.packCount).toBe(4);
+        expect(coverage.packCount).toBe(6);
         expect(coverage.itemCount).toBe(STARTER_UNIT_PACK_ITEM_COUNT);
         expect(coverage.complete).toBe(true);
         expect(coverage.missingSlots).toEqual([]);
@@ -1626,18 +1650,62 @@ describe('Pedagogy & Safety Constitution · G. V3 offline Gold-Seal earnability 
             });
         });
 
-        // 28 / 28 is a property of the whole library: removing any one chapter leaves a slot no other chapter can fill.
-        PACKS.forEach((chapter) => {
+        // The Foundations Track completes the matrix on its own (the V3 / Q02 fact, unchanged), and so does the Bridge Track beside it.
+        const foundations = summarizeOfflineMeasurementCoverage(FOUNDATIONS_PACKS);
+        expect(foundations.packCount).toBe(4);
+        expect(foundations.complete).toBe(true);
+        expect(countFilledSlots(foundations)).toEqual({ filled: 28, total: 28 });
+
+        // 28 / 28 is a property of the whole Foundations library: removing any one of its four chapters leaves a slot no other
+        // chapter (Bridge included) can fill, so the Bridge chapters never stand in for a Foundations chapter.
+        FOUNDATIONS_PACKS.forEach((chapter) => {
             const without = summarizeOfflineMeasurementCoverage(PACKS.filter((pack) => pack !== chapter));
-            expect(without.packCount).toBe(3);
+            expect(without.packCount).toBe(5);
             expect(without.complete).toBe(false);
             expect(without.missingSlots.length).toBeGreaterThan(0);
             expect(countFilledSlots(without).filled).toBeLessThan(28);
             expect(countFilledSlots(without).total).toBe(28);
         });
+        // The Foundations chapters' one-of-a-kind echoes are exactly the ones the Bridge chapters leave alone.
+        expect(summarizeOfflineMeasurementCoverage(PACKS.filter((pack) => pack !== FOUNDATIONS_PACKS[0])).missingSlots).toContainEqual({ objectiveId: 'past_tense_basic', slot: 'day-7' });
+        expect(summarizeOfflineMeasurementCoverage(PACKS.filter((pack) => pack !== FOUNDATIONS_PACKS[1])).missingSlots).toContainEqual({ objectiveId: 'preposition_place_time', slot: 'day-7' });
+        expect(summarizeOfflineMeasurementCoverage(PACKS.filter((pack) => pack !== FOUNDATIONS_PACKS[2])).missingSlots).toContainEqual({ objectiveId: 'pronoun_reference', slot: 'day-7' });
+
+        // A Bridge chapter is depth, not a slot of its own: without one the matrix stays complete, and every Bridge
+        // measurement item lands in a slot the Foundations chapters already fill (a second family per slot).
+        BRIDGE_PACKS.forEach((chapter) => {
+            const without = summarizeOfflineMeasurementCoverage(PACKS.filter((pack) => pack !== chapter));
+            expect(without.packCount).toBe(5);
+            expect(without.complete).toBe(true);
+            expect(countFilledSlots(without)).toEqual({ filled: 28, total: 28 });
+        });
+        expect(summarizeOfflineMeasurementCoverage(BRIDGE_PACKS).complete).toBe(false);
+        const foundationsCoverage = summarizeOfflineMeasurementCoverage(FOUNDATIONS_PACKS);
+        const bridgeMeasurement = BRIDGE_PACKS.flatMap((pack) => pack.items.filter((item) => item.assessmentRole !== 'practice'));
+        expect(bridgeMeasurement).toHaveLength(12);
+        bridgeMeasurement.forEach((item) => {
+            const slot = measurementSlotForItem(item)!;
+            expect(foundationsCoverage.objectives.find((entry) => entry.objectiveId === item.learningObjectiveId)!.counts[slot]).toBeGreaterThanOrEqual(1);
+            // Every Bridge probe re-measures a family its own chapter practises, so a Bridge learner's same-family echo is always
+            // served from Bridge content. For the target-specific families (irregular verbs, routines, vocabulary) that family exists
+            // nowhere else in the library: that, not a slot, is what makes a Bridge chapter needed. The reading and pronoun probes
+            // keep the library's shared generic skill families, as every Foundations chapter does.
+            const owner = BRIDGE_PACKS.find((pack) => pack.items.includes(item))!;
+            if (item.assessmentRole === 'delayed-probe') {
+                expect(owner.items.some((other) => other.assessmentRole === 'practice' && other.itemFamilyId === item.itemFamilyId)).toBe(true);
+                if (!/^(reading_|pronoun_)/.test(item.skillTag ?? '')) {
+                    expect(FOUNDATIONS_PACKS.some((pack) => pack.items.some((other) => other.itemFamilyId === item.itemFamilyId))).toBe(false);
+                }
+            }
+        });
+        // The six target-specific Bridge families are taught nowhere else on the ladder.
+        ['family_past_irregular_flew', 'family_present_routine_records', 'family_vocab_gust_context', 'family_past_irregular_sent', 'family_vocab_smudged_context', 'family_past_irregular_brought'].forEach((family) => {
+            expect(FOUNDATIONS_PACKS.some((pack) => pack.items.some((item) => item.itemFamilyId === family))).toBe(false);
+            expect(PACKS.some((pack) => pack.items.some((item) => item.assessmentRole === 'practice' && item.itemFamilyId === family))).toBe(true);
+        });
     });
 
-    test('every one of the 57 practice items walks practice → 24-hour echo → 7-day echo → Gold Seal with no pack active and no API key, and both echoes clear', () => {
+    test('every one of the 85 practice items walks practice → 24-hour echo → 7-day echo → Gold Seal with no pack active and no API key, and both echoes clear', () => {
         expect(getActiveUnitPack()).toBeNull();
         const violations: string[] = [];
         const goldObjectives = new Set<string>();
@@ -1893,8 +1961,8 @@ describe('Pedagogy & Safety Constitution · H. V3 untimed Daily Warm-Up honesty 
             }
         });
 
-        expect(answers).toBe(84 * 4);
-        // Exactly the sixteen reviewed Memory Echo items ever earn delayed-independent, and only unhinted.
+        expect(answers).toBe(124 * 4);
+        // Exactly the twenty-four reviewed Memory Echo items ever earn delayed-independent, and only unhinted.
         expect([...delayedEarners].sort()).toEqual(PROBE_MONSTERS.map((monster) => monster.packItemId).sort());
         expectNoViolations(violations);
     });
@@ -1992,7 +2060,7 @@ describe('Pedagogy & Safety Constitution · I. V3 Gremlin Casebook option integr
             });
         }));
 
-        expect(sessions).toBe(6 * 5);
+        expect(sessions).toBe(6 * 7);
         expectNoViolations(violations);
     });
 
@@ -2119,8 +2187,8 @@ describe('Pedagogy & Safety Constitution · I. V3 Gremlin Casebook option integr
 
 // --- J. V3 Read-Along Sentence Integrity Constitution ---------------------------
 
-describe('Pedagogy & Safety Constitution · J. V3 Read-Along sentence integrity (4 chapters × 5 pages)', () => {
-    test('every one of the 20 pages splits into two or more trimmed sentences that reproduce the paragraph word for word, with every highlight word landing whole inside one sentence', () => {
+describe('Pedagogy & Safety Constitution · J. V3 Read-Along sentence integrity (6 chapters × 5 pages)', () => {
+    test('every one of the 30 pages splits into two or more trimmed sentences that reproduce the paragraph word for word, with every highlight word landing whole inside one sentence', () => {
         const violations: string[] = [];
         const normalizeProse = (text: string): string => text.toLowerCase().replace(/\s+/g, ' ').trim();
         let pages = 0;
@@ -2157,8 +2225,8 @@ describe('Pedagogy & Safety Constitution · J. V3 Read-Along sentence integrity 
             });
         }));
 
-        expect(pages).toBe(20);
-        expect(sentences).toBeGreaterThanOrEqual(40);
+        expect(pages).toBe(30);
+        expect(sentences).toBeGreaterThanOrEqual(60);
         expect(highlights).toBeGreaterThan(0);
         expectNoViolations(violations);
     });
@@ -2273,11 +2341,11 @@ describe('Pedagogy & Safety Constitution · K. V3 8-key anonymous classroom rece
             answerEventFor(monster, NOW + index * 2, { source: 'daily' }),
             answerEventFor(monster, NOW + index * 2 + 1, { source: 'srs', hintUsed: true, strategyUsed: LINGUISTIC_STRATEGY_IDS[index % LINGUISTIC_STRATEGY_IDS.length] })
         ]);
-        expect(events).toHaveLength(168);
+        expect(events).toHaveLength(248);
         const receipt = buildClassroomReceipt({ events, now: NOW });
         expect(Object.keys(receipt)).toEqual(V3_RECEIPT_KEYS);
-        expect(receipt.totalAttempts).toBe(168);
-        expect(receipt.hintUsedCount).toBe(84);
+        expect(receipt.totalAttempts).toBe(248);
+        expect(receipt.hintUsedCount).toBe(124);
         const serialized = serializeClassroomReceipt(receipt);
         V3_EVENT_FIELDS.forEach((field) => expect(serialized).not.toContain(`"${field}"`));
         ALL_MONSTERS.forEach((monster) => {
@@ -2286,7 +2354,7 @@ describe('Pedagogy & Safety Constitution · K. V3 8-key anonymous classroom rece
         });
         events.forEach((event) => expect(serialized).not.toContain(String(event.timestamp)));
         const totals = Object.values(receipt.objectives).reduce((sum, counts) => sum + counts.total, 0);
-        expect(totals).toBe(168);
+        expect(totals).toBe(248);
     });
 });
 
@@ -2299,7 +2367,7 @@ describe('Pedagogy & Safety Constitution · ledger (the matrix is exhaustive)', 
             counts[kind] = (counts[kind] ?? 0) + 1;
             return counts;
         }, {});
-        expect(mechanics).toEqual({ 'spot-fix': 19, 'evidence-highlight': 15, 'listen-first': 12, 'sentence-build': 11, standard: 27 });
+        expect(mechanics).toEqual({ 'spot-fix': 28, 'evidence-highlight': 22, 'listen-first': 18, 'sentence-build': 17, standard: 39 });
         expect({
             packs: PACKS.length,
             items: ALL_MONSTERS.length,
@@ -2314,18 +2382,18 @@ describe('Pedagogy & Safety Constitution · ledger (the matrix is exhaustive)', 
             languages: LANGUAGES.length,
             strategyCells: ALL_MONSTERS.length * LINGUISTIC_STRATEGIES.length * LANGUAGES.length
         }).toEqual({
-            packs: 4,
-            items: 84,
-            practice: 57,
-            delayedProbes: 16,
-            transfers: 11,
-            measurementItems: 27,
-            grammarFormItems: 52,
-            coachedItems: 51,
-            storyPages: 20,
+            packs: 6,
+            items: 124,
+            practice: 85,
+            delayedProbes: 24,
+            transfers: 15,
+            measurementItems: 39,
+            grammarFormItems: 76,
+            coachedItems: 91,
+            storyPages: 30,
             strategies: 4,
             languages: 2,
-            strategyCells: 672
+            strategyCells: 992
         });
     });
 
@@ -2352,18 +2420,18 @@ describe('Pedagogy & Safety Constitution · ledger (the matrix is exhaustive)', 
             canonicalObjectives: 7,
             measurementSlots: 4,
             offlineGoldSealSlots: 28,
-            practiceItemsWalkedToGold: 57,
+            practiceItemsWalkedToGold: 85,
             objectivesAndStagesMutated: 14,
             warmupDaysSampled: 365,
             warmupScenariosPerDay: 2,
             warmupItemsPerQueue: 6,
             warmupEchoesPerQueue: 2,
-            warmupAnswerCells: 336,
+            warmupAnswerCells: 496,
             gremlins: 6,
             counterAttackItemLimit: 3,
-            counterAttackSessions: 30,
+            counterAttackSessions: 42,
             casebookFuzzRecords: 500,
-            readAlongPages: 20,
+            readAlongPages: 30,
             readAlongSpeeds: 2,
             receiptKeys: 8
         });

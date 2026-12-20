@@ -38,7 +38,7 @@ interface StudioCoverageMatrixProps {
  * re-run on every checkbox toggle or saved edit. Two scopes share one semantic table:
  *
  *  - `This Pack`: the selected (edited, enabled) items of the active pack or approved-question list.
- *  - `Full 4-Chapter Library`: the four built-in chapters with the live draft in the active
+ *  - `Full 6-Chapter Library`: the six built-in chapters (four Foundations, two Bridge) with the live draft in the active
  *    chapter's place (or beside them for a custom pack), plus a per-chapter breakdown with a
  *    one-tap Inspect button, so a teacher sees that the library covers 28 / 28 slots and which
  *    chapter contributes what.

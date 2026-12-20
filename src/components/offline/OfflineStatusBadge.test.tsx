@@ -277,15 +277,15 @@ describe('OfflineStatusBadge (Classroom Ecosystem V4 / R01)', () => {
             const badge = screen.getByTestId('offline-status-badge');
             await waitFor(() => expect(badge).toHaveAttribute('data-status', 'offline-active'));
             expect(badge).toHaveAttribute('data-online', 'false');
-            expect(badge).toHaveTextContent('Offline · All 4 chapters & reviews still work');
-            expect(badge).toHaveTextContent('离线模式 · 4 章故事与复习照常可用');
+            expect(badge).toHaveTextContent('Offline · All 6 chapters & reviews still work');
+            expect(badge).toHaveTextContent('离线模式 · 6 章故事与复习照常可用');
             for (const token of OFFLINE_STATUS_TONE['offline-active'].split(' ')) expect(badge).toHaveClass(token);
 
             // The live region exists only now, is screen-reader-only, and is filled after it mounts.
             const announcement = within(badge).getByRole('status');
             expect(announcement).toHaveClass('sr-only');
             expect(announcement).toHaveAttribute('aria-atomic', 'true');
-            await waitFor(() => expect(announcement).toHaveTextContent('Offline · All 4 chapters & reviews still work'));
+            await waitFor(() => expect(announcement).toHaveTextContent('Offline · All 6 chapters & reviews still work'));
             expect(within(badge).getAllByRole('status')).toHaveLength(1);
 
             // Calm copy: no alarm, no blame, no judgement.
@@ -302,7 +302,7 @@ describe('OfflineStatusBadge (Classroom Ecosystem V4 / R01)', () => {
             fireEvent(window, new Event('offline'));
             expect(badge).toHaveAttribute('data-status', 'offline-active');
             expect(badge).toHaveAttribute('data-online', 'false');
-            expect(badge).toHaveTextContent('Offline · All 4 chapters & reviews still work');
+            expect(badge).toHaveTextContent('Offline · All 6 chapters & reviews still work');
             expect(within(badge).getByRole('status')).toBeInTheDocument();
 
             fireEvent(window, new Event('online'));
@@ -354,12 +354,12 @@ describe('OfflineStatusBadge (Classroom Ecosystem V4 / R01)', () => {
 
         test('the copy names all three states exactly as the spec does', () => {
             expect(OFFLINE_STATUS_COPY.en).toEqual({
-                'offline-active': 'Offline · All 4 chapters & reviews still work',
+                'offline-active': 'Offline · All 6 chapters & reviews still work',
                 'offline-ready': 'Offline Ready · Local-first',
                 'local-only': 'Local-First · Zero cloud accounts'
             });
             expect(OFFLINE_STATUS_COPY.zh).toEqual({
-                'offline-active': '离线模式 · 4 章故事与复习照常可用',
+                'offline-active': '离线模式 · 6 章故事与复习照常可用',
                 'offline-ready': '离线就绪 · 纯本地运行',
                 'local-only': '纯本地优先 · 无需云端账号'
             });

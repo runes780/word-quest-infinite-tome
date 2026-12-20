@@ -73,7 +73,7 @@ export function summarizeSelectedStudioItems(items: readonly UnitPackItem[], pac
 
 /**
  * The true combined offline readiness if this selection were exported and deployed: when
- * `activePackId` is one of the four built-in chapters, that chapter is replaced in place by the
+ * `activePackId` is one of the six built-in chapters, that chapter is replaced in place by the
  * live draft (the studio edits a chapter in place, and the resolver also treats an active pack with
  * a chapter's id as that chapter); any other id is a custom pack, which is prepended beside the
  * untouched library exactly as the resolver would layer an imported active pack over the starters.

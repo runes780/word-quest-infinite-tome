@@ -125,9 +125,9 @@ describe('every story page splits cleanly for Read-Along', () => {
     );
     const table = pages.map(({ chapter, page }) => [`${chapter.packId} · page ${page.pageNumber}`, page] as const);
 
-    test('covers all 4 chapters and all 20 pages', () => {
-        expect(STORY_CHAPTERS).toHaveLength(4);
-        expect(pages).toHaveLength(20);
+    test('covers all 6 chapters (Foundations and Bridge) and all 30 pages', () => {
+        expect(STORY_CHAPTERS).toHaveLength(6);
+        expect(pages).toHaveLength(30);
     });
 
     test.each(table)('%s', (_label, page) => {

@@ -8,7 +8,7 @@ import type { StorySceneId } from '@/lib/data/storyChapter';
 /**
  * Inline, offline-safe scene art for the Storybook Chapter Reader (Pedagogy V2 / P07, V3 / Q06).
  *
- * Every one of the 20 chapter scenes is drawn here once and coloured only through the `--sc-*`
+ * Every one of the 30 chapter scenes is drawn here once and coloured only through the `--sc-*`
  * palette classes in globals.css (keyed on the wrapper's `data-restored` attribute), so the same
  * drawing is a warm illuminated vignette when restored and a fogged silhouette when not, in both
  * themes. Nothing loads an external asset, so a story page can never leak a request or break
@@ -80,6 +80,70 @@ const LANTERNS: ReadonlyArray<readonly [number, number]> = [[96, 38.5], [160, 30
 const ARCH_LANTERNS: ReadonlyArray<readonly [number, number]> = [[104, 50], [132, 43], [160, 41], [188, 43], [216, 50]];
 /** Chapter 4 · [x, y, r]: lanterns rising over the market at midnight. */
 const MIDNIGHT_LANTERNS: ReadonlyArray<readonly [number, number, number]> = [[60, 40, 5], [92, 70, 4], [124, 30, 4], [200, 34, 5], [232, 66, 4], [116, 96, 3.5], [212, 98, 3.5], [44, 96, 3.5], [280, 86, 3.5]];
+/** Chapter 5 · [x, y, s, tail]: signal kites on the hilltop, with tail length. */
+const SIGNAL_KITES: ReadonlyArray<readonly [number, number, number, number]> = [[86, 44, 11, 26], [150, 30, 9, 20], [224, 52, 12, 30], [272, 28, 7, 16]];
+/** Chapter 5 · [cx, cy]: the three brass dials on the barometer wall. */
+const BAROMETER_DIALS: ReadonlyArray<readonly [number, number]> = [[96, 78], [160, 74], [224, 78]];
+/** Chapter 6 · [x, y, tilt]: postcards spread over the sorting desk. */
+const POSTCARDS: ReadonlyArray<readonly [number, number, number]> = [[112, 120, -8], [156, 124, 4], [200, 118, -3], [238, 126, 9]];
+/** Chapter 6 · [x, y]: harbor lights blinking behind the oak door at dusk. */
+const HARBOR_LIGHTS: ReadonlyArray<readonly [number, number]> = [[236, 112], [250, 124], [262, 104], [274, 118], [286, 110]];
+
+// --- Reusable motifs for the Chapter 5 / Chapter 6 vignettes (V4 / R05) ---------------------
+
+/** A hilltop cloud: three overlapping silver lobes. `s` scales the whole cloud around its centre. */
+function Cloud({ cx, cy, s = 1 }: { cx: number; cy: number; s?: number }) {
+    return (
+        <g transform={`translate(${cx} ${cy}) scale(${s}) translate(${-cx} ${-cy})`} className="story-scene-silver">
+            <ellipse cx={cx} cy={cy} rx={22} ry={8} />
+            <ellipse cx={cx - 10} cy={cy - 5} rx={12} ry={7} />
+            <ellipse cx={cx + 11} cy={cy - 4} rx={13} ry={6} />
+        </g>
+    );
+}
+
+/** A diamond signal kite with a cross frame and a wavy tail; `tail` is the tail length. */
+function Kite({ x, y, s, tail, tone = 'story-scene-gold' }: { x: number; y: number; s: number; tail: number; tone?: string }) {
+    return (
+        <g>
+            <path d={`M${x} ${y - s} L${x + s * 0.8} ${y} L${x} ${y + s} L${x - s * 0.8} ${y} Z`} className={tone} />
+            <g className="story-scene-stroke-ink" strokeWidth={0.8}>
+                <line x1={x} y1={y - s} x2={x} y2={y + s} />
+                <line x1={x - s * 0.8} y1={y} x2={x + s * 0.8} y2={y} />
+            </g>
+            <path d={`M${x} ${y + s} q6 ${tail * 0.3} -3 ${tail * 0.6} q-4 ${tail * 0.2} 3 ${tail * 0.4}`} fill="none" className="story-scene-stroke-silver" strokeWidth={1.2} strokeLinecap="round" />
+        </g>
+    );
+}
+
+/** A brass dial with a silver face and a needle; `cracked` draws a hairline across the face. */
+function Dial({ cx, cy, r, angle, cracked = false }: { cx: number; cy: number; r: number; angle: number; cracked?: boolean }) {
+    return (
+        <g>
+            <circle cx={cx} cy={cy} r={r} className="story-scene-brass story-scene-stroke-ink" strokeWidth={1.5} />
+            <circle cx={cx} cy={cy} r={r - 4} className="story-scene-silver" />
+            <g className="story-scene-ink">
+                {[0, 90, 180, 270].map((tick) => (
+                    <rect key={tick} x={cx - 0.8} y={cy - r + 5} width={1.6} height={3.5} transform={`rotate(${tick} ${cx} ${cy})`} />
+                ))}
+            </g>
+            <line x1={cx} y1={cy} x2={cx} y2={cy - r + 8} className="story-scene-stroke-ink" strokeWidth={2} strokeLinecap="round" transform={`rotate(${angle} ${cx} ${cy})`} />
+            <circle cx={cx} cy={cy} r={2} className="story-scene-ink" />
+            {cracked && <path d={`M${cx - r + 6} ${cy - 4} L${cx - 2} ${cy + 1} L${cx + 4} ${cy - 5} L${cx + r - 7} ${cy + 2}`} fill="none" className="story-scene-stroke-ink" strokeWidth={0.8} opacity={0.7} />}
+        </g>
+    );
+}
+
+/** An envelope with a flap; `seal` adds a brass wax seal at the flap point. */
+function Envelope({ x, y, w, h, seal = true, tone = 'story-scene-window' }: { x: number; y: number; w: number; h: number; seal?: boolean; tone?: string }) {
+    return (
+        <g>
+            <rect x={x} y={y} width={w} height={h} rx={1.5} className={`${tone} story-scene-stroke-ink`} strokeWidth={1.2} />
+            <path d={`M${x} ${y} L${x + w / 2} ${y + h * 0.55} L${x + w} ${y}`} fill="none" className="story-scene-stroke-ink" strokeWidth={1} opacity={0.6} />
+            {seal && <circle cx={x + w / 2} cy={y + h * 0.55} r={Math.min(w, h) * 0.14} className="story-scene-brass story-scene-stroke-ink" strokeWidth={0.8} />}
+        </g>
+    );
+}
 
 // --- Reusable motifs for the Chapter 2 / Chapter 3 vignettes (P11) -------------------------
 
@@ -786,6 +850,398 @@ const SCENE_ART: Record<StorySceneId, ReactNode> = {
                 <path d="M212 134 q-6 -8 0 -16" />
                 <path d="M240 134 q6 -8 0 -16" />
             </g>
+        </>
+    ),
+    // --- Chapter 5 · Cloudbridge Weather Station (V4 / R05, Bridge Track) ------------------------
+    'cloud-bridge': (
+        <>
+            <BreathingGlow cx={44} cy={40} r={34} opacity={0.45} />
+            <circle cx={44} cy={40} r={15} className="story-scene-gold" />
+            {/* Two hills with the station hut on the left and the signal tower on the right */}
+            <path d="M0 150 Q70 96 150 150 Z" className="story-scene-stone" opacity={0.75} />
+            <path d="M170 150 Q250 90 320 150 Z" className="story-scene-stone" />
+            {/* The cloud bridge between the hills */}
+            <g className="story-scene-silver" opacity={0.9}>
+                <ellipse cx={160} cy={112} rx={78} ry={7} />
+                <ellipse cx={128} cy={104} rx={26} ry={7} />
+                <ellipse cx={190} cy={102} rx={30} ry={8} />
+            </g>
+            {/* Station hut: stone walls, window, brass shutters, stone roof */}
+            <rect x={52} y={106} width={58} height={44} className="story-scene-window story-scene-stroke-ink" strokeWidth={1.5} />
+            <path d="M46 106 L81 84 L116 106 Z" className="story-scene-stone story-scene-stroke-ink" strokeWidth={1.5} />
+            <rect x={66} y={118} width={14} height={16} rx={1} className="story-scene-window story-scene-stroke-ink" strokeWidth={1.2} />
+            <g className="story-scene-brass story-scene-stroke-ink" strokeWidth={0.8}>
+                <rect x={58} y={118} width={6} height={16} rx={1} transform="rotate(-18 61 126)" />
+                <rect x={82} y={118} width={6} height={16} rx={1} transform="rotate(18 85 126)" />
+            </g>
+            <rect x={84} y={134} width={16} height={16} rx={1} className="story-scene-ink" />
+            {/* Signal tower beside the hut: silver top, brass light, stone shaft */}
+            <rect x={214} y={84} width={16} height={66} className="story-scene-stone story-scene-stroke-ink" strokeWidth={1.2} />
+            <path d="M212 84 L222 68 L232 84 Z" className="story-scene-silver story-scene-stroke-ink" strokeWidth={1.2} />
+            <BreathingGlow cx={222} cy={70} r={14} opacity={0.5} />
+            <circle cx={222} cy={70} r={3} className="story-scene-glow" />
+            <g className="story-scene-stroke-ink" strokeWidth={1} opacity={0.5}>
+                <line x1={214} y1={106} x2={230} y2={106} />
+                <line x1={214} y1={128} x2={230} y2={128} />
+            </g>
+            {/* Morning mist along the hilltops */}
+            <g className="story-scene-silver" opacity={0.5}>
+                <ellipse cx={60} cy={146} rx={56} ry={5} />
+                <ellipse cx={240} cy={144} rx={60} ry={5} />
+            </g>
+            {/* Rowan opening the shutters */}
+            <Person x={36} coat="story-scene-brass" scale={0.9} />
+        </>
+    ),
+    'wind-vane': (
+        <>
+            <Star cx={286} cy={26} r={1.6} />
+            <Star cx={250} cy={58} r={1.4} />
+            {/* Clouds racing east */}
+            <Cloud cx={54} cy={44} s={1.1} />
+            <Cloud cx={132} cy={30} s={0.8} />
+            <Cloud cx={214} cy={50} s={0.9} />
+            {/* Station roof below */}
+            <path d="M20 150 L90 108 L160 150 Z" className="story-scene-stone story-scene-stroke-ink" strokeWidth={1.5} />
+            <rect x={150} y={122} width={150} height={28} className="story-scene-stone" opacity={0.6} />
+            {/* The wind vane mast with its compass cross and arrow pointing east */}
+            <rect x={226} y={60} width={5} height={90} className="story-scene-brass story-scene-stroke-ink" strokeWidth={1} />
+            <g className="story-scene-stroke-ink" strokeWidth={2} strokeLinecap="round">
+                <line x1={206} y1={104} x2={251} y2={104} />
+                <line x1={228.5} y1={84} x2={228.5} y2={124} />
+            </g>
+            <g className="story-scene-ink">
+                <path d="M228.5 78 L225 84 L232 84 Z" />
+            </g>
+            <path d="M204 70 L252 70 L244 64 L252 70 L244 76 Z" className="story-scene-silver story-scene-stroke-ink" strokeWidth={1} />
+            <circle cx={228.5} cy={70} r={3} className="story-scene-brass" />
+            {/* Hum arcs like a sleepy bee */}
+            <g fill="none" className="story-scene-stroke-silver" strokeWidth={1.2} strokeLinecap="round" opacity={0.8}>
+                <path d="M258 68 q8 -6 0 -12" />
+                <path d="M264 70 q12 -8 0 -16" />
+            </g>
+            {/* Wind lines */}
+            <g fill="none" className="story-scene-stroke-silver" strokeWidth={1.4} strokeLinecap="round" opacity={0.7}>
+                <path d="M60 86 q16 -6 34 0 q14 4 28 -2" />
+                <path d="M96 100 q14 -4 30 0" />
+            </g>
+            {/* The logbook open under the lamp */}
+            <rect x={56} y={134} width={44} height={16} rx={2} className="story-scene-window story-scene-stroke-ink" strokeWidth={1.2} />
+            <line x1={78} y1={134} x2={78} y2={150} className="story-scene-stroke-ink" strokeWidth={1} />
+            <g className="story-scene-stroke-ink" strokeWidth={0.6} opacity={0.6}>
+                <line x1={61} y1={139} x2={74} y2={139} />
+                <line x1={61} y1={144} x2={74} y2={144} />
+                <line x1={82} y1={139} x2={95} y2={139} />
+                <line x1={82} y1={144} x2={95} y2={144} />
+            </g>
+            <BreathingGlow cx={78} cy={118} r={22} opacity={0.4} />
+            <path d="M68 118 L88 118 L84 108 L72 108 Z" className="story-scene-brass" />
+        </>
+    ),
+    'barometer-wall': (
+        <>
+            {/* The barometer wall with its three brass dials, the left one cracked */}
+            <rect x={30} y={36} width={260} height={114} className="story-scene-window story-scene-stroke-stone" strokeWidth={3} />
+            <g className="story-scene-stroke-stone" strokeWidth={1} opacity={0.45}>
+                <line x1={30} y1={74} x2={290} y2={74} />
+                <line x1={30} y1={112} x2={290} y2={112} />
+                <line x1={118} y1={36} x2={118} y2={150} />
+                <line x1={202} y1={36} x2={202} y2={150} />
+            </g>
+            {BAROMETER_DIALS.map(([cx, cy], index) => (
+                <Dial key={cx} cx={cx} cy={cy} r={22} angle={[42, -60, 20][index]} cracked={index === 0} />
+            ))}
+            <rect x={62} y={112} width={68} height={5} rx={2} className="story-scene-brass" opacity={0.7} />
+            {/* The storm glass on a shelf: cloudy silver below, clear window above */}
+            <rect x={252} y={84} width={22} height={50} rx={6} className="story-scene-window story-scene-stroke-ink" strokeWidth={1.5} />
+            <path d="M252 116 Q263 106 274 116 V128 A11 11 0 0 1 252 128 Z" className="story-scene-silver" />
+            <g className="story-scene-silver" opacity={0.7}>
+                <circle cx={258} cy={108} r={1.6} />
+                <circle cx={266} cy={112} r={1.2} />
+                <circle cx={262} cy={100} r={1} />
+            </g>
+            <rect x={246} y={84} width={34} height={4} rx={1.5} className="story-scene-brass" />
+            {/* A kite string snapping against the wall */}
+            <Kite x={196} y={18} s={7} tail={12} tone="story-scene-brass" />
+            <line x1={196} y1={25} x2={168} y2={52} className="story-scene-stroke-ink" strokeWidth={1} strokeDasharray="2 2" />
+            <g className="story-scene-stroke-ink" strokeWidth={1.5} strokeLinecap="round">
+                <line x1={164} y1={50} x2={158} y2={44} />
+                <line x1={164} y1={50} x2={170} y2={56} />
+            </g>
+            {/* Latched shutters at both ends */}
+            <g className="story-scene-brass story-scene-stroke-ink" strokeWidth={0.8}>
+                <rect x={8} y={40} width={18} height={110} rx={2} />
+                <rect x={294} y={40} width={18} height={110} rx={2} />
+            </g>
+            <rect x={24} y={90} width={10} height={3} className="story-scene-ink" />
+            <rect x={286} y={90} width={10} height={3} className="story-scene-ink" />
+        </>
+    ),
+    'signal-kite': (
+        <>
+            <Cloud cx={70} cy={30} s={0.9} />
+            <Cloud cx={250} cy={26} s={0.7} />
+            <g fill="none" className="story-scene-stroke-silver" strokeWidth={1.4} strokeLinecap="round" opacity={0.7}>
+                <path d="M30 70 q14 -6 30 0 q12 4 24 -2" />
+                <path d="M220 92 q14 -6 30 0" />
+            </g>
+            {/* Signal kites on their lines */}
+            {SIGNAL_KITES.map(([x, y, s, tail]) => (
+                <g key={x}>
+                    <line x1={x} y1={y + s} x2={x - 14} y2={y + s + tail + 10} className="story-scene-stroke-ink" strokeWidth={0.7} opacity={0.5} />
+                    <Kite x={x} y={y} s={s} tail={tail} />
+                </g>
+            ))}
+            {/* The storm glass on a table, cloudy */}
+            <rect x={40} y={124} width={64} height={6} rx={2} className="story-scene-brass" />
+            <rect x={46} y={130} width={5} height={20} className="story-scene-brass" />
+            <rect x={92} y={130} width={5} height={20} className="story-scene-brass" />
+            <rect x={60} y={94} width={22} height={30} rx={6} className="story-scene-window story-scene-stroke-ink" strokeWidth={1.5} />
+            <path d="M60 110 Q71 104 82 110 V118 A11 11 0 0 1 60 118 Z" className="story-scene-silver" />
+            <BreathingGlow cx={71} cy={108} r={20} opacity={0.4} />
+            {/* The kite chest, latched */}
+            <rect x={214} y={112} width={76} height={38} rx={4} className="story-scene-stone story-scene-stroke-ink" strokeWidth={1.5} />
+            <path d="M214 124 H290" className="story-scene-stroke-ink" strokeWidth={1.2} />
+            <rect x={246} y={118} width={12} height={10} rx={2} className="story-scene-brass story-scene-stroke-ink" strokeWidth={0.8} />
+            <path d="M226 112 L226 100 L278 100 L278 112" fill="none" className="story-scene-stroke-ink" strokeWidth={1.5} />
+            {/* Mei with her coat, Rowan with the ledger */}
+            <Person x={146} coat="story-scene-silver" />
+            <Person x={180} headY={120} coat="story-scene-brass" scale={0.9} />
+            <rect x={186} y={132} width={12} height={16} rx={1.5} className="story-scene-window story-scene-stroke-ink" strokeWidth={1} />
+        </>
+    ),
+    'rainbow-ridge': (
+        <>
+            <BreathingGlow cx={64} cy={44} r={40} opacity={0.5} />
+            <circle cx={64} cy={44} r={17} className="story-scene-gold" />
+            <Star cx={268} cy={24} r={1.4} />
+            {/* The rainbow arching over the ridge: three palette arcs */}
+            <g fill="none" strokeWidth={6} strokeLinecap="round">
+                <path d="M40 150 A120 120 0 0 1 280 150" className="story-scene-brass" opacity={0.55} />
+                <path d="M60 150 A100 100 0 0 1 260 150" className="story-scene-gold" opacity={0.6} />
+                <path d="M80 150 A80 80 0 0 1 240 150" className="story-scene-silver" opacity={0.7} />
+            </g>
+            {/* The ridge and the station below */}
+            <path d="M0 150 Q90 104 180 150 Z" className="story-scene-stone" />
+            <path d="M150 150 Q240 112 320 150 Z" className="story-scene-stone" opacity={0.75} />
+            <rect x={96} y={118} width={44} height={32} className="story-scene-window story-scene-stroke-ink" strokeWidth={1.2} />
+            <path d="M92 118 L118 102 L144 118 Z" className="story-scene-stone story-scene-stroke-ink" strokeWidth={1.2} />
+            <rect x={108} y={128} width={12} height={12} rx={1} className="story-scene-window story-scene-stroke-ink" strokeWidth={1} />
+            {/* The last signal kite in clear air */}
+            <Kite x={236} y={52} s={13} tail={34} />
+            <line x1={236} y1={65} x2={200} y2={140} className="story-scene-stroke-ink" strokeWidth={0.7} opacity={0.5} />
+            <Person x={70} coat="story-scene-brass" scale={0.9} />
+            <Person x={204} headY={120} coat="story-scene-silver" scale={0.9} />
+        </>
+    ),
+    // --- Chapter 6 · Archive of Forgotten Letters (V4 / R05, Bridge Track) -----------------------
+    'brass-mailbox': (
+        <>
+            <BreathingGlow cx={58} cy={38} r={34} opacity={0.45} />
+            <circle cx={58} cy={38} r={14} className="story-scene-gold" />
+            {/* The bay and the ferry horn */}
+            <rect y={104} width={320} height={46} className="story-scene-sky-2" />
+            <g fill="none" className="story-scene-stroke-silver" strokeWidth={1.4} opacity={0.6}>
+                <path d="M20 118 Q40 114 60 118 T100 118" />
+                <path d="M150 128 Q170 124 190 128 T230 128" />
+            </g>
+            <path d="M120 122 L126 132 H166 L172 110 H124 Z" className="story-scene-stone story-scene-stroke-ink" strokeWidth={1} />
+            <g fill="none" className="story-scene-stroke-ink" strokeWidth={1.2} strokeLinecap="round" opacity={0.7}>
+                <path d="M118 108 q-8 -8 0 -16" />
+                <path d="M112 112 q-14 -10 0 -20" />
+            </g>
+            {/* The archive: stone wall, heavy oak door, lamp */}
+            <rect x={196} y={62} width={124} height={88} className="story-scene-window story-scene-stroke-ink" strokeWidth={1.5} />
+            <path d="M190 62 L258 34 L326 62 Z" className="story-scene-stone story-scene-stroke-ink" strokeWidth={1.5} />
+            <path d="M238 150 V96 A20 20 0 0 1 278 96 V150 Z" className="story-scene-stone story-scene-stroke-ink" strokeWidth={2} />
+            <g className="story-scene-stroke-ink" strokeWidth={1} opacity={0.5}>
+                <line x1={248} y1={80} x2={248} y2={150} />
+                <line x1={258} y1={76} x2={258} y2={150} />
+                <line x1={268} y1={80} x2={268} y2={150} />
+            </g>
+            <circle cx={272} cy={122} r={2.5} className="story-scene-brass" />
+            <BreathingGlow cx={216} cy={82} r={16} opacity={0.45} />
+            <rect x={211} y={76} width={10} height={12} rx={2} className="story-scene-gold story-scene-stroke-ink" strokeWidth={1} />
+            {/* The brass mailbox on its post, slot open */}
+            <rect x={92} y={128} width={8} height={22} className="story-scene-brass" />
+            <rect x={72} y={92} width={48} height={40} rx={12} className="story-scene-brass story-scene-stroke-ink" strokeWidth={1.5} />
+            <rect x={80} y={104} width={32} height={4} rx={1.5} className="story-scene-ink" />
+            <rect x={80} y={114} width={32} height={10} rx={1.5} className="story-scene-window story-scene-stroke-ink" strokeWidth={0.8} />
+            {/* Taro with the key */}
+            <Person x={44} coat="story-scene-brass" />
+            <line x1={52} y1={132} x2={70} y2={122} className="story-scene-stroke-ink" strokeWidth={2} strokeLinecap="round" />
+            <circle cx={72} cy={121} r={3} fill="none" className="story-scene-silver" strokeWidth={1.5} />
+            {/* Letters waiting inside */}
+            <Envelope x={86} y={84} w={18} h={11} seal={false} />
+        </>
+    ),
+    'wax-seal': (
+        <>
+            <BreathingGlow cx={160} cy={92} r={70} opacity={0.3} />
+            {/* The big envelope with its flap and the cracked wax seal */}
+            <rect x={70} y={56} width={180} height={92} rx={3} className="story-scene-window story-scene-stroke-ink" strokeWidth={2} />
+            <path d="M70 56 L160 108 L250 56" fill="none" className="story-scene-stroke-ink" strokeWidth={1.5} opacity={0.6} />
+            <circle cx={160} cy={106} r={22} className="story-scene-brass story-scene-stroke-ink" strokeWidth={1.5} />
+            <circle cx={160} cy={106} r={16} className="story-scene-brass story-scene-stroke-stone" strokeWidth={1} />
+            {/* A sailing ship pressed into the wax */}
+            <path d="M150 112 H170 L166 116 H154 Z M160 110 V96 M160 96 L168 106 H160 Z M160 98 L153 106 H160 Z" className="story-scene-ink" />
+            {/* The crack across the seal */}
+            <path d="M144 94 L152 102 L149 108 L158 116 L156 122" fill="none" className="story-scene-stroke-ink" strokeWidth={1.2} opacity={0.8} />
+            {/* Clara's tweezers closing on the seal */}
+            <g className="story-scene-stroke-silver" strokeWidth={2.5} strokeLinecap="round">
+                <line x1={236} y1={52} x2={184} y2={100} />
+                <line x1={244} y1={60} x2={186} y2={106} />
+            </g>
+            <circle cx={240} cy={56} r={3} className="story-scene-silver" />
+            {/* The small dish with crumbs */}
+            <ellipse cx={84} cy={140} rx={22} ry={6} className="story-scene-silver" />
+            <g className="story-scene-brass">
+                <circle cx={78} cy={137} r={1.6} />
+                <circle cx={88} cy={136} r={1.2} />
+                <circle cx={92} cy={139} r={1} />
+            </g>
+            {/* The lamp that lights the work */}
+            <line x1={40} y1={0} x2={40} y2={22} className="story-scene-stroke-ink" strokeWidth={1.5} />
+            <path d="M28 36 L52 36 L46 22 L34 22 Z" className="story-scene-brass" />
+            <BreathingGlow cx={40} cy={40} r={24} opacity={0.45} />
+            <circle cx={40} cy={40} r={3.5} className="story-scene-glow" />
+            {/* Clara at the desk */}
+            <Person x={286} coat="story-scene-silver" scale={0.9} />
+        </>
+    ),
+    'timetable-desk': (
+        <>
+            {/* The gas lamp above the desk */}
+            <line x1={160} y1={0} x2={160} y2={18} className="story-scene-stroke-ink" strokeWidth={1.5} />
+            <path d="M148 32 L172 32 L166 18 L154 18 Z" className="story-scene-brass" />
+            <BreathingGlow cx={160} cy={36} r={30} opacity={0.45} />
+            <circle cx={160} cy={36} r={3} className="story-scene-glow" />
+            {/* The timetable sheet on the desk */}
+            <rect x={88} y={70} width={144} height={62} rx={2} className="story-scene-window story-scene-stroke-ink" strokeWidth={1.5} transform="rotate(-3 160 101)" />
+            <g className="story-scene-stroke-ink" strokeWidth={0.8} opacity={0.6} transform="rotate(-3 160 101)">
+                <line x1={96} y1={84} x2={224} y2={84} />
+                <line x1={96} y1={96} x2={224} y2={96} />
+                <line x1={96} y1={108} x2={224} y2={108} />
+                <line x1={96} y1={120} x2={224} y2={120} />
+                <line x1={130} y1={74} x2={130} y2={128} />
+                <line x1={180} y1={74} x2={180} y2={128} />
+            </g>
+            {/* The desk */}
+            <rect x={40} y={132} width={240} height={8} rx={2} className="story-scene-brass" />
+            <rect x={54} y={140} width={8} height={40} className="story-scene-brass" />
+            <rect x={258} y={140} width={8} height={40} className="story-scene-brass" />
+            {/* The box of ink postcards from the attic */}
+            <path d="M44 132 L52 100 H116 L124 132 Z" className="story-scene-stone story-scene-stroke-ink" strokeWidth={1.5} />
+            <g className="story-scene-window story-scene-stroke-ink" strokeWidth={0.8}>
+                <rect x={58} y={112} width={22} height={14} rx={1} transform="rotate(-6 69 119)" />
+                <rect x={80} y={108} width={22} height={14} rx={1} transform="rotate(5 91 115)" />
+            </g>
+            {/* The smudged postcard held close to the lamp */}
+            <rect x={206} y={92} width={36} height={24} rx={1.5} className="story-scene-window story-scene-stroke-ink" strokeWidth={1.2} transform="rotate(-14 224 104)" />
+            <g className="story-scene-stroke-ink" strokeWidth={0.7} opacity={0.35} transform="rotate(-14 224 104)">
+                <line x1={211} y1={99} x2={229} y2={99} />
+                <line x1={211} y1={104} x2={229} y2={104} />
+                <line x1={211} y1={109} x2={225} y2={109} />
+            </g>
+            <rect x={230} y={95} width={8} height={8} className="story-scene-brass story-scene-stroke-ink" strokeWidth={0.6} transform="rotate(-14 224 104)" />
+            <line x1={232} y1={128} x2={242} y2={114} className="story-scene-stroke-ink" strokeWidth={2.5} strokeLinecap="round" />
+            {/* Taro reading */}
+            <Person x={276} headY={114} coat="story-scene-brass" scale={0.9} />
+            {/* The red flag on the platform, as a gold pennant */}
+            <line x1={28} y1={132} x2={28} y2={92} className="story-scene-stroke-ink" strokeWidth={1.5} />
+            <path d="M28 92 L52 98 L28 104 Z" className="story-scene-gold story-scene-stroke-ink" strokeWidth={0.8} />
+        </>
+    ),
+    'ink-postcards': (
+        <>
+            <Cloud cx={56} cy={30} s={0.8} />
+            {/* Dawn over the station and the empty taxi rank */}
+            <BreathingGlow cx={280} cy={40} r={30} opacity={0.4} />
+            <circle cx={280} cy={40} r={12} className="story-scene-gold" />
+            <rect x={216} y={60} width={20} height={40} className="story-scene-stone story-scene-stroke-ink" strokeWidth={1} />
+            <path d="M210 60 L226 44 L242 60 Z" className="story-scene-stone story-scene-stroke-ink" strokeWidth={1} />
+            <rect x={252} y={92} width={56} height={4} className="story-scene-brass" />
+            <rect x={256} y={96} width={4} height={14} className="story-scene-brass" />
+            <rect x={300} y={96} width={4} height={14} className="story-scene-brass" />
+            {/* The brass mailbox, full again */}
+            <rect x={36} y={110} width={6} height={40} className="story-scene-brass" />
+            <rect x={20} y={74} width={38} height={38} rx={10} className="story-scene-brass story-scene-stroke-ink" strokeWidth={1.5} />
+            <Envelope x={26} y={60} w={24} h={15} seal={false} />
+            {/* The sorting desk */}
+            <rect x={84} y={132} width={200} height={8} rx={2} className="story-scene-brass" />
+            <rect x={96} y={140} width={8} height={40} className="story-scene-brass" />
+            <rect x={264} y={140} width={8} height={40} className="story-scene-brass" />
+            {/* Postcards with a stamp corner and ink lines */}
+            {POSTCARDS.map(([x, y, tilt]) => (
+                <g key={x} transform={`rotate(${tilt} ${x + 16} ${y + 6})`}>
+                    <rect x={x} y={y - 12} width={32} height={22} rx={1.5} className="story-scene-window story-scene-stroke-ink" strokeWidth={1.2} />
+                    <rect x={x + 22} y={y - 9} width={7} height={7} className="story-scene-brass story-scene-stroke-ink" strokeWidth={0.6} />
+                    <g className="story-scene-stroke-ink" strokeWidth={0.7} opacity={0.6}>
+                        <line x1={x + 4} y1={y - 4} x2={x + 18} y2={y - 4} />
+                        <line x1={x + 4} y1={y + 1} x2={x + 18} y2={y + 1} />
+                        <line x1={x + 4} y1={y + 6} x2={x + 26} y2={y + 6} />
+                    </g>
+                </g>
+            ))}
+            {/* Ink pot and pen */}
+            <path d="M118 132 V118 A9 9 0 0 1 136 118 V132 Z" className="story-scene-ink" />
+            <line x1={146} y1={130} x2={162} y2={112} className="story-scene-stroke-ink" strokeWidth={2} strokeLinecap="round" />
+            {/* Clara carrying an armful of letters, Taro with his walking boots */}
+            <Person x={206} headY={104} coat="story-scene-silver" scale={0.9} />
+            <g className="story-scene-window story-scene-stroke-ink" strokeWidth={0.8} transform="rotate(-8 222 118)">
+                <rect x={212} y={110} width={20} height={13} rx={1} />
+                <rect x={218} y={106} width={20} height={13} rx={1} />
+            </g>
+            <Person x={246} headY={108} coat="story-scene-brass" scale={0.9} />
+            <g className="story-scene-stone story-scene-stroke-ink" strokeWidth={0.8}>
+                <path d="M252 150 V142 L262 142 V150 Z" />
+                <path d="M264 150 V140 L274 140 V150 Z" />
+            </g>
+        </>
+    ),
+    'harbor-post': (
+        <>
+            {/* Dusk sky and water */}
+            <circle cx={60} cy={44} r={13} className="story-scene-silver" />
+            <rect y={112} width={320} height={38} className="story-scene-sky-2" />
+            <g fill="none" className="story-scene-stroke-silver" strokeWidth={1.3} opacity={0.55}>
+                <path d="M10 124 Q30 120 50 124 T90 124 T130 124" />
+                <path d="M60 138 Q80 134 100 138 T140 138 T180 138" />
+            </g>
+            {/* Harbor lights reflected */}
+            <g className="story-scene-glow">
+                <circle cx={30} cy={118} r={1.6} />
+                <circle cx={74} cy={121} r={1.3} />
+                <circle cx={120} cy={117} r={1.6} />
+                <circle cx={150} cy={122} r={1.2} />
+            </g>
+            {/* The archive at dusk: oak door ajar, lamp burning low, harbor lights behind the door */}
+            <rect x={176} y={58} width={144} height={92} className="story-scene-window story-scene-stroke-ink" strokeWidth={1.5} />
+            <path d="M170 58 L248 28 L326 58 Z" className="story-scene-stone story-scene-stroke-ink" strokeWidth={1.5} />
+            <path d="M214 150 V96 A22 22 0 0 1 258 96 V150 Z" className="story-scene-glow" />
+            <g className="story-scene-glow">
+                {HARBOR_LIGHTS.map(([x, y]) => (
+                    <circle key={x} cx={x} cy={y} r={1.4} />
+                ))}
+            </g>
+            <g transform="rotate(-22 258 150)">
+                <path d="M258 150 V96 A22 22 0 0 0 214 96 V150 Z" className="story-scene-stone story-scene-stroke-ink" strokeWidth={2} opacity={0.95} />
+                <g className="story-scene-stroke-ink" strokeWidth={1} opacity={0.5}>
+                    <line x1={224} y1={82} x2={224} y2={150} />
+                    <line x1={236} y1={76} x2={236} y2={150} />
+                    <line x1={248} y1={78} x2={248} y2={150} />
+                </g>
+            </g>
+            <rect x={296} y={68} width={12} height={16} rx={2} className="story-scene-gold story-scene-stroke-ink" strokeWidth={1} />
+            <BreathingGlow cx={302} cy={76} r={18} opacity={0.35} />
+            {/* The brass mailbox taking the reply postcard */}
+            <rect x={98} y={128} width={7} height={22} className="story-scene-brass" />
+            <rect x={80} y={94} width={44} height={38} rx={11} className="story-scene-brass story-scene-stroke-ink" strokeWidth={1.5} />
+            <rect x={88} y={105} width={28} height={4} rx={1.5} className="story-scene-ink" />
+            <rect x={100} y={80} width={28} height={20} rx={1.5} className="story-scene-window story-scene-stroke-ink" strokeWidth={1.2} transform="rotate(-12 114 90)" />
+            {/* Old Marlow posting it */}
+            <Person x={58} coat="story-scene-brass" />
+            <line x1={66} y1={128} x2={92} y2={108} className="story-scene-stroke-ink" strokeWidth={3} strokeLinecap="round" />
         </>
     )
 };

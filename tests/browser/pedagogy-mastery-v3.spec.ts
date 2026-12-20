@@ -782,7 +782,7 @@ test('Flow 4 · Chapter 4 launches from the Storybook Shelf with zero AI, and th
     await expect(page.getByTestId('coverage-badge')).toHaveAttribute('data-state', 'partial');
     // 28 slots − 13 covered = 15 still open (the badge counts what is missing, never what is filled).
     await expect(page.getByTestId('coverage-badge')).toHaveText('15 slots still open');
-    await expect(page.getByTestId('coverage-library-hint')).toHaveText('With the built-in 4 chapters: 28 / 28 slots covered.');
+    await expect(page.getByTestId('coverage-library-hint')).toHaveText('With the built-in 6 chapters: 28 / 28 slots covered.');
     // Chapter 1 alone has no 7-day Memory Echo for Reading Inference: that cell is honestly empty in pack
     // scope (it is a later chapter that fills it, which library scope shows below).
     await expect(page.getByTestId('coverage-cell-reading_inference-day-7')).toHaveAttribute('data-count', '0');
@@ -805,15 +805,19 @@ test('Flow 4 · Chapter 4 launches from the Storybook Shelf with zero AI, and th
     await expect(page.locator('[data-testid^="coverage-cell-"]')).toHaveCount(28);
     await expect(page.getByTestId('coverage-cell-past_tense_basic-day-7')).toHaveAttribute('data-count', '1');
     await expect(page.getByTestId('coverage-gremlin-past_tense_basic')).toContainText('Clock-Thief');
-    await expect(page.getByTestId('coverage-scroll-region')).toHaveRole('region', { name: 'Measurement readiness by objective (scrolls): Full 4-Chapter Library' });
+    await expect(page.getByTestId('coverage-scroll-region')).toHaveRole('region', { name: 'Measurement readiness by objective (scrolls): Full 6-Chapter Library' });
     await expect(page.getByTestId('coverage-scroll-region')).toHaveAttribute('tabindex', '0');
     await expect(page.getByTestId('coverage-table').getByRole('columnheader')).toHaveText(['Objective', 'Practice', '24h Echo', '7d Echo', 'Transfer']);
     await expectTouchTargetsAtLeast44(page, '[data-testid="coverage-toggle"], [data-testid^="coverage-scope-"], [data-testid^="coverage-inspect-"]');
-    // The per-chapter breakdown names all four chapters and lets the teacher inspect any other one.
-    await expect(page.locator('[data-testid^="coverage-chapter-"]')).toHaveCount(4);
+    // The per-chapter breakdown names all six chapters (four Foundations + two Bridge, V4 / R05) and lets the teacher inspect any other one.
+    await expect(page.locator('[data-testid^="coverage-chapter-"]')).toHaveCount(6);
     await expect(page.getByTestId('coverage-chapter-golden-lost-clockwork-library')).toHaveAttribute('data-active', 'true');
     await expect(page.getByTestId('coverage-chapter-starter-lantern-market')).toContainText('Chapter 4');
+    await expect(page.getByTestId('coverage-chapter-starter-cloudbridge-weather')).toContainText('Chapter 5');
+    await expect(page.getByTestId('coverage-chapter-starter-cloudbridge-weather')).toContainText('13/28 slots');
+    await expect(page.getByTestId('coverage-chapter-starter-forgotten-letters')).toContainText('Chapter 6');
     await expect(page.getByTestId('coverage-inspect-starter-lantern-market')).toHaveAccessibleName('Inspect Chapter 4: Lantern Market of Irregular Verbs');
+    await expect(page.getByTestId('coverage-inspect-starter-forgotten-letters')).toHaveAccessibleName('Inspect Chapter 6: Archive of Forgotten Letters');
     await expectNoHorizontalOverflow(page);
     await expectNoSeriousAxeViolations(page, 'Educator Studio with the Measurement Readiness Matrix in library scope');
 
@@ -860,10 +864,10 @@ test('Flow 5 · Public /project showcase: V3 parity and the honest research boun
 
     // ---- V3 facts, in English -----------------------------------------------------------------------
     const text = (await main.innerText()) ?? '';
-    for (const chapter of ['Lost Clockwork Library', 'Moonlit Botanical Observatory', 'Harbor of Whispering Maps', 'Lantern Market of Irregular Verbs']) {
+    for (const chapter of ['Lost Clockwork Library', 'Moonlit Botanical Observatory', 'Harbor of Whispering Maps', 'Lantern Market of Irregular Verbs', 'Cloudbridge Weather Station', 'Archive of Forgotten Letters']) {
         expect(text).toContain(chapter);
     }
-    expect(text).toMatch(/84/);
+    expect(text).toMatch(/124/);
     expect(text).toContain('illustrated story pages');
     expect(text).toContain('28 / 28');
     for (const mechanic of ['Evidence Highlight', 'Spot & Fix', 'Sentence Builder', 'Listen First']) expect(text).toContain(mechanic);
@@ -908,10 +912,10 @@ test('Flow 5 · Public /project showcase: V3 parity and the honest research boun
     await expect(page.getByRole('link', { name: '首页' })).toBeVisible();
     await expect(page.getByRole('button', { name: '打开或关闭导航菜单' })).toHaveAttribute('aria-expanded', 'true');
     const zhText = (await main.innerText()) ?? '';
-    for (const chapter of ['失落的发条图书馆', '月光植物天文台', '低语海港地图集', '不规则动词灯笼集市']) {
+    for (const chapter of ['失落的发条图书馆', '月光植物天文台', '低语海港地图集', '不规则动词灯笼集市', '云桥气象站', '遗忘信件档案馆']) {
         expect(zhText).toContain(chapter);
     }
-    expect(zhText).toMatch(/84/);
+    expect(zhText).toMatch(/124/);
     expect(zhText).toContain('28 / 28');
     expect(zhText).toContain('书灵 Lumi');
     expect(zhText).toContain('捣蛋鬼档案');

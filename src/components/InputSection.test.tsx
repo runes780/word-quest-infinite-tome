@@ -2,6 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { InputSection } from './InputSection';
 import { GOLDEN_UNIT_PACK, GOLDEN_UNIT_PACK_ID, GOLDEN_UNIT_PACK_JSON } from '@/lib/data/goldenUnitPack';
 import {
+    CLOUDBRIDGE_WEATHER_PACK,
+    FORGOTTEN_LETTERS_PACK,
     LANTERN_MARKET_PACK,
     MOONLIT_OBSERVATORY_PACK,
     MOONLIT_OBSERVATORY_PACK_ID,
@@ -819,8 +821,12 @@ describe('InputSection Kid Focus Mode (calm learner desk)', () => {
     });
 });
 
-describe('InputSection Storybook Shelf (P11 / Q02: Chapters 2, 3, and 4 launch with zero AI requests)', () => {
-    const shelfCards = [MOONLIT_OBSERVATORY_PACK, WHISPERING_HARBOR_PACK, LANTERN_MARKET_PACK] as const;
+describe('InputSection Storybook Shelf (P11 / Q02 / R05: Chapters 2–6 on two tracks launch with zero AI requests)', () => {
+    const shelfCards = [MOONLIT_OBSERVATORY_PACK, WHISPERING_HARBOR_PACK, LANTERN_MARKET_PACK, CLOUDBRIDGE_WEATHER_PACK, FORGOTTEN_LETTERS_PACK] as const;
+    const foundationCards = [MOONLIT_OBSERVATORY_PACK, WHISPERING_HARBOR_PACK, LANTERN_MARKET_PACK] as const;
+    const bridgeCards = [CLOUDBRIDGE_WEATHER_PACK, FORGOTTEN_LETTERS_PACK] as const;
+    const shelfCard = (pack: ReviewedUnitPack) => screen.getByTestId(`play-starter-pack-${pack.packId}`);
+    const visibleCards = () => within(screen.getByTestId('shelf-chapters')).getAllByTestId(/^play-starter-pack-/);
     const expectedSessionIds = (pack: ReviewedUnitPack) =>
         selectSessionItems(pack.items.filter((item) => item.assessmentRole === 'practice'), 10).map((item) => item.id);
 
@@ -842,16 +848,16 @@ describe('InputSection Storybook Shelf (P11 / Q02: Chapters 2, 3, and 4 launch w
         (globalThis as { fetch?: unknown }).fetch = originalFetch;
     });
 
-    test('lists exactly the three later chapters, inside the pack section, as 44px cards with bilingual titles, focus, and item counts', async () => {
+    test('lists all five later chapters by default, inside the pack section, as 44px cards with bilingual titles, focus, track pills, and item counts', async () => {
         render(<InputSection />);
         const shelf = await screen.findByTestId('storybook-shelf');
         expect(shelf.closest('[data-testid="pack-shortcuts"]')).not.toBeNull();
         expect(within(shelf).getByRole('heading', { level: 3, name: 'Storybook Shelf' })).toBeInTheDocument();
-        expect(shelf).toHaveTextContent(/Four built-in story chapters/);
+        expect(shelf).toHaveTextContent(/Six built-in story chapters/);
         expect(shelf).toHaveTextContent(/no AI key/i);
 
-        const cards = shelf.querySelectorAll('button');
-        expect(cards).toHaveLength(3);
+        const cards = within(shelf).getAllByTestId(/^play-starter-pack-/);
+        expect(cards).toHaveLength(5);
         // Chapter 1 keeps its own "Play the Golden Storybook Pack" button right above the shelf.
         expect(shelf.querySelector(`[data-testid="play-starter-pack-${GOLDEN_UNIT_PACK_ID}"]`)).toBeNull();
         shelfCards.forEach((pack) => {
@@ -869,6 +875,10 @@ describe('InputSection Storybook Shelf (P11 / Q02: Chapters 2, 3, and 4 launch w
             expect(card).toHaveTextContent(meta.focusSummary);
             expect(card).toHaveTextContent(`${pack.items.length} items`);
             expect(card).toHaveTextContent('Play this chapter');
+            // Every card carries its track as a pill beside the badge and the count, so the track is legible with the filter off.
+            const trackPill = within(card).getByTestId(`shelf-track-${pack.packId}`);
+            expect(trackPill).toHaveTextContent(meta.track === 'bridge' ? 'Bridge' : 'Foundations');
+            expect(card).toHaveAttribute('data-track', meta.track);
             // The visible text is the accessible name, so a voice-control user can say what they see.
             expect(card.getAttribute('aria-label')).toBeNull();
             expect(card.querySelector(`[lang="zh-CN"]`)).toHaveTextContent(meta.shortTitleZh);
@@ -936,7 +946,7 @@ describe('InputSection Storybook Shelf (P11 / Q02: Chapters 2, 3, and 4 launch w
 
         const shelf = await screen.findByTestId('storybook-shelf');
         expect(shelf).toBeVisible();
-        expect(shelf.querySelectorAll('button')).toHaveLength(3);
+        expect(within(shelf).getAllByTestId(/^play-starter-pack-/)).toHaveLength(5);
         expect(screen.getByText(/hidden, not deleted/i)).toBeInTheDocument();
 
         fireEvent.click(screen.getByTestId(`play-starter-pack-${WHISPERING_HARBOR_PACK_ID}`));
@@ -960,8 +970,108 @@ describe('InputSection Storybook Shelf (P11 / Q02: Chapters 2, 3, and 4 launch w
         expect(card).toHaveTextContent('日常习惯、介词与阅读线索');
         expect(card).toHaveTextContent('18 题');
         expect(card).toHaveTextContent('玩这一章');
+        expect(card).toHaveTextContent('基础进阶');
         expect(card.querySelector('[lang="en"]')).toHaveTextContent('Moonlit Botanical Observatory');
         expect(startGame).not.toHaveBeenCalled();
+    });
+
+    describe('track filter pills (R05: All / Foundations / Bridge)', () => {
+        test('opens on All with every later chapter visible, in a labelled group of three 44px aria-pressed toggles', async () => {
+            render(<InputSection />);
+            const shelf = await screen.findByTestId('storybook-shelf');
+            const group = within(shelf).getByRole('group', { name: 'Filter chapters by track' });
+            expect(group).toHaveAttribute('data-testid', 'shelf-track-filter');
+            const toggles = within(group).getAllByRole('button');
+            expect(toggles.map((toggle) => toggle.getAttribute('data-testid'))).toEqual(['shelf-filter-all', 'shelf-filter-foundations', 'shelf-filter-bridge']);
+            toggles.forEach((toggle) => {
+                expect(toggle.tagName).toBe('BUTTON');
+                expect(toggle).toHaveAttribute('type', 'button');
+                expect(toggle).toHaveClass('min-h-[44px]', 'focus-visible:ring-2', 'focus-visible:ring-primary');
+                expect(toggle.getAttribute('aria-label')).toBeNull();
+            });
+            expect(screen.getByTestId('shelf-filter-all')).toHaveTextContent('All (5)');
+            expect(screen.getByTestId('shelf-filter-foundations')).toHaveTextContent('Foundations (Ch 2–4)');
+            expect(screen.getByTestId('shelf-filter-bridge')).toHaveTextContent('Bridge (Ch 5–6)');
+            // All is pressed by default, and the two tracks are not.
+            expect(screen.getByTestId('shelf-filter-all')).toHaveAttribute('aria-pressed', 'true');
+            expect(screen.getByTestId('shelf-filter-foundations')).toHaveAttribute('aria-pressed', 'false');
+            expect(screen.getByTestId('shelf-filter-bridge')).toHaveAttribute('aria-pressed', 'false');
+            expect(shelf).toHaveAttribute('data-track-filter', 'all');
+            expect(visibleCards().map((card) => card.getAttribute('data-testid'))).toEqual(shelfCards.map((pack) => `play-starter-pack-${pack.packId}`));
+            expect(startGame).not.toHaveBeenCalled();
+        });
+
+        test('Foundations shows Chapters 2–4 only, Bridge shows Chapters 5–6 only, and All brings every chapter back', async () => {
+            render(<InputSection />);
+            await screen.findByTestId('storybook-shelf');
+
+            fireEvent.click(screen.getByTestId('shelf-filter-foundations'));
+            expect(screen.getByTestId('shelf-filter-foundations')).toHaveAttribute('aria-pressed', 'true');
+            expect(screen.getByTestId('shelf-filter-all')).toHaveAttribute('aria-pressed', 'false');
+            expect(screen.getByTestId('shelf-filter-bridge')).toHaveAttribute('aria-pressed', 'false');
+            expect(screen.getByTestId('storybook-shelf')).toHaveAttribute('data-track-filter', 'foundations');
+            expect(visibleCards().map((card) => card.getAttribute('data-testid'))).toEqual(foundationCards.map((pack) => `play-starter-pack-${pack.packId}`));
+            expect(screen.queryByTestId(`play-starter-pack-${CLOUDBRIDGE_WEATHER_PACK.packId}`)).not.toBeInTheDocument();
+            expect(screen.queryByTestId(`play-starter-pack-${FORGOTTEN_LETTERS_PACK.packId}`)).not.toBeInTheDocument();
+            visibleCards().forEach((card) => expect(within(card).getByTestId(/^shelf-track-/)).toHaveTextContent('Foundations'));
+
+            fireEvent.click(screen.getByTestId('shelf-filter-bridge'));
+            expect(screen.getByTestId('shelf-filter-bridge')).toHaveAttribute('aria-pressed', 'true');
+            expect(screen.getByTestId('shelf-filter-foundations')).toHaveAttribute('aria-pressed', 'false');
+            expect(screen.getByTestId('storybook-shelf')).toHaveAttribute('data-track-filter', 'bridge');
+            expect(visibleCards().map((card) => card.getAttribute('data-testid'))).toEqual(bridgeCards.map((pack) => `play-starter-pack-${pack.packId}`));
+            expect(screen.queryByTestId(`play-starter-pack-${MOONLIT_OBSERVATORY_PACK_ID}`)).not.toBeInTheDocument();
+            expect(screen.queryByTestId(`play-starter-pack-${WHISPERING_HARBOR_PACK_ID}`)).not.toBeInTheDocument();
+            expect(screen.queryByTestId(`play-starter-pack-${LANTERN_MARKET_PACK.packId}`)).not.toBeInTheDocument();
+            expect(within(shelfCard(CLOUDBRIDGE_WEATHER_PACK)).getByTestId(`shelf-track-${CLOUDBRIDGE_WEATHER_PACK.packId}`)).toHaveTextContent('Bridge');
+            expect(within(shelfCard(FORGOTTEN_LETTERS_PACK)).getByTestId(`shelf-track-${FORGOTTEN_LETTERS_PACK.packId}`)).toHaveTextContent('Bridge');
+            expect(shelfCard(CLOUDBRIDGE_WEATHER_PACK)).toHaveTextContent('Chapter 5');
+            expect(shelfCard(CLOUDBRIDGE_WEATHER_PACK)).toHaveTextContent('20 items');
+            expect(shelfCard(FORGOTTEN_LETTERS_PACK)).toHaveTextContent('Chapter 6');
+            expect(shelfCard(FORGOTTEN_LETTERS_PACK)).toHaveTextContent('遗忘信件档案馆');
+
+            fireEvent.click(screen.getByTestId('shelf-filter-all'));
+            expect(screen.getByTestId('shelf-filter-all')).toHaveAttribute('aria-pressed', 'true');
+            expect(visibleCards()).toHaveLength(5);
+            expect(startGame).not.toHaveBeenCalled();
+        });
+
+        test('a chapter launched from the Bridge filter still starts that pack\'s reviewed ten-item session with zero AI or network requests', async () => {
+            render(<InputSection />);
+            await screen.findByTestId('storybook-shelf');
+            fireEvent.click(screen.getByTestId('shelf-filter-bridge'));
+            fireEvent.click(shelfCard(CLOUDBRIDGE_WEATHER_PACK));
+
+            await waitFor(() => expect(startGame).toHaveBeenCalledTimes(1));
+            const [monsters, context, source] = startGame.mock.calls[0];
+            expect(context).toBe(`Unit Pack: ${CLOUDBRIDGE_WEATHER_PACK.title}`);
+            expect(source).toBe('battle');
+            expect(monsters.map((monster: { packItemId: string }) => monster.packItemId)).toEqual(expectedSessionIds(CLOUDBRIDGE_WEATHER_PACK));
+            expect(monsters).toHaveLength(10);
+            expect(new Set(monsters.map((monster: { interactionPayload?: { kind: string } }) => monster.interactionPayload?.kind)).size).toBe(4);
+            expect(new Set(monsters.map((monster: { learningObjectiveId: string }) => monster.learningObjectiveId)).size).toBe(7);
+            expect(generateQuestionPackMock).not.toHaveBeenCalled();
+            expect(fetchSpy).not.toHaveBeenCalled();
+            expect(getActiveUnitPack()?.packId).toBe(CLOUDBRIDGE_WEATHER_PACK.packId);
+        });
+
+        test('names the filter pills and the track pills in Chinese', async () => {
+            mockLanguage = 'zh';
+            render(<InputSection />);
+            await screen.findByTestId('storybook-shelf');
+            const group = within(screen.getByTestId('storybook-shelf')).getByRole('group', { name: '按课程轨道筛选章节' });
+            expect(within(group).getByTestId('shelf-filter-all')).toHaveTextContent('全部 (5)');
+            expect(within(group).getByTestId('shelf-filter-foundations')).toHaveTextContent('基础进阶 (第 2–4 章)');
+            expect(group).toHaveTextContent('初中衔接 (第 5–6 章)');
+            fireEvent.click(within(group).getByTestId('shelf-filter-bridge'));
+            expect(visibleCards()).toHaveLength(2);
+            const card = shelfCard(FORGOTTEN_LETTERS_PACK);
+            expect(card).toHaveTextContent('第 6 章');
+            expect(card).toHaveTextContent('初中衔接');
+            expect(card).toHaveTextContent('20 题');
+            expect(card).toHaveTextContent('玩这一章');
+            expect(card.querySelector('[lang="en"]')).toHaveTextContent('Archive of Forgotten Letters');
+        });
     });
 });
 

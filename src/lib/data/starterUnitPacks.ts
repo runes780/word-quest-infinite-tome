@@ -2,13 +2,17 @@ import { buildReviewedUnitPack, serializeUnitPack, unitPackToMonsters, type Buil
 import { GOLDEN_UNIT_PACK } from './goldenUnitPack';
 import { BUILD_INSTRUCTION, CREATED_AT, IRREGULAR_PAST_HINT, type StarterItem } from './starterPackAuthoring';
 import { LANTERN_MARKET_PACK } from './lanternMarketPack';
+import { CLOUDBRIDGE_WEATHER_PACK } from './cloudbridgeWeatherPack';
+import { FORGOTTEN_LETTERS_PACK } from './forgottenLettersPack';
 
 /**
- * Starter Curriculum Storybook Packs · Pedagogy V2 / P11, V3 / Q02.
+ * Starter Curriculum Storybook Packs · Pedagogy V2 / P11, V3 / Q02, Classroom Ecosystem V4 / R05.
  *
- * Chapter 1 is the Golden Pack (`goldenUnitPack.ts`). This file authors Chapters 2 and 3 so a
- * learner or teacher with no API key has a four-chapter, ~85-item upper-primary library:
+ * Chapter 1 is the Golden Pack (`goldenUnitPack.ts`). This file authors Chapters 2 and 3, re-exports
+ * Chapters 4–6 from their own modules, and catalogues the whole ladder so a learner or teacher with no
+ * API key has a six-chapter, 124-item library on two tracks:
  *
+ *   Foundations Track (`track: 'foundations'`, `gradeBand: 'upper-primary'`):
  *   2. Moonlit Botanical Observatory — routines (third-person -s), place/time prepositions,
  *      vocabulary in context, reading for detail, with pronoun / inference / past-tense coverage.
  *   3. Harbor of Whispering Maps — pronoun reference, reading inference, and irregular past verbs
@@ -20,8 +24,19 @@ import { LANTERN_MARKET_PACK } from './lanternMarketPack';
  *      `lanternMarketPack.ts` and re-exported here; the shared authoring primitives live in
  *      `starterPackAuthoring.ts`.
  *
+ *   Bridge Track (`track: 'bridge'`, `gradeBand: 'bridge'`, lower-secondary / CEFR A2 → B1; V4 / R05):
+ *   5. Cloudbridge Weather Station — four shape-shifters (`flew`, `knew`, `kept`, `told`) with their
+ *      `-ed` traps, a routine, the place preposition `beside`, and pronouns that sit across a clause.
+ *   6. Archive of Forgotten Letters — two shape-shifters (`sent`, `brought`) with their `-ed` traps, a
+ *      routine, the place preposition `behind`, pronouns across clauses and to a thing, and three-sentence
+ *      detail / inference passages.
+ *
+ *   Both Bridge chapters are authored in `cloudbridgeWeatherPack.ts` and `forgottenLettersPack.ts` and
+ *   re-exported here. Their measurement items widen the Gold-Seal matrix with a second family per slot;
+ *   the four Foundations chapters alone already complete it, so no slot depends on a Bridge chapter.
+ *
  * Every item is synthetic and original; nothing resembles a real student, class, or textbook
- * passage. Both packs are built through `buildReviewedUnitPack` with
+ * passage. Every pack is built through `buildReviewedUnitPack` with
  * `reviewerStatus: 'system-reviewed'`, so `validateUnitPack` runs on load: an answer-leaking
  * grammar stem, a broken key, a malformed mechanic payload, or an unreviewed measurement item
  * throws here instead of ever reaching a learner.
@@ -52,6 +67,22 @@ export {
     LANTERN_MARKET_PACK_JSON,
     lanternMarketMonsters
 } from './lanternMarketPack';
+
+// Chapters 5 and 6 · Bridge Track (Classroom Ecosystem V4 / R05), authored in their own modules.
+export {
+    CLOUDBRIDGE_WEATHER_PACK,
+    CLOUDBRIDGE_WEATHER_PACK_ID,
+    CLOUDBRIDGE_WEATHER_PACK_ITEM_COUNT,
+    CLOUDBRIDGE_WEATHER_PACK_JSON,
+    cloudbridgeWeatherMonsters
+} from './cloudbridgeWeatherPack';
+export {
+    FORGOTTEN_LETTERS_PACK,
+    FORGOTTEN_LETTERS_PACK_ID,
+    FORGOTTEN_LETTERS_PACK_ITEM_COUNT,
+    FORGOTTEN_LETTERS_PACK_JSON,
+    forgottenLettersMonsters
+} from './forgottenLettersPack';
 
 // ---------------------------------------------------------------------------
 // Chapter 2 · Moonlit Botanical Observatory
@@ -956,13 +987,21 @@ export function whisperingHarborMonsters(): UnitPackMonster[] {
 }
 
 // ---------------------------------------------------------------------------
-// Catalog: the four-chapter starter library
+// Catalog: the six-chapter starter library on two tracks
 // ---------------------------------------------------------------------------
+
+/**
+ * The curriculum track a built-in chapter belongs to. `foundations` is the upper-primary ladder
+ * (Chapters 1–4); `bridge` is the lower-secondary bridge (Chapters 5–6, CEFR A2 → B1).
+ */
+export type CurriculumTrack = 'foundations' | 'bridge';
 
 /** One built-in storybook chapter and the pack that restores it. */
 export interface StarterPackMeta {
     pack: ReviewedUnitPack;
-    chapterNumber: 1 | 2 | 3 | 4;
+    chapterNumber: 1 | 2 | 3 | 4 | 5 | 6;
+    /** The curriculum track this chapter belongs to (Foundations for Chapters 1–4, Bridge for Chapters 5–6). */
+    track: CurriculumTrack;
     badge: string;
     badgeZh: string;
     /** The chapter's own name (the pack title before its colon), as the Storybook Shelf and the Pack Studio pills print it. */
@@ -972,11 +1011,22 @@ export interface StarterPackMeta {
     focusSummaryZh: string;
 }
 
-/** Ordered chapter catalogue: 1. Lost Clockwork Library, 2. Moonlit Botanical Observatory, 3. Harbor of Whispering Maps, 4. Lantern Market of Irregular Verbs. */
+/** Bilingual label of a curriculum track, as the Storybook Shelf pills print it. */
+export const CURRICULUM_TRACK_LABELS: Readonly<Record<CurriculumTrack, { en: string; zh: string }>> = {
+    foundations: { en: 'Foundations', zh: '基础进阶' },
+    bridge: { en: 'Bridge', zh: '初中衔接' }
+};
+
+/**
+ * Ordered chapter catalogue: 1. Lost Clockwork Library, 2. Moonlit Botanical Observatory, 3. Harbor of
+ * Whispering Maps, 4. Lantern Market of Irregular Verbs (Foundations); 5. Cloudbridge Weather Station,
+ * 6. Archive of Forgotten Letters (Bridge).
+ */
 export const STARTER_UNIT_PACKS: readonly StarterPackMeta[] = [
     {
         pack: GOLDEN_UNIT_PACK,
         chapterNumber: 1,
+        track: 'foundations',
         badge: 'Chapter 1',
         badgeZh: '第 1 章',
         shortTitle: 'Lost Clockwork Library',
@@ -987,6 +1037,7 @@ export const STARTER_UNIT_PACKS: readonly StarterPackMeta[] = [
     {
         pack: MOONLIT_OBSERVATORY_PACK,
         chapterNumber: 2,
+        track: 'foundations',
         badge: 'Chapter 2',
         badgeZh: '第 2 章',
         shortTitle: 'Moonlit Botanical Observatory',
@@ -997,6 +1048,7 @@ export const STARTER_UNIT_PACKS: readonly StarterPackMeta[] = [
     {
         pack: WHISPERING_HARBOR_PACK,
         chapterNumber: 3,
+        track: 'foundations',
         badge: 'Chapter 3',
         badgeZh: '第 3 章',
         shortTitle: 'Harbor of Whispering Maps',
@@ -1007,16 +1059,45 @@ export const STARTER_UNIT_PACKS: readonly StarterPackMeta[] = [
     {
         pack: LANTERN_MARKET_PACK,
         chapterNumber: 4,
+        track: 'foundations',
         badge: 'Chapter 4',
         badgeZh: '第 4 章',
         shortTitle: 'Lantern Market of Irregular Verbs',
         shortTitleZh: '不规则动词灯笼集市',
         focusSummary: 'Irregular past, routines & reading clues',
         focusSummaryZh: '不规则过去式、日常习惯与阅读线索'
+    },
+    {
+        pack: CLOUDBRIDGE_WEATHER_PACK,
+        chapterNumber: 5,
+        track: 'bridge',
+        badge: 'Chapter 5',
+        badgeZh: '第 5 章',
+        shortTitle: 'Cloudbridge Weather Station',
+        shortTitleZh: '云桥气象站',
+        focusSummary: 'Irregular past, routines & storm clues',
+        focusSummaryZh: '不规则过去式、日常习惯与风暴线索'
+    },
+    {
+        pack: FORGOTTEN_LETTERS_PACK,
+        chapterNumber: 6,
+        track: 'bridge',
+        badge: 'Chapter 6',
+        badgeZh: '第 6 章',
+        shortTitle: 'Archive of Forgotten Letters',
+        shortTitleZh: '遗忘信件档案馆',
+        focusSummary: 'Irregular past, pronoun reference & postmark clues',
+        focusSummaryZh: '不规则过去式、代词指代与邮戳线索'
     }
 ];
 
-/** Total items across the four built-in chapters (the zero-key curriculum library). */
+/** The Foundations Track chapters (Chapters 1–4), in chapter order. */
+export const FOUNDATIONS_UNIT_PACKS: readonly StarterPackMeta[] = STARTER_UNIT_PACKS.filter((meta) => meta.track === 'foundations');
+
+/** The Bridge Track chapters (Chapters 5–6), in chapter order. */
+export const BRIDGE_UNIT_PACKS: readonly StarterPackMeta[] = STARTER_UNIT_PACKS.filter((meta) => meta.track === 'bridge');
+
+/** Total items across the six built-in chapters (the zero-key curriculum library). */
 export const STARTER_UNIT_PACK_ITEM_COUNT = STARTER_UNIT_PACKS.reduce((sum, meta) => sum + meta.pack.items.length, 0);
 
 /** Resolves a built-in starter pack by id; unknown, empty, or missing ids return `undefined`. */

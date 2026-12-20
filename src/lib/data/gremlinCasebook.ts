@@ -125,7 +125,7 @@ interface ReviewedStarterEntry {
     monster: UnitPackMonster;
 }
 
-/** Every item of the four built-in chapters, with its battle-ready monster, in catalogue order. */
+/** Every item of the six built-in chapters, with its battle-ready monster, in catalogue order. */
 const REVIEWED_STARTER_ENTRIES: readonly ReviewedStarterEntry[] = STARTER_UNIT_PACKS.flatMap((meta) => {
     const monsters = unitPackToMonsters(meta.pack);
     return meta.pack.items.map((item, index) => ({ pack: meta.pack, item, monster: monsters[index] }));

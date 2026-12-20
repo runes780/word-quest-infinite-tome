@@ -5,7 +5,7 @@
  *
  * A compact, calm, bilingual status line for the learner desk that tells a teacher or family at a
  * glance whether this tablet can lose Wi-Fi without losing a lesson:
- * - `offline-active`  (device offline)        warm amber  "Offline · All 4 chapters & reviews still work"
+ * - `offline-active`  (device offline)        warm amber  "Offline · All 6 chapters & reviews still work"
  * - `offline-ready`   (online, worker active)  emerald     "Offline Ready · Local-first"
  * - `local-only`      (anything else)          slate       "Local-First · Zero cloud accounts"
  * It reports device state only. It never changes the AI boundary, never touches learning data, and
@@ -26,12 +26,12 @@ import { useOfflineReadiness, type UseOfflineReadinessOptions } from '@/lib/offl
 
 export const OFFLINE_STATUS_COPY: Record<'en' | 'zh', Record<OfflineReadinessStatus, string>> = {
     en: {
-        'offline-active': 'Offline · All 4 chapters & reviews still work',
+        'offline-active': 'Offline · All 6 chapters & reviews still work',
         'offline-ready': 'Offline Ready · Local-first',
         'local-only': 'Local-First · Zero cloud accounts'
     },
     zh: {
-        'offline-active': '离线模式 · 4 章故事与复习照常可用',
+        'offline-active': '离线模式 · 6 章故事与复习照常可用',
         'offline-ready': '离线就绪 · 纯本地运行',
         'local-only': '纯本地优先 · 无需云端账号'
     }

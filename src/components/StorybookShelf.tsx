@@ -1,9 +1,8 @@
-
 'use client';
 
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { BookOpen, PlayCircle } from 'lucide-react';
-import { STARTER_UNIT_PACKS, type StarterPackMeta } from '@/lib/data/starterUnitPacks';
+import { CURRICULUM_TRACK_LABELS, STARTER_UNIT_PACKS, type CurriculumTrack, type StarterPackMeta } from '@/lib/data/starterUnitPacks';
 import type { ReviewedUnitPack } from '@/lib/data/unitPack';
 import type { translations } from '@/lib/translations';
 
@@ -13,6 +12,9 @@ interface StorybookShelfProps {
     /** Launches the chapter's pack as a local session; the owner decides how (never an AI request). */
     onLaunch: (pack: ReviewedUnitPack) => void;
 }
+
+/** Which chapters the shelf lists right now: every later chapter, or one curriculum track. */
+export type StorybookShelfTrackFilter = 'all' | CurriculumTrack;
 
 /**
  * Chapters after the first. Chapter 1 keeps its own "Play the Golden Storybook Pack" button right
@@ -24,28 +26,60 @@ function fill(template: string, values: Record<string, string | number>): string
     return template.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match));
 }
 
+/** `2–4` for Chapters 2, 3, and 4: the range a track filter label names. */
+function chapterRange(chapters: readonly StarterPackMeta[]): string {
+    const numbers = chapters.map((meta) => meta.chapterNumber);
+    const first = Math.min(...numbers);
+    const last = Math.max(...numbers);
+    return first === last ? String(first) : `${first}–${last}`;
+}
+
 /**
- * Storybook Shelf · Pedagogy V2 / P11, V3 / Q02.
+ * The chapters a filter shows, derived from the catalogue so a new chapter lands in the right
+ * filter (and only there) the moment it is added to `STARTER_UNIT_PACKS`.
+ */
+export function storybookShelfChaptersFor(filter: StorybookShelfTrackFilter): readonly StarterPackMeta[] {
+    return filter === 'all' ? STORYBOOK_SHELF_CHAPTERS : STORYBOOK_SHELF_CHAPTERS.filter((meta) => meta.track === filter);
+}
+
+/**
+ * Storybook Shelf · Pedagogy V2 / P11, V3 / Q02, Classroom Ecosystem V4 / R05.
  *
- * The later chapters of the built-in, zero-key storybook library (Moonlit Botanical Observatory,
- * Harbor of Whispering Maps, Lantern Market of Irregular Verbs), each as one calm launch card inside
- * `pack-shortcuts`. The shelf is presentation only: a tap hands the chapter's reviewed pack to
+ * The later chapters of the built-in, zero-key storybook library, each as one calm launch card inside
+ * `pack-shortcuts`: the Foundations Track (Moonlit Botanical Observatory, Harbor of Whispering Maps,
+ * Lantern Market of Irregular Verbs) and the Bridge Track (Cloudbridge Weather Station, Archive of
+ * Forgotten Letters). The shelf is presentation only: a tap hands the chapter's reviewed pack to
  * `onLaunch`, which is the same `startSessionFromPack` path the Golden button uses, so nothing here
  * touches the store, the AI pipeline, or settings, and it stays on the desk in Kid Focus Mode because
  * the pack section does. The list is derived from `STARTER_UNIT_PACKS`, so a new chapter appears here
  * (and only here) as soon as it is added to the catalogue, in chapter order.
  *
+ * Track filter (V4 / R05): a `role="group"` of three `aria-pressed` toggle buttons, `All` by default so
+ * every later chapter stays on the desk, lets a learner or teacher narrow the shelf to one curriculum
+ * track. Each card carries a bilingual track pill beside its chapter badge and item count, so the
+ * track is legible even with the filter off. The filter is local view state: it never persists, never
+ * touches a learning record, and never changes which pack a tap launches.
+ *
  * Accessibility: a real `<button>` per chapter (>= 44px, full-width, text tokens that hold WCAG AA in
  * light and dark), the visible card text *is* the accessible name (no `aria-label` that could drift
  * from it), `min-w-0` + `break-words` so a long bilingual title wraps instead of overflowing a 375px
  * viewport (one card per row on a phone, two columns from `sm`), and no animation, so nothing needs a
- * reduced-motion branch.
+ * reduced-motion branch. The filter buttons are >= 44px too, sit in one labelled group, and wrap.
  */
 export function StorybookShelf({ t, language, onLaunch }: StorybookShelfProps) {
     const headingId = useId();
+    const [filter, setFilter] = useState<StorybookShelfTrackFilter>('all');
     const isZh = language === 'zh';
+    const shown = storybookShelfChaptersFor(filter);
+    const foundations = storybookShelfChaptersFor('foundations');
+    const bridge = storybookShelfChaptersFor('bridge');
+    const filters: ReadonlyArray<{ id: StorybookShelfTrackFilter; label: string }> = [
+        { id: 'all', label: fill(t.input.storybookShelfFilterAll, { count: STORYBOOK_SHELF_CHAPTERS.length }) },
+        { id: 'foundations', label: fill(t.input.storybookShelfFilterFoundations, { range: chapterRange(foundations) }) },
+        { id: 'bridge', label: fill(t.input.storybookShelfFilterBridge, { range: chapterRange(bridge) }) }
+    ];
     return (
-        <div className="mt-4" data-testid="storybook-shelf">
+        <div className="mt-4" data-testid="storybook-shelf" data-track-filter={filter}>
             <h3
                 id={headingId}
                 className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-primary"
@@ -54,48 +88,86 @@ export function StorybookShelf({ t, language, onLaunch }: StorybookShelfProps) {
                 {t.input.storybookShelfTitle}
             </h3>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{t.input.storybookShelfHint}</p>
-            <ul className="mt-3 grid gap-3 sm:grid-cols-2" aria-labelledby={headingId}>
-                {STORYBOOK_SHELF_CHAPTERS.map((meta) => (
-                    <li key={meta.pack.packId} className="min-w-0">
+            <div
+                role="group"
+                aria-label={t.input.storybookShelfFilterLabel}
+                className="mt-3 flex flex-wrap gap-2"
+                data-testid="shelf-track-filter"
+            >
+                {filters.map((entry) => {
+                    const pressed = filter === entry.id;
+                    return (
                         <button
+                            key={entry.id}
                             type="button"
-                            onClick={() => onLaunch(meta.pack)}
-                            data-testid={`play-starter-pack-${meta.pack.packId}`}
-                            className="flex min-h-[44px] w-full min-w-0 flex-col items-start gap-1.5 rounded-2xl border-2 border-primary/30 bg-background/70 px-4 py-3 text-left transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                            onClick={() => setFilter(entry.id)}
+                            aria-pressed={pressed}
+                            data-testid={`shelf-filter-${entry.id}`}
+                            data-track={entry.id}
+                            className={`inline-flex min-h-[44px] min-w-0 max-w-full items-center rounded-full border-2 px-3 py-2 text-xs font-black uppercase tracking-wide break-words transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
+                                pressed ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background/70 text-foreground hover:bg-secondary'
+                            }`}
                         >
-                            <span className="flex w-full min-w-0 flex-wrap items-center gap-2">
-                                <span className="rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-foreground">
-                                    {isZh ? meta.badgeZh : meta.badge}
-                                </span>
-                                <span className="rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-bold tabular-nums text-muted-foreground">
-                                    {fill(t.input.storybookShelfItems, { count: meta.pack.items.length })}
-                                </span>
-                            </span>
-                            <span
-                                lang={isZh ? 'zh-CN' : 'en'}
-                                className="w-full min-w-0 break-words text-base font-black leading-snug text-foreground"
-                            >
-                                {isZh ? meta.shortTitleZh : meta.shortTitle}
-                            </span>
-                            <span
-                                lang={isZh ? 'en' : 'zh-CN'}
-                                className="w-full min-w-0 break-words text-sm font-semibold leading-snug text-muted-foreground"
-                            >
-                                {isZh ? meta.shortTitle : meta.shortTitleZh}
-                            </span>
-                            <span
-                                lang={isZh ? 'zh-CN' : 'en'}
-                                className="w-full min-w-0 break-words text-xs font-semibold leading-relaxed text-muted-foreground"
-                            >
-                                {isZh ? meta.focusSummaryZh : meta.focusSummary}
-                            </span>
-                            <span className="mt-1 inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-primary">
-                                <PlayCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                                {t.input.storybookShelfPlay}
-                            </span>
+                            {entry.label}
                         </button>
-                    </li>
-                ))}
+                    );
+                })}
+            </div>
+            <ul className="mt-3 grid gap-3 sm:grid-cols-2" aria-labelledby={headingId} data-testid="shelf-chapters" data-chapter-count={shown.length}>
+                {shown.map((meta) => {
+                    const trackLabel = isZh ? CURRICULUM_TRACK_LABELS[meta.track].zh : CURRICULUM_TRACK_LABELS[meta.track].en;
+                    return (
+                        <li key={meta.pack.packId} className="min-w-0" data-track={meta.track}>
+                            <button
+                                type="button"
+                                onClick={() => onLaunch(meta.pack)}
+                                data-testid={`play-starter-pack-${meta.pack.packId}`}
+                                data-track={meta.track}
+                                className="flex min-h-[44px] w-full min-w-0 flex-col items-start gap-1.5 rounded-2xl border-2 border-primary/30 bg-background/70 px-4 py-3 text-left transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                            >
+                                <span className="flex w-full min-w-0 flex-wrap items-center gap-2">
+                                    <span className="rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-foreground">
+                                        {isZh ? meta.badgeZh : meta.badge}
+                                    </span>
+                                    <span className="rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-bold tabular-nums text-muted-foreground">
+                                        {fill(t.input.storybookShelfItems, { count: meta.pack.items.length })}
+                                    </span>
+                                    <span
+                                        lang={isZh ? 'zh-CN' : 'en'}
+                                        data-testid={`shelf-track-${meta.pack.packId}`}
+                                        className={`rounded-full border px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-foreground ${
+                                            meta.track === 'bridge' ? 'border-primary/50 bg-primary/10' : 'border-border bg-secondary'
+                                        }`}
+                                    >
+                                        {trackLabel}
+                                    </span>
+                                </span>
+                                <span
+                                    lang={isZh ? 'zh-CN' : 'en'}
+                                    className="w-full min-w-0 break-words text-base font-black leading-snug text-foreground"
+                                >
+                                    {isZh ? meta.shortTitleZh : meta.shortTitle}
+                                </span>
+                                <span
+                                    lang={isZh ? 'en' : 'zh-CN'}
+                                    className="w-full min-w-0 break-words text-sm font-semibold leading-snug text-muted-foreground"
+                                >
+                                    {isZh ? meta.shortTitle : meta.shortTitleZh}
+                                </span>
+                                <span
+                                    lang={isZh ? 'zh-CN' : 'en'}
+                                    className="w-full min-w-0 break-words text-xs font-semibold leading-relaxed text-muted-foreground"
+                                >
+                                    {isZh ? meta.focusSummaryZh : meta.focusSummary}
+                                </span>
+                                <span className="mt-1 inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-primary">
+                                    <PlayCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                    {t.input.storybookShelfPlay}
+                                </span>
+                            </button>
+                        </li>
+                    );
+                })}
             </ul>
         </div>
     );

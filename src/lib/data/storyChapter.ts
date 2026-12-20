@@ -41,7 +41,19 @@ export type StorySceneId =
     | 'ink-stall'
     | 'tea-stall'
     | 'ribbon-bridge'
-    | 'midnight-glow';
+    | 'midnight-glow'
+    // Chapter 5 · Cloudbridge Weather Station (Classroom Ecosystem V4 / R05, Bridge Track)
+    | 'cloud-bridge'
+    | 'wind-vane'
+    | 'barometer-wall'
+    | 'signal-kite'
+    | 'rainbow-ridge'
+    // Chapter 6 · Archive of Forgotten Letters (Classroom Ecosystem V4 / R05, Bridge Track)
+    | 'brass-mailbox'
+    | 'wax-seal'
+    | 'timetable-desk'
+    | 'ink-postcards'
+    | 'harbor-post';
 
 export interface StoryChapterPage {
     /** 1-based page number inside the chapter. */
@@ -87,6 +99,10 @@ export const MOONLIT_OBSERVATORY_STORY_PACK_ID = 'starter-moonlit-observatory';
 export const WHISPERING_HARBOR_STORY_PACK_ID = 'starter-whispering-harbor';
 /** Matches `LANTERN_MARKET_PACK_ID` in `starterUnitPacks.ts` (pinned by a test). */
 export const LANTERN_MARKET_STORY_PACK_ID = 'starter-lantern-market';
+/** Matches `CLOUDBRIDGE_WEATHER_PACK_ID` in `cloudbridgeWeatherPack.ts` (pinned by a test). */
+export const CLOUDBRIDGE_WEATHER_STORY_PACK_ID = 'starter-cloudbridge-weather';
+/** Matches `FORGOTTEN_LETTERS_PACK_ID` in `forgottenLettersPack.ts` (pinned by a test). */
+export const FORGOTTEN_LETTERS_STORY_PACK_ID = 'starter-forgotten-letters';
 
 /**
  * Chapter 1 · "Lost Clockwork Library" (Golden Pack: past tense & story clues).
@@ -366,11 +382,155 @@ export const LANTERN_MARKET_CHAPTER: StoryChapterDefinition = {
     ]
 };
 
+/**
+ * Chapter 5 · "Cloudbridge Weather Station" (Cloudbridge Pack: shape-shifting past, routines & storm clues).
+ *
+ * Rowan and Mei keep the hilltop station running with Old Wren. Page 1 plants the routine (`records`,
+ * `checks`), the clock-time preposition, and the place preposition the pack practises (`beside the old
+ * signal tower`); page 2 carries three shape-shifters (`flew`, `knew`, `kept`) with `above`; page 3 the
+ * fourth (`told`) beside the vocabulary (`gust`), a stated detail (three brass dials), and the storm
+ * inference the pack coaches; page 4 resolves `She` across a clause and `They`, with the walking-boots
+ * logic of the inference; and page 5 is the restored payoff (`passed`, `flew`, `was restored`). Every
+ * name and event is invented; nothing resembles a real student, station keeper, or classroom.
+ */
+export const CLOUDBRIDGE_WEATHER_CHAPTER: StoryChapterDefinition = {
+    packId: CLOUDBRIDGE_WEATHER_STORY_PACK_ID,
+    title: 'Cloudbridge Weather Station',
+    titleZh: '云桥气象站',
+    subtitle: 'Chapter 5 · The Storm Glass and the Signal Kites',
+    subtitleZh: '第五章 · 风暴镜与信号风筝',
+    pages: [
+        {
+            pageNumber: 1,
+            title: 'The Cloud Bridge',
+            titleZh: '云桥',
+            paragraph: 'At seven o’clock the mist lifts off the hill, and Rowan opens the shutters of the Cloudbridge Weather Station. Mei records the barometer reading in the logbook every morning, and Old Wren checks the storm glass before breakfast. The station stands beside the old signal tower, high above the little town.',
+            paragraphZh: '七点钟，雾从山上升起，罗文打开云桥气象站的百叶窗。每天早晨，梅把气压计读数记进记录本，老温在早餐前查看风暴镜。气象站立在旧信号塔旁边，高高地俯瞰着小镇。',
+            sceneId: 'cloud-bridge',
+            highlightWords: ['At seven o’clock', 'records', 'every morning', 'checks', 'beside the old signal tower'],
+            objectiveIds: ['present_simple', 'preposition_place_time']
+        },
+        {
+            pageNumber: 2,
+            title: 'The Wind Vane',
+            titleZh: '风向标',
+            paragraph: 'Yesterday a gust flew the wind vane round to the east, and Rowan knew the weather would turn before night. Last night Mei kept the logbook open by the lamp and wrote down every change. The vane hummed above the roof like a sleepy bee.',
+            paragraphZh: '昨天，一阵狂风把风向标吹得转向东边，罗文知道天黑前天气会变。昨晚，梅让记录本在灯下摊开着，记下每一次变化。风向标在屋顶上方嗡嗡作响，像一只困倦的蜜蜂。',
+            sceneId: 'wind-vane',
+            highlightWords: ['Yesterday', 'flew', 'knew', 'Last night', 'kept', 'above the roof'],
+            objectiveIds: ['past_tense_basic', 'preposition_place_time']
+        },
+        {
+            pageNumber: 3,
+            title: 'The Barometer Wall',
+            titleZh: '气压计墙',
+            paragraph: 'The barometer wall held three brass dials, and the left one had a cracked face. A sudden gust snapped the kite string, so Mei tied down the remaining kites and latched the shutters. Old Wren told the climbers to wait until the wind dropped.',
+            paragraphZh: '气压计墙上有三个黄铜表盘，左边那个的表面裂了。一阵狂风绷断了风筝线，于是梅把剩下的风筝系牢，关好了百叶窗。老温告诉登山者们等风小了再走。',
+            sceneId: 'barometer-wall',
+            highlightWords: ['three brass dials', 'gust', 'tied down', 'told'],
+            objectiveIds: ['past_tense_basic', 'reading_detail', 'reading_inference', 'vocab_context_meaning']
+        },
+        {
+            pageNumber: 4,
+            title: 'The Signal Kite',
+            titleZh: '信号风筝',
+            paragraph: 'Rowan copied the readings into the ledger while Mei studied the storm glass. She tapped its cloudy surface and reached for her coat, because the glass never lied. They carried the signal kites down to the chest and latched it.',
+            paragraphZh: '罗文把读数抄进账本，梅则在观察风暴镜。她轻敲它浑浊的表面，伸手去拿外套，因为风暴镜从不说谎。他们把信号风筝搬下来放进箱子里，再把箱子扣好。',
+            sceneId: 'signal-kite',
+            highlightWords: ['She', 'its cloudy surface', 'They'],
+            objectiveIds: ['pronoun_reference', 'reading_inference']
+        },
+        {
+            pageNumber: 5,
+            title: 'Rainbow over the Ridge',
+            titleZh: '山脊上的彩虹',
+            paragraph: 'The storm passed in the night, and a rainbow arched over the ridge at dawn. Mei flew the last signal kite into the clear air, and Old Wren wrote “calm” in the ledger. The Cloudbridge Weather Station was restored, and its kites danced above the little town.',
+            paragraphZh: '暴风雨在夜里过去了，黎明时一道彩虹跨过山脊。梅把最后一只信号风筝放飞到晴朗的天空，老温在记录本上写下“风平浪静”。云桥气象站修复好了，它的风筝在小镇上空起舞。',
+            sceneId: 'rainbow-ridge',
+            highlightWords: ['in the night', 'a rainbow arched over the ridge', 'flew', 'was restored'],
+            objectiveIds: ['past_tense_basic', 'preposition_place_time', 'vocab_context_meaning']
+        }
+    ]
+};
+
+/**
+ * Chapter 6 · "Archive of Forgotten Letters" (Forgotten Letters Pack: shape-shifting past, pronouns & postmark clues).
+ *
+ * Taro and Clara sort what the sea and the trains left behind, under the eye of Old Marlow. Page 1 plants
+ * the routines (`sorts`, `wipes`), the clock-time preposition, and the place preposition the pack practises
+ * (`behind the heavy oak door`); page 2 carries `sent` and resolves `It` to the wax seal; page 3 `brought`
+ * beside the vocabulary (`smudged`) and a stated detail (the closed line); page 4 resolves `They` across a
+ * clause and infers the walk home from the empty station; and page 5 is the restored payoff (`sent`,
+ * `brought`, `was restored`). Every name and event is invented; nothing resembles a real student,
+ * archivist, or classroom.
+ */
+export const FORGOTTEN_LETTERS_CHAPTER: StoryChapterDefinition = {
+    packId: FORGOTTEN_LETTERS_STORY_PACK_ID,
+    title: 'Archive of Forgotten Letters',
+    titleZh: '遗忘信件档案馆',
+    subtitle: 'Chapter 6 · The Wax Seal and the Last Train',
+    subtitleZh: '第六章 · 蜡封与末班车',
+    pages: [
+        {
+            pageNumber: 1,
+            title: 'The Brass Mailbox',
+            titleZh: '黄铜邮箱',
+            paragraph: 'At eight o’clock the ferry horn sounds across the bay, and Taro unlocks the brass mailbox outside the Archive of Forgotten Letters. Every morning he sorts the letters by their wax stamps, and Clara wipes the sorting desk before the lamp is lit. The letter rack stands behind the heavy oak door, out of the sea wind.',
+            paragraphZh: '八点钟，渡船的汽笛声穿过海湾，塔罗打开遗忘信件档案馆门外黄铜邮箱的锁。每天早晨，他按蜡封把信件分类，克拉拉在点灯前把分拣桌擦干净。信架立在厚重的橡木门后，避开海风。',
+            sceneId: 'brass-mailbox',
+            highlightWords: ['At eight o’clock', 'sorts', 'Every morning', 'wipes', 'behind the heavy oak door'],
+            objectiveIds: ['present_simple', 'preposition_place_time']
+        },
+        {
+            pageNumber: 2,
+            title: 'The Wax Seal',
+            titleZh: '蜡封',
+            paragraph: 'Yesterday the harbor office sent a sealed envelope with a cracked wax seal. It still held the shape of a sailing ship, so Clara prised it off with her tweezers. She brushed the crumbs into a small dish and smiled.',
+            paragraphZh: '昨天，海港办事处寄来一个封着口的信封，上面的蜡封裂了。蜡封上仍然留着帆船的形状，于是克拉拉用镊子把它取了下来。她把碎屑扫进一个小碟子里，笑了。',
+            sceneId: 'wax-seal',
+            highlightWords: ['Yesterday', 'sent', 'It', 'She'],
+            objectiveIds: ['past_tense_basic', 'pronoun_reference']
+        },
+        {
+            pageNumber: 3,
+            title: 'The Timetable Desk',
+            titleZh: '时刻表桌',
+            paragraph: 'Last week Taro brought a box of ink postcards from the attic, and the address on the first one had smudged in the damp. He held it close to the lamp and read the town at last. The morning train left at 8:10, and a red flag on the platform meant the line was closed.',
+            paragraphZh: '上周，塔罗从阁楼搬来一盒墨水明信片，第一张上的地址被潮气弄得模糊不清。他把它凑到灯前，终于读出了小镇的名字。早晨的火车 8:10 开出，站台上一面红旗表示线路关闭了。',
+            sceneId: 'timetable-desk',
+            highlightWords: ['Last week', 'brought', 'smudged', 'close to the lamp', 'the line was closed'],
+            objectiveIds: ['past_tense_basic', 'vocab_context_meaning', 'reading_detail']
+        },
+        {
+            pageNumber: 4,
+            title: 'The Ink Postcards',
+            titleZh: '墨水明信片',
+            paragraph: 'Taro and Clara opened the brass mailbox at dawn and found it full again. They carried the sealed letters to the sorting desk in armfuls. The last train had gone and the taxi rank stood empty, so Taro picked up his walking boots.',
+            paragraphZh: '黎明时分，塔罗和克拉拉打开黄铜邮箱，发现它又满了。他们抱着大捆密封的信件走向分拣桌。末班车已经开走，出租车站空空荡荡，于是塔罗拿起了他的步行靴。',
+            sceneId: 'ink-postcards',
+            highlightWords: ['They', 'in armfuls', 'stood empty', 'walking boots'],
+            objectiveIds: ['pronoun_reference', 'reading_inference', 'past_tense_basic']
+        },
+        {
+            pageNumber: 5,
+            title: 'Harbor Post at Dusk',
+            titleZh: '黄昏的海港邮局',
+            paragraph: 'By dusk every letter had found its tray, and Old Marlow sent a reply postcard to the island. Clara brought the brass mailbox key back to its hook, and the archive lamp burned low. The Archive of Forgotten Letters was restored, and the harbor lights blinked behind the oak door.',
+            paragraphZh: '黄昏时分，每一封信都找到了自己的托盘，老马洛给岛上寄出了一张回执明信片。克拉拉把黄铜邮箱的钥匙挂回钩子上，档案馆的灯光渐渐暗了下来。遗忘信件档案馆修复好了，海港的灯光在橡木门后闪烁。',
+            sceneId: 'harbor-post',
+            highlightWords: ['By dusk', 'sent', 'brought', 'was restored', 'behind the oak door'],
+            objectiveIds: ['past_tense_basic', 'preposition_place_time', 'vocab_context_meaning']
+        }
+    ]
+};
+
 export const STORY_CHAPTERS: readonly StoryChapterDefinition[] = [
     GOLDEN_STORY_CHAPTER,
     MOONLIT_OBSERVATORY_CHAPTER,
     WHISPERING_HARBOR_CHAPTER,
-    LANTERN_MARKET_CHAPTER
+    LANTERN_MARKET_CHAPTER,
+    CLOUDBRIDGE_WEATHER_CHAPTER,
+    FORGOTTEN_LETTERS_CHAPTER
 ];
 
 export function getStoryChapterForPack(packId?: string | null): StoryChapterDefinition | undefined {

@@ -670,7 +670,7 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
             </div>
 
             {/* Measurement Readiness Matrix (V3 / Q07): live per-objective slot counts for the selection above, and the
-                full four-chapter library with this chapter's edits in place. Pure counts of reviewed items; nothing here reads
+                full six-chapter library with this chapter's edits in place. Pure counts of reviewed items; nothing here reads
                 or stores learner data, and it is marked export-private like the rest of the educator controls. */}
             <StudioCoverageMatrix
                 t={t}

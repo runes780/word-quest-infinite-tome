@@ -6,6 +6,8 @@
 >
 > **2026-12-16 更新：** Pedagogy & Mastery V3 的 Q01–Q12 已在 `feat/pedagogy-mastery-v3` 完成工程实现并通过 6 命令发布门禁（最终数字见下文“2026-12 Pedagogy & Mastery V3”一节；蓝图与逐任务台账：[`docs/PEDAGOGY_V3/BLUEPRINT.md`](docs/PEDAGOGY_V3/BLUEPRINT.md)、[`docs/PEDAGOGY_V3/PROGRESS.json`](docs/PEDAGOGY_V3/PROGRESS.json)；V3 → V5 总览见 [`docs/GRAND_ROADMAP_V3_V5.md`](docs/GRAND_ROADMAP_V3_V5.md)）。内置零 Key 题库为四章 84 题 / 20 页插图故事，七大目标各自的 practice / day-1 / day-7 / transfer 离线金印矩阵补全（`summarizeOfflineMeasurementCoverage().complete === true`）；学习桌面新增“记忆回声已就绪”卡片、不限时的每日热身、双语捣蛋鬼档案与故事页逐句跟读，造包工坊新增测量就绪矩阵，公开页面对齐 V3 事实。这些仍是工程与合成内容层面的验证：人工/外部门禁（教师审核、iOS 真机抽查、伦理审批试点）继续开放，不宣称任何真实学生成效。
 >
+> **2026-12-20 更新：** Classroom Ecosystem V4 的 R05（课程阶梯扩展）已在 `feat/classroom-ecosystem-v4` 完成工程实现：新增初中衔接轨道两章——第 5 章《云桥气象站》（`starter-cloudbridge-weather`）与第 6 章《遗忘信件档案馆》（`starter-forgotten-letters`），各 20 题（14 练习 + 6 测量）与 5 页插图故事 / 5 个离线 SVG 场景；内置题库扩至 **六章 124 题 / 30 页**，故事书架新增“全部 / 基础进阶 / 初中衔接”轨道筛选与双语轨道标签。离线金印矩阵仍为 28 / 28，且仅四章基础进阶即可补全；衔接章只为每个槽位增加第二个题族，任何槽位都不依赖它们。以上仍为合成内容与自动化验证层面的工程结果，不宣称任何真实学生成效；人工/外部门禁（教师审核、iOS 真机抽查、伦理审批试点）继续开放。
+>
 > 当前里程碑：M1 Evidence Expedition 垂直切片已在独立分支实现并通过技术门禁；进入 M2 前必须先完成成人可用性与辅助功能走查。真实学习效果、留存提升与学校可用性仍未被验证，不得用自动化测试替代这些结论。
 
 > 基线日期：2026-07-15
@@ -354,6 +356,16 @@
   - 经监护人同意、学习者认可与（如适用的）伦理审批的真实学生试点；试点前不宣称任何实测学习收益。
 - 设计与不变量：[`docs/PEDAGOGY_JOY_V2/BLUEPRINT.md`](docs/PEDAGOGY_JOY_V2/BLUEPRINT.md)；逐任务进度账本（含提交哈希）：[`docs/PEDAGOGY_JOY_V2/PROGRESS.json`](docs/PEDAGOGY_JOY_V2/PROGRESS.json)。
 - 研究边界不变：以上为经合成数据与自动化验证的工程改动。策略工具是否会沉淀为独立习惯（M2 假设）、双题复核是否发生迁移，均为待教师主导试点验证的研究假设，**不得用自动化测试替代这些结论**。
+
+### 2026-12 Classroom Ecosystem V4 — R05 课程阶梯扩展（工程完成；待人工/外部门禁）
+
+- 蓝图与逐任务台账：[`docs/CLASSROOM_V4/BLUEPRINT.md`](docs/CLASSROOM_V4/BLUEPRINT.md)、[`docs/CLASSROOM_V4/PROGRESS.json`](docs/CLASSROOM_V4/PROGRESS.json)。
+- 第 5 章《云桥气象站》（`cloudbridgeWeatherPack.ts`，20 题 = 14 练习 + 6 测量；`fly / know / keep / tell` 四个变形动词与 `flied / knowed / keeped / telled` 陷阱；三句阅读段落、跨从句代词；5 页插图故事 + 5 个离线 SVG 场景）。
+- 第 6 章《遗忘信件档案馆》（`forgottenLettersPack.ts`，20 题 = 14 练习 + 6 测量；`send / bring` 与 `sended / bringed` 陷阱；跨从句与指物的代词指代；5 页插图故事 + 5 个离线 SVG 场景）。
+- 注册与元数据：`CurriculumTrack = 'foundations' | 'bridge'`，`StarterPackMeta.track`（第 1–4 章 foundations，第 5–6 章 bridge），`STARTER_UNIT_PACKS` 共 6 章 124 题；`STORY_CHAPTERS` 共 30 页、30 个场景。
+- 故事书架：`role="group"` 轨道筛选（`All (5)` 默认 / `Foundations (Ch 2–4)` / `Bridge (Ch 5–6)`，三个 44px `aria-pressed` 切换按钮）+ 每张卡片的双语轨道标签（基础进阶 / 初中衔接）；文案 EN/ZH 键完全对齐。
+- 测量矩阵：28 / 28 不变；仅基础进阶四章即 28 / 28，任一基础章被移除仍留空槽；衔接章 12 道测量题全部落在基础章已覆盖的槽位（每槽第二个题族）。
+- 不变量套件扩至 124 题 × 992 个策略单元格 / 600 次压力会话 / 30 页跟读；6 包 × 500 种子模拟；教育者签署 124 题全部通过阻断与建议检查。
 
 ### 2026-12 Pedagogy & Mastery V3 — Wave 1–4（Q01–Q12，工程完成；待人工/外部门禁）
 
