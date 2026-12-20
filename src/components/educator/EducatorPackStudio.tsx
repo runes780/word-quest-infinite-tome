@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Bug, ClipboardCheck, Download, Ear, EyeOff, FileCheck2, Pencil, Printer, Puzzle, Search, ShieldCheck, Wrench } from 'lucide-react';
+import { BookOpenText, Bug, ClipboardCheck, Download, Ear, EyeOff, FileCheck2, Pencil, Printer, Puzzle, Search, ShieldCheck, Wrench } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { translations } from '@/lib/translations';
 import {
@@ -20,11 +20,13 @@ import { STARTER_UNIT_PACKS, getStarterPackMeta } from '@/lib/data/starterUnitPa
 import { getStoryChapterForPack } from '@/lib/data/storyChapter';
 import { applyStudioItemDraft, buildPrintableWorksheet, type PrintableWorksheet, type StudioItemDraft } from '@/lib/data/printableWorksheet';
 import { buildPackShareLink } from '@/lib/data/packShareBundle';
+import type { PassageDraftResult } from '@/lib/data/passagePackDrafter';
 import { StudioItemEditor } from './StudioItemEditor';
 import { PrintableWorksheetModal } from './PrintableWorksheetModal';
 import { PackSharePanel } from './PackSharePanel';
 import { StudioCoverageMatrix } from './StudioCoverageMatrix';
 import { EducatorSignOffModal } from './EducatorSignOffModal';
+import { PassageDraftPanel } from './PassageDraftPanel';
 import { getContentReviewQueue, isMeasurementApproved } from '@/lib/data/contentReview';
 import { gremlinForObjective, gremlinName, type GremlinProfile } from '@/lib/data/gremlins';
 import { objectiveTitle } from '@/lib/data/learningObjectives';
@@ -33,9 +35,18 @@ import type { CachedQuestion } from '@/db/db';
 /**
  * `'golden'` is the built-in storybook library (Pedagogy V2 / P11, V3 / Q02): all four reviewed starter
  * chapters, with the Golden Pack as chapter 1 selected by default so the studio's original behaviour is
- * unchanged. `'reviews'` is the educator's own approved questions.
+ * unchanged. `'reviews'` is the educator's own approved questions. `'passage'` (Classroom Ecosystem V4 /
+ * R06) is the zero-AI Passage-to-Pack draft assistant: practice items a deterministic rule engine drafts
+ * from a pasted passage, lifted into the same list so they are edited, signed off, shared, printed, and
+ * exported exactly like any other source.
  */
-type PackSource = 'golden' | 'reviews';
+type PackSource = 'golden' | 'reviews' | 'passage';
+
+const SOURCE_ICON: Record<PackSource, typeof FileCheck2> = {
+    golden: FileCheck2,
+    reviews: ShieldCheck,
+    passage: BookOpenText
+};
 
 interface EducatorPackStudioProps {
     t: (typeof translations)['en'];
@@ -149,6 +160,14 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
     const [gradeBand, setGradeBand] = useState(GOLDEN_UNIT_PACK.gradeBand ?? 'upper-primary');
     const [reviewItems, setReviewItems] = useState<StudioItem[]>([]);
     const [reviewsStatus, setReviewsStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+    // Passage drafts (V4 / R06): the items the zero-AI drafter last produced for the `'passage'` source, keyed
+    // `passage-<id>` so they never collide with chapter or review keys, plus the passage text and the engine result
+    // they came from. All three live in studio memory only — the passage and the summary survive a source switch so
+    // the panel and the list never disagree — and are replaced wholesale (with every toggle, edit, approval, and
+    // build) each time a new draft is generated.
+    const [draftItems, setDraftItems] = useState<StudioItem[]>([]);
+    const [draftPassage, setDraftPassage] = useState('');
+    const [draftResult, setDraftResult] = useState<PassageDraftResult | null>(null);
     const [build, setBuild] = useState<BuildResult | null>(null);
     // Educator edits (P13), keyed by `StudioItem.key` so chapters and review items never collide; cleared with the chapter.
     const [itemEdits, setItemEdits] = useState<Record<string, UnitPackItem>>({});
@@ -195,7 +214,7 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
         () => starterPack.items.map((item) => ({ key: `starter-${starterPack.packId}-${item.id}`, item })),
         [starterPack]
     );
-    const baseItems = source === 'golden' ? starterItems : reviewItems;
+    const baseItems = source === 'golden' ? starterItems : source === 'reviews' ? reviewItems : draftItems;
     // Every downstream consumer (export, playtest, worksheet) sees the educator's saved edits.
     const activeItems = useMemo<StudioItem[]>(
         () => baseItems.map((entry) => {
@@ -217,8 +236,8 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
     // Honesty rule: only a fully approved selection exports as `educator-approved`. Anything else stays
     // `educator-edited`, because the educator assembled this selection and has not vouched for every item.
     const exportReviewerStatus: ContentReviewerStatus = signOffSummary.allApproved ? 'educator-approved' : 'educator-edited';
-    // A built-in chapter is edited in place, so its chapter id names the draft; a custom pack (approved
-    // questions) is identified by the slug its export would carry and sits beside the library.
+    // A built-in chapter is edited in place, so its chapter id names the draft; a custom pack (approved questions
+    // or a passage draft) is identified by the slug its export would carry and sits beside the library.
     const coveragePackId = source === 'golden' ? starterPack.packId : slugifyPackId(title);
 
     const worksheet = useMemo<PrintableWorksheet>(
@@ -246,6 +265,40 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
         setApprovedKeys(new Set());
         setSignOffOpen(false);
         setBuild(null);
+    };
+
+    /** Switching sources is a fresh start too: the source's own items stay, but no toggle, edit, approval, open editor, or build carries over. */
+    const selectSource = (value: PackSource) => {
+        setSource(value);
+        setDisabledKeys(new Set());
+        setItemEdits({});
+        setEditingKey(null);
+        setApprovedKeys(new Set());
+        setSignOffOpen(false);
+        setBuild(null);
+    };
+
+    /**
+     * The draft panel's hand-off (V4 / R06): the engine's items become the `'passage'` source's list exactly as
+     * returned (already validator-normalised and sign-off-audited), and generating a new draft is a clean slate —
+     * every toggle, edit, approval, open editor, and stale build from the previous draft goes. A failed draft
+     * carries no items, so the list empties instead of showing items that no longer match the passage. While the
+     * textarea holds a synthetic sample exactly, the sample's bilingual title names the pack; otherwise the
+     * title is the teacher's to set, like any other custom pack.
+     */
+    const handleDraftReady = (result: PassageDraftResult, suggestedTitle?: string, suggestedTitleZh?: string) => {
+        setDraftResult(result);
+        setDraftItems(result.items.map((item) => ({ key: `passage-${item.id}`, item })));
+        setDisabledKeys(new Set());
+        setItemEdits({});
+        setEditingKey(null);
+        setApprovedKeys(new Set());
+        setSignOffOpen(false);
+        setBuild(null);
+        if (suggestedTitle) {
+            setTitle(suggestedTitle);
+            setTitleZh(suggestedTitleZh ?? '');
+        }
     };
 
     // Zero-server share (V4 / R02): the pack a share link carries, derived live from the selection. An
@@ -432,22 +485,27 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
             <div role="group" aria-label={copy.title} className="flex flex-wrap gap-2">
                 {([
                     ['golden', copy.sourceGolden],
-                    ['reviews', copy.sourceReviews]
-                ] as const).map(([value, label]) => (
-                    <button
-                        key={value}
-                        type="button"
-                        onClick={() => { setSource(value); setBuild(null); setEditingKey(null); setApprovedKeys(new Set()); setSignOffOpen(false); }}
-                        aria-pressed={source === value}
-                        className={cn(
-                            'inline-flex min-h-[44px] items-center gap-2 rounded-xl border-2 px-4 py-2 text-sm font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
-                            source === value ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background/70 text-foreground hover:bg-secondary'
-                        )}
-                    >
-                        {value === 'golden' ? <FileCheck2 className="h-4 w-4" aria-hidden="true" /> : <ShieldCheck className="h-4 w-4" aria-hidden="true" />}
-                        {label}
-                    </button>
-                ))}
+                    ['reviews', copy.sourceReviews],
+                    ['passage', copy.sourcePassage]
+                ] as const).map(([value, label]) => {
+                    const SourceIcon = SOURCE_ICON[value];
+                    return (
+                        <button
+                            key={value}
+                            type="button"
+                            onClick={() => selectSource(value)}
+                            aria-pressed={source === value}
+                            data-testid={`studio-source-${value}`}
+                            className={cn(
+                                'inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-xl border-2 px-4 py-2 text-left text-sm font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
+                                source === value ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background/70 text-foreground hover:bg-secondary'
+                            )}
+                        >
+                            <SourceIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span className="min-w-0 break-words">{label}</span>
+                        </button>
+                    );
+                })}
             </div>
 
             {/* Built-in chapter pills (P11): >= 44px, wrap on a phone, and only meaningful on the library source. */}
@@ -513,6 +571,20 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                 </label>
             </div>
 
+            {/* Passage-to-Pack Draft Assistant (V4 / R06): the zero-AI drafter sits above the item list it feeds, so the
+                drafts it hands over land in the very same list for editing, sign-off, sharing, printing, and export. */}
+            {source === 'passage' && (
+                <PassageDraftPanel
+                    t={t}
+                    language={language}
+                    passage={draftPassage}
+                    onPassageChange={setDraftPassage}
+                    result={draftResult}
+                    onDraftReady={handleDraftReady}
+                    currentCount={draftItems.length}
+                />
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-xs font-black uppercase tracking-wide text-primary">
                     {copy.itemsTitle} · {copy.itemsCount.replace('{enabled}', String(enabledItems.length)).replace('{total}', String(activeItems.length))}
@@ -530,6 +602,7 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
             {source === 'reviews' && reviewsStatus === 'loading' && <p className="text-sm text-slate-600">{copy.loading}</p>}
             {source === 'reviews' && reviewsStatus === 'ready' && reviewItems.length === 0 && <p className="text-sm text-slate-600">{copy.emptyReviews}</p>}
             {source === 'reviews' && reviewsStatus === 'error' && <p className="text-sm text-slate-600" role="alert">{copy.emptyReviews}</p>}
+            {source === 'passage' && draftItems.length === 0 && <p className="text-sm text-slate-600 dark:text-foreground/80" data-testid="studio-passage-empty">{copy.emptyPassage}</p>}
 
             <ul className="grid gap-2" data-testid="studio-items">
                 {activeItems.map((entry) => {

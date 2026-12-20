@@ -17,6 +17,7 @@ import {
 } from '@/lib/data/starterUnitPacks';
 import { parseUnitPackJson } from '@/lib/data/unitPack';
 import { decodePackShareHash } from '@/lib/data/packShareBundle';
+import { SAMPLE_DRAFT_PASSAGES, draftItemsFromPassage } from '@/lib/data/passagePackDrafter';
 import type { CachedQuestion, ContentReviewRecord } from '@/db/db';
 
 const mockGetContentReviewQueue = jest.fn();
@@ -1393,6 +1394,292 @@ describe('EducatorPackStudio', () => {
             fireEvent.keyDown(window, { key: 'Escape' });
             expect(queueButton()).toHaveTextContent('签字确认：1 / 23 已通过');
             expect(pillFor(ITEM_IDS[0])).toHaveTextContent('已通过');
+        });
+    });
+
+    /**
+     * Passage-to-Pack draft source (V4 / R06): the zero-AI drafter is the studio's third source. Its items must flow through the
+     * exact list, editor, sign-off queue, share panel, worksheet, playtest, and export every other source uses, with nothing
+     * auto-approved, and a new draft or a source switch must be a clean slate for the per-item state.
+     */
+    describe('Passage-to-Pack draft source (V4 / R06)', () => {
+        const SAMPLE = SAMPLE_DRAFT_PASSAGES[0];
+        const DRAFT = draftItemsFromPassage({ passage: SAMPLE.text });
+        const IDS = DRAFT.items.map((item) => item.id);
+        const FIRST = IDS[0];
+        const itemList = () => screen.getByTestId('studio-items');
+        const queueButton = () => screen.getByTestId('open-signoff-queue');
+        const statusPill = () => screen.getByTestId('studio-signoff-status');
+        const buildPack = async () => {
+            fireEvent.click(screen.getByTestId('studio-download'));
+            await screen.findByTestId('studio-build-ready');
+            return parseUnitPackJson(buildJsonFromTextarea());
+        };
+        const generateFrom = async (index: number) => {
+            fireEvent.click(screen.getByTestId(`passage-sample-${index}`));
+            fireEvent.click(screen.getByTestId('generate-passage-draft'));
+            await waitFor(() => expect(within(itemList()).getAllByRole('checkbox')).toHaveLength(8));
+        };
+        /** jsdom ships no `fetch`; a spy that rejects records any network attempt and makes it fail loudly. */
+        const installFetchSpy = () => {
+            const fetchSpy = jest.fn(() => Promise.reject(new Error('the drafter must never touch the network')));
+            (global as { fetch?: unknown }).fetch = fetchSpy;
+            return fetchSpy;
+        };
+
+        beforeEach(() => {
+            (global as { fetch?: unknown }).fetch = undefined;
+        });
+
+        test('offers a 44px “Draft from Passage” source beside the other two, and an honest empty list until a draft is generated', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+
+            // Three sources, one kind of 44px toggle, the original two ids intact, and the new ids clear of the per-item selectors.
+            ['golden', 'reviews', 'passage'].forEach((value) => expect(screen.getByTestId(`studio-source-${value}`)).toHaveClass('min-h-[44px]'));
+            expect(screen.getByTestId('studio-source-golden')).toHaveAttribute('aria-pressed', 'true');
+            expect(screen.getByTestId('studio-source-passage')).toHaveTextContent('Draft from Passage');
+            expect(screen.getByTestId('studio-source-passage')).toHaveAttribute('aria-pressed', 'false');
+            expect(screen.queryByTestId('passage-draft-panel')).not.toBeInTheDocument();
+            expect(screen.getAllByTestId(/^studio-item-/)).toHaveLength(GOLDEN_UNIT_PACK_ITEM_COUNT);
+            expect(screen.getAllByTestId(/^studio-signoff-pill-/)).toHaveLength(GOLDEN_UNIT_PACK_ITEM_COUNT);
+
+            fireEvent.click(screen.getByTestId('studio-source-passage'));
+            expect(screen.getByTestId('studio-source-passage')).toHaveAttribute('aria-pressed', 'true');
+            expect(screen.getByTestId('studio-source-golden')).toHaveAttribute('aria-pressed', 'false');
+            expect(screen.getByTestId('studio-source-reviews')).toHaveAttribute('aria-pressed', 'false');
+            // Chapter pills belong to the library source only.
+            expect(screen.queryByTestId('studio-starter-chapters')).not.toBeInTheDocument();
+
+            // The panel sits above the (empty) item list, and nothing downstream pretends there is a pack yet.
+            const panel = screen.getByTestId('passage-draft-panel');
+            expect(panel.compareDocumentPosition(itemList()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            expect(screen.getByTestId('studio-passage-empty')).toHaveTextContent(/Paste an English passage above/);
+            expect(within(itemList()).queryAllByRole('checkbox')).toHaveLength(0);
+            expect(screen.getByText('Items · 0 of 0 items selected')).toBeInTheDocument();
+            expect(screen.getByTestId('studio-download')).toBeDisabled();
+            expect(screen.getByTestId('studio-print-worksheet')).toBeDisabled();
+            expect(queueButton()).toBeDisabled();
+            expect(statusPill()).toHaveAttribute('data-state', 'empty');
+            expect(screen.getByTestId('pack-share-panel')).toHaveAttribute('data-encoding', 'none');
+            expect(screen.queryByRole('button', { name: 'Play this pack' })).not.toBeInTheDocument();
+        });
+
+        test('generates local drafts from sample 1 with zero AI calls, and the drafted items land in the ordinary list for toggling and editing', async () => {
+            const fetchSpy = installFetchSpy();
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+            fireEvent.click(screen.getByTestId('studio-source-passage'));
+            expect(screen.getByTestId('passage-draft-panel')).toHaveAttribute('data-export-private', 'true');
+
+            await generateFrom(0);
+            expect(fetchSpy).not.toHaveBeenCalled();
+            expect(screen.getByTestId('passage-draft-status')).toHaveTextContent('Generated 8 practice drafts across 4 mechanics — review, edit, or sign off below.');
+            expect(screen.queryByTestId('studio-passage-empty')).not.toBeInTheDocument();
+            // The sample's bilingual title names the pack.
+            expect(screen.getByTestId('studio-title')).toHaveValue('The Kite Festival');
+            expect(screen.getByTestId('studio-title-zh')).toHaveValue('风筝节');
+
+            // Eight honest drafts in the exact list: practice, educator-edited, nothing auto-approved, every mechanic present.
+            expect(screen.getByText('Items · 8 of 8 items selected')).toBeInTheDocument();
+            const row = screen.getByTestId(`studio-item-${FIRST}`);
+            expect(row).toHaveAttribute('data-enabled', 'true');
+            expect(row).toHaveAttribute('data-edited', 'false');
+            expect(row).toHaveTextContent('practice · educator-edited');
+            expect(screen.getByTestId(`studio-signoff-pill-${FIRST}`)).toHaveAttribute('data-state', 'pending');
+            expect(within(itemList()).getAllByText('Spot & Fix')).toHaveLength(3);
+            expect(within(itemList()).getAllByText('Evidence Highlight')).toHaveLength(2);
+            expect(within(itemList()).getAllByText('Sentence Builder')).toHaveLength(2);
+            expect(within(itemList()).getAllByText('Listen First')).toHaveLength(1);
+            expect(screen.getAllByTestId(/^studio-gremlin-/)).toHaveLength(8);
+            expect(screen.getAllByTestId(/^studio-signoff-pill-/)).toHaveLength(8);
+            expect(queueButton()).toHaveTextContent('Sign-Off: 0 / 8 approved');
+            expect(screen.getByTestId('studio-download')).toBeEnabled();
+            expect(screen.getByTestId('passage-draft-current-count')).toHaveTextContent('8 drafts in the list below');
+
+            // Toggling works exactly as for any source.
+            fireEvent.click(within(row).getByRole('checkbox'));
+            expect(row).toHaveAttribute('data-enabled', 'false');
+            expect(screen.getByText('Items · 7 of 8 items selected')).toBeInTheDocument();
+            fireEvent.click(within(row).getByRole('checkbox'));
+            expect(screen.getByText('Items · 8 of 8 items selected')).toBeInTheDocument();
+
+            // The drafted item opens in the same StudioItemEditor, with its live leak guard and status promotion.
+            fireEvent.click(screen.getByTestId(`studio-edit-${FIRST}`));
+            expect(screen.getByTestId(`studio-editor-${FIRST}`)).toBeInTheDocument();
+            expect(screen.getByTestId(`studio-edit-stem-${FIRST}`)).toHaveValue(DRAFT.items[0].question);
+            expect(screen.getByTestId(`studio-edit-status-${FIRST}`)).toHaveValue('educator-edited');
+            expect(screen.getByTestId(`studio-edit-validation-${FIRST}`)).toHaveAttribute('role', 'status');
+            expect(screen.getByTestId(`studio-edit-save-${FIRST}`)).toBeEnabled();
+            fireEvent.change(screen.getByTestId(`studio-edit-stem-${FIRST}`), { target: { value: 'Last Saturday, Maya and her brother Tom went (go) to the kite festival by the river. Choose the correct past-tense verb.' } });
+            expect(screen.getByTestId(`studio-edit-validation-${FIRST}`)).toHaveAttribute('role', 'alert');
+            expect(screen.getByTestId(`studio-edit-validation-${FIRST}`)).toHaveTextContent('prints the answer ("went")');
+            expect(screen.getByTestId(`studio-edit-save-${FIRST}`)).toBeDisabled();
+            fireEvent.change(screen.getByTestId(`studio-edit-stem-${FIRST}`), { target: { value: 'Last Saturday, Maya and her brother Tom ___ (go) to the kite festival by the river. Pick the correct past-tense verb.' } });
+            fireEvent.change(screen.getByTestId(`studio-edit-status-${FIRST}`), { target: { value: 'educator-approved' } });
+            fireEvent.click(screen.getByTestId(`studio-edit-save-${FIRST}`));
+            expect(screen.queryByTestId(`studio-editor-${FIRST}`)).not.toBeInTheDocument();
+            expect(screen.getByTestId(`studio-edit-${FIRST}`)).toHaveFocus();
+            expect(screen.getByTestId(`studio-edited-${FIRST}`)).toHaveTextContent('Edited');
+            expect(screen.getAllByTestId(/^studio-edited-/)).toHaveLength(1);
+            expect(screen.getByTestId(`studio-item-${FIRST}`)).toHaveTextContent('practice · educator-approved');
+            expect(screen.getByTestId(`studio-item-${FIRST}`)).toHaveTextContent('Pick the correct past-tense verb.');
+            expect(fetchSpy).not.toHaveBeenCalled();
+        });
+
+        test('a drafted pack goes through the same sign-off queue to an educator-approved .wqpack.json, share link, worksheet, and local playtest', async () => {
+            const onLaunchSession = jest.fn();
+            render(<EducatorPackStudio t={translations.en} onLaunchSession={onLaunchSession} />);
+            await screen.findByTestId('studio-items');
+            fireEvent.click(screen.getByTestId('studio-source-passage'));
+            await generateFrom(0);
+
+            // Nothing is auto-approved: the queue walks all eight drafts in list order, one explicit approval each.
+            fireEvent.click(queueButton());
+            const dialog = screen.getByRole('dialog', { name: 'Educator Sign-Off Queue' });
+            expect(screen.getByTestId('signoff-position')).toHaveTextContent('Item 1 of 8');
+            expect(screen.getByTestId('signoff-item')).toHaveAttribute('data-item-id', FIRST);
+            expect(screen.getByTestId('signoff-stem')).toHaveTextContent(DRAFT.items[0].question);
+            IDS.forEach(() => fireEvent.click(within(dialog).getByTestId('signoff-approve-item')));
+            expect(screen.getByTestId('signoff-all-approved')).toHaveTextContent('Every selected item is approved');
+            expect(screen.queryByTestId('signoff-approve-item')).not.toBeInTheDocument();
+            expect(queueButton()).toHaveTextContent('All 8 educator-approved ✓');
+            expect(statusPill()).toHaveAttribute('data-state', 'complete');
+            IDS.forEach((id) => expect(screen.getByTestId(`studio-signoff-pill-${id}`)).toHaveTextContent('Approved'));
+            fireEvent.keyDown(window, { key: 'Escape' });
+            expect(screen.queryByTestId('signoff-modal')).not.toBeInTheDocument();
+            expect(queueButton()).toHaveFocus();
+
+            // Export: a valid educator-approved pack of eight practice items under the sample's title, with no contact details or keys.
+            const parsed = await buildPack();
+            expect(parsed.valid).toBe(true);
+            expect(parsed.quarantined).toEqual([]);
+            expect(parsed.pack).toEqual(expect.objectContaining({ packId: 'the-kite-festival', title: 'The Kite Festival', titleZh: '风筝节', reviewerStatus: 'educator-approved' }));
+            expect(parsed.pack?.items.map((item) => item.id)).toEqual(IDS);
+            expect(parsed.pack?.items.every((item) => item.reviewerStatus === 'educator-approved' && item.assessmentRole === 'practice')).toBe(true);
+            expect(parsed.pack?.items.every((item) => item.interactionPayload?.kind)).toBe(true);
+            expect(buildJsonFromTextarea()).not.toMatch(/apiKey|studentName|emailAddress|schoolName|teacherName/);
+            expect(screen.getByTestId('studio-build-ready')).toHaveTextContent('Pack ready: 8 items');
+
+            // Share link: a draft is never a built-in chapter, so it travels as its own bundle and carries the approval.
+            expect(screen.getByTestId('pack-share-panel')).toHaveAttribute('data-encoding', 'custom');
+            const decoded = decodePackShareHash((screen.getByTestId('share-link-input') as HTMLInputElement).value);
+            expect(decoded.valid).toBe(true);
+            if (decoded.valid) {
+                expect(decoded.source).toBe('custom');
+                expect(decoded.pack.packId).toBe('the-kite-festival');
+                expect(decoded.pack.reviewerStatus).toBe('educator-approved');
+                expect(decoded.pack.items).toHaveLength(8);
+                expect(decoded.pack.items.every((item) => item.reviewerStatus === 'educator-approved')).toBe(true);
+            }
+
+            // Worksheet: the drafted Spot & Fix prints its bug in place, like every other Spot & Fix on paper.
+            fireEvent.click(screen.getByTestId('studio-print-worksheet'));
+            expect(screen.getByRole('dialog', { name: 'Printable Classroom Worksheet' })).toBeInTheDocument();
+            const sheetItem = screen.getByTestId(`worksheet-item-${FIRST}`);
+            // Like every Spot & Fix on paper: the stem keeps its blank and the sentence keeps its bug; the answer is only an option to circle.
+            expect(sheetItem).toHaveTextContent('___ (go)');
+            expect(sheetItem).toHaveTextContent('Last Saturday Maya and her brother Tom goed to the kite festival by the river.');
+            expect(sheetItem).toHaveTextContent('One word in the box is wrong. Circle it, then choose the best fix.');
+            fireEvent.click(screen.getByTestId('worksheet-close'));
+            expect(screen.queryByTestId('worksheet-modal')).not.toBeInTheDocument();
+
+            // Playtest launches the very pack that was signed off, under its own label.
+            fireEvent.click(screen.getByRole('button', { name: 'Play this pack' }));
+            expect(onLaunchSession).toHaveBeenCalledTimes(1);
+            expect(onLaunchSession).toHaveBeenCalledWith(expect.objectContaining({
+                packId: 'the-kite-festival',
+                reviewerStatus: 'educator-approved',
+                items: expect.arrayContaining(IDS.map((id) => expect.objectContaining({ id, reviewerStatus: 'educator-approved' })))
+            }));
+        });
+
+        test('generating a new draft or switching sources is a clean slate for toggles, edits, approvals, and the build, while the draft itself stays with its source', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+            fireEvent.click(screen.getByTestId('studio-source-passage'));
+            await generateFrom(0);
+
+            // Leave state behind on the first draft: a toggle (so 7 remain enabled), a saved edit, two approvals, and a build.
+            fireEvent.click(within(screen.getByTestId(`studio-item-${IDS[1]}`)).getByRole('checkbox'));
+            fireEvent.click(screen.getByTestId(`studio-edit-${FIRST}`));
+            fireEvent.change(screen.getByTestId(`studio-edit-hint-${FIRST}`), { target: { value: 'Find the word that tells you when it happened.' } });
+            fireEvent.click(screen.getByTestId(`studio-edit-save-${FIRST}`));
+            expect(screen.getByTestId(`studio-edited-${FIRST}`)).toBeInTheDocument();
+            fireEvent.click(queueButton());
+            fireEvent.click(screen.getByTestId('signoff-approve-item'));
+            fireEvent.click(screen.getByTestId('signoff-approve-item'));
+            fireEvent.keyDown(window, { key: 'Escape' });
+            expect(queueButton()).toHaveTextContent('Sign-Off: 2 / 7 approved');
+            fireEvent.click(screen.getByTestId('studio-download'));
+            await screen.findByTestId('studio-build-ready');
+
+            // A new draft from the other sample: every per-item state and the stale build go, and the fresh items are all enabled and unedited.
+            await generateFrom(1);
+            expect(screen.getByText('Items · 8 of 8 items selected')).toBeInTheDocument();
+            expect(screen.queryByTestId(/^studio-edited-/)).not.toBeInTheDocument();
+            expect(queueButton()).toHaveTextContent('Sign-Off: 0 / 8 approved');
+            expect(statusPill()).toHaveAttribute('data-state', 'pending');
+            expect(screen.queryByTestId('studio-build-ready')).not.toBeInTheDocument();
+            expect(screen.getByTestId('studio-title')).toHaveValue('Grandpa Lin’s Garden');
+            expect(screen.getByTestId('studio-title-zh')).toHaveValue('林爷爷的菜园');
+            expect(screen.queryByTestId(`studio-item-${FIRST}`)).not.toBeInTheDocument();
+            expect(screen.getByTestId('studio-item-passage-s4-past-found-spot-fix')).toHaveAttribute('data-enabled', 'true');
+
+            // Switching to the library clears the approvals like every source switch; the draft is still here on return.
+            fireEvent.click(queueButton());
+            fireEvent.click(screen.getByTestId('signoff-approve-item'));
+            fireEvent.keyDown(window, { key: 'Escape' });
+            expect(queueButton()).toHaveTextContent('Sign-Off: 1 / 8 approved');
+            fireEvent.click(screen.getByTestId('studio-source-golden'));
+            expect(screen.getByText(`Items · ${GOLDEN_UNIT_PACK_ITEM_COUNT} of ${GOLDEN_UNIT_PACK_ITEM_COUNT} items selected`)).toBeInTheDocument();
+            expect(queueButton()).toHaveTextContent(`Sign-Off: 0 / ${GOLDEN_UNIT_PACK_ITEM_COUNT} approved`);
+            expect(screen.queryByTestId('passage-draft-panel')).not.toBeInTheDocument();
+            expect(screen.queryByTestId(/^studio-item-passage-/)).not.toBeInTheDocument();
+            fireEvent.click(screen.getByTestId('studio-source-passage'));
+            expect(screen.getByText('Items · 8 of 8 items selected')).toBeInTheDocument();
+            expect(queueButton()).toHaveTextContent('Sign-Off: 0 / 8 approved');
+            expect(screen.getByTestId('passage-draft-input')).toHaveValue(SAMPLE_DRAFT_PASSAGES[1].text);
+            expect(screen.getByTestId('passage-draft-status')).toBeInTheDocument();
+        });
+
+        test('a failed draft empties the list with the engine’s reason and never enables an export or a sign-off', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+            fireEvent.click(screen.getByTestId('studio-source-passage'));
+            await generateFrom(0);
+            expect(screen.getByTestId('studio-download')).toBeEnabled();
+
+            // Blank passage: the panel explains, the list empties, and nothing downstream offers an empty pack.
+            fireEvent.change(screen.getByTestId('passage-draft-input'), { target: { value: '   ' } });
+            fireEvent.click(screen.getByTestId('generate-passage-draft'));
+            expect(screen.getByTestId('passage-draft-error')).toHaveAttribute('role', 'alert');
+            expect(screen.getByTestId('passage-draft-error')).toHaveTextContent('Paste an English passage first');
+            expect(await screen.findByTestId('studio-passage-empty')).toBeInTheDocument();
+            expect(within(itemList()).queryAllByRole('checkbox')).toHaveLength(0);
+            expect(screen.getByTestId('studio-download')).toBeDisabled();
+            expect(queueButton()).toBeDisabled();
+            expect(statusPill()).toHaveAttribute('data-state', 'empty');
+            // The title an earlier sample set is the teacher's to keep or change; a failed draft never rewrites it.
+            expect(screen.getByTestId('studio-title')).toHaveValue('The Kite Festival');
+        });
+
+        test('renders the passage source in Chinese inside a zh studio', async () => {
+            render(<EducatorPackStudio t={translations.zh as unknown as (typeof translations)['en']} language="zh" />);
+            await screen.findByTestId('studio-items');
+            expect(screen.getByTestId('studio-source-passage')).toHaveTextContent('段落草稿生成');
+            fireEvent.click(screen.getByTestId('studio-source-passage'));
+            expect(screen.getByRole('heading', { level: 3, name: '段落转课时包草稿助手' })).toBeInTheDocument();
+            expect(screen.getByTestId('studio-passage-empty')).toHaveTextContent('还没有草稿');
+
+            await generateFrom(1);
+            expect(screen.getByTestId('passage-draft-status')).toHaveTextContent('已生成 8 道练习草稿，覆盖 4 种题型——请在下方审核、编辑或签字确认。');
+            expect(within(itemList()).getAllByText('排雷修复')).toHaveLength(3);
+            expect(within(itemList()).getAllByText('寻证高亮')).toHaveLength(2);
+            expect(screen.getByTestId('studio-title-zh')).toHaveValue('林爷爷的菜园');
+            expect(queueButton()).toHaveTextContent('签字确认：0 / 8 已通过');
+            expect(screen.getByTestId('studio-signoff-pill-passage-s4-past-found-spot-fix')).toHaveTextContent('待审核');
+            expect(screen.getByTestId('passage-draft-current-count')).toHaveTextContent('下方列表中有 8 道草稿');
         });
     });
 });

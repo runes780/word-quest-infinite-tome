@@ -437,6 +437,7 @@ export const translations = {
             subtitle: "Assemble a reviewed lesson pack on this device. Nothing is uploaded, and the download never contains names, accounts, or keys.",
             sourceGolden: "Golden Storybook Pack",
             sourceReviews: "My approved questions",
+            sourcePassage: "Draft from Passage",
             starterChaptersLabel: "Built-in storybook chapters",
             playStarterPack: "Play this storybook pack",
             playBuiltPack: "Play this pack",
@@ -457,6 +458,7 @@ export const translations = {
             quarantined: "Skipped items (fix before sharing):",
             warnings: "Notes:",
             emptyReviews: "No approved questions yet. Approve generated questions in the review queue first.",
+            emptyPassage: "No drafts yet. Paste an English passage above and choose Generate Local Draft (Zero AI); practice drafts appear here for you to review, edit, and sign off.",
             privacyReminder: "Privacy reminder: pack files carry lesson content only. Never add student names, school IDs, or contact details.",
             loading: "Loading…",
             editItem: "Edit",
@@ -624,6 +626,32 @@ export const translations = {
                 stageLabels: { "day-1": "24h", "day-7": "7d" },
                 distanceLabels: { near: "near", far: "far" },
                 privacyNote: "Privacy: approvals are anonymous local workflow stamps (educator-approved). No teacher name, email, school, or device detail is stored or exported. Automated checks support — never replace — your classroom judgment."
+            },
+            passage: {
+                title: "Passage-to-Pack Draft Assistant",
+                badge: "Zero AI · On this device",
+                subtitle: "Turn an English passage into practice drafts with a fixed rule engine that runs on this device. The same passage always drafts the same items. Nothing is uploaded and no AI is used.",
+                inputLabel: "English passage",
+                privacyReminder: "Paste an original or public-domain English passage — never paste student names, emails, or phone numbers.",
+                samplesLabel: "Try a synthetic sample passage",
+                sampleButton: "Sample {number}: {title}",
+                generate: "Generate Local Draft (Zero AI)",
+                currentCount: "{count} drafts in the list below",
+                privacyWarningTitle: "Remove contact details before drafting",
+                privacyWarningBody: "This passage contains {reasons}. Never draft a student, parent, or guardian contact detail into lesson content: delete the email address or phone number, then generate.",
+                privacyReason: {
+                    email: "an email address",
+                    phone: "a phone number"
+                },
+                statusReady: "Generated {items} practice drafts across {mechanics} mechanics — review, edit, or sign off below.",
+                statusPrivacyNote: "Contact details were detected in the passage: check every draft before sharing it.",
+                errorTitle: "No drafts generated",
+                mechanics: {
+                    "spot-fix": "Spot & Fix",
+                    "evidence-highlight": "Evidence Highlight",
+                    "sentence-build": "Sentence Builder",
+                    "listen-first": "Listen First"
+                }
             }
         },
         classroom: {
@@ -1126,6 +1154,7 @@ export const translations = {
             subtitle: "在本机组装一份经过审核的课时包。不会上传任何内容，下载文件绝不含姓名、账号或密钥。",
             sourceGolden: "黄金故事包",
             sourceReviews: "我已审核的题目",
+            sourcePassage: "段落草稿生成",
             starterChaptersLabel: "内置故事章节",
             playStarterPack: "玩这个故事包",
             playBuiltPack: "玩这个包",
@@ -1146,6 +1175,7 @@ export const translations = {
             quarantined: "已跳过的题（分享前请修正）：",
             warnings: "备注：",
             emptyReviews: "还没有已审核的题目。请先在审核队列里通过生成的题目。",
+            emptyPassage: "还没有草稿。请在上方粘贴一段英文短文并选择“本地生成草稿（零 AI）”；练习草稿会出现在这里，供你审核、编辑和签字确认。",
             privacyReminder: "隐私提醒：包文件只包含课时内容，绝不要加入学生姓名、学校编号或联系方式。",
             loading: "加载中…",
             editItem: "编辑",
@@ -1313,6 +1343,32 @@ export const translations = {
                 stageLabels: { "day-1": "24 小时", "day-7": "7 天" },
                 distanceLabels: { near: "近距离", far: "远距离" },
                 privacyNote: "隐私说明：通过标记是匿名的本地工作流印章（educator-approved），不会保存或导出教师姓名、邮箱、学校或设备信息。自动检查只是辅助——绝不替代你的课堂判断。"
+            },
+            passage: {
+                title: "段落转课时包草稿助手",
+                badge: "零 AI · 本机运行",
+                subtitle: "用固定规则引擎在本机把一段英文短文变成练习草稿。同一段短文总是生成同样的题目。不上传任何内容，也不使用 AI。",
+                inputLabel: "英文短文",
+                privacyReminder: "请粘贴原创或公有领域的英文短文——绝不要粘贴学生姓名、电子邮箱或电话号码。",
+                samplesLabel: "试试合成的示例短文",
+                sampleButton: "示例 {number}：{title}",
+                generate: "本地生成草稿（零 AI）",
+                currentCount: "下方列表中有 {count} 道草稿",
+                privacyWarningTitle: "生成前请先删除联系方式",
+                privacyWarningBody: "这段短文包含{reasons}。绝不能把学生、家长或监护人的联系方式生成到课时内容里：请删除电子邮箱地址或电话号码后再生成。",
+                privacyReason: {
+                    email: "电子邮件地址",
+                    phone: "电话号码"
+                },
+                statusReady: "已生成 {items} 道练习草稿，覆盖 {mechanics} 种题型——请在下方审核、编辑或签字确认。",
+                statusPrivacyNote: "短文中检测到联系方式：分享前请逐题检查每道草稿。",
+                errorTitle: "未生成草稿",
+                mechanics: {
+                    "spot-fix": "排雷修复",
+                    "evidence-highlight": "寻证高亮",
+                    "sentence-build": "语块组句",
+                    "listen-first": "听音先行"
+                }
             }
         },
         classroom: {
