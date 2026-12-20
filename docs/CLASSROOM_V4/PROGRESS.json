@@ -3,7 +3,7 @@
   "branch": "feat/classroom-ecosystem-v4",
   "stackedOn": "feat/pedagogy-mastery-v3",
   "baselineCommit": "e6ee203",
-  "updatedAt": "2026-12-20T21:42:00+08:00",
+  "updatedAt": "2026-12-20T22:47:00+08:00",
   "tasks": [
     {
       "id": "R01",
@@ -41,16 +41,17 @@
       "id": "R05",
       "wave": "W2",
       "title": "Curriculum ladder Chapters 5 & 6 (Bridge Track) + StorybookShelf track filters",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Delegating to GLM-5.4."
+      "status": "done",
+      "commit": "079f33d",
+      "notes": "Authored Bridge Track Ch 5 (Cloudbridge Weather Station, 20 items) & Ch 6 (Archive of Forgotten Letters, 20 items) with 10 new illustrated story pages & 10 palette-only SVG scenes (6 chapters / 124 reviewed items / 30 story pages; all 124 pass blocking + advisory sign-off checks), added All/Foundations/Bridge track filters on StorybookShelf, synced all tests & specs. Full Jest 153 suites / 2461 tests + test:sim 74 + lint 0/0 + build green."
     },
     {
       "id": "R06",
       "wave": "W2",
       "title": "Deterministic zero-key Passage-to-Pack Draft Assistant inside Educator Studio",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     },
     {
       "id": "R07",
