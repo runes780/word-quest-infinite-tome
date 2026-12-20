@@ -86,10 +86,12 @@ import {
     reviewCachedQuestion,
     type EducatorReviewDecision
 } from '@/lib/data/contentReview';
-import { AdultThreeQuestionsCard, type NextStepRecommendation } from './educator/AdultThreeQuestionsCard';
+import { AdultThreeQuestionsCard, loadRecentLearningEvents, type NextStepRecommendation } from './educator/AdultThreeQuestionsCard';
+import { LongitudinalDigestCard, shareInFlight } from './educator/LongitudinalDigestCard';
 import { EducatorPackStudio } from './educator/EducatorPackStudio';
 import { ClassroomSummaryPanel } from './educator/ClassroomSummaryPanel';
 import { getControlledPracticeItems } from '@/lib/data/controlledContentPack';
+import { getActiveSeatId, getSeatProfile } from '@/lib/offline/seatProfiles';
 import {
     aiLatencyDetail,
     aiLatencyValue,
@@ -221,6 +223,11 @@ export function ParentDashboard() {
     const [exportGeneratedAt, setExportGeneratedAt] = useState(() => Date.now());
     // Educator workspace tabs (T13). Overview is the default and keeps every existing section mounted.
     const [educatorTab, setEducatorTab] = useState<EducatorTab>('overview');
+    // Classroom Ecosystem V4 / R07: the Adult Three Questions card and the Longitudinal Digest card both read the
+    // same recent local events on mount. One shared in-flight loader keeps that to a single IndexedDB read per open.
+    const sharedLoadLearningEvents = useMemo(() => shareInFlight(loadRecentLearningEvents), []);
+    // Anonymous seat label only (fixed catalog, never a name) for the printable Family Learning Note.
+    const seatLabel = useMemo(() => getSeatProfile(getActiveSeatId()).label[language], [language]);
 
     const handleLaunchAdultStep = useCallback((step: NextStepRecommendation) => {
         if (!step.objectiveId) return;
@@ -850,9 +857,18 @@ export function ParentDashboard() {
                                     <AdultThreeQuestionsCard
                                         t={t}
                                         language={language}
+                                        loadEvents={sharedLoadLearningEvents}
                                         masteryRows={objectiveMasterySnapshot?.byObjective}
                                         onLaunchStep={handleLaunchAdultStep}
                                         onExportReceipt={() => setEducatorTab('classroom')}
+                                    />
+                                    {/* V4 / R07: four-week trajectory + printable Family Learning Note, right under the three questions. */}
+                                    <LongitudinalDigestCard
+                                        t={t}
+                                        language={language}
+                                        loadEvents={sharedLoadLearningEvents}
+                                        seatLabel={seatLabel}
+                                        onNoteExported={() => { void logGuardianDashboardEvent('report_export'); }}
                                     />
 
                                     <section

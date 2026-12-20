@@ -715,6 +715,34 @@ export const translations = {
             exportReceipt: "Export the anonymous receipt",
             loading: "Reading local evidence…",
             evidenceNote: "Dashboard metrics are supporting evidence, not a final judgement of the learner."
+        },
+        longitudinal: {
+            title: "4-Week Learning Rhythm",
+            subtitle: "How practice habits moved over the last four weeks: independent recall, Memory Echoes, and which Gremlins quieted down. Counts only, from this device.",
+            loading: "Reading local evidence…",
+            tableCaption: "Four-week learning rhythm: attempts, independent share, Memory Echoes and repairs per week",
+            tableLabel: "Four-week rhythm table (scrolls)",
+            columns: { week: "Week", attempts: "Attempts", independent: "Independent share", day1: "24h echo", day7: "7d echo", repairs: "Repairs" },
+            weeks: { 1: "Week 1", 2: "Week 2", 3: "Week 3", 4: "Week 4" },
+            mostRecent: "most recent",
+            oldest: "oldest",
+            hiddenShare: "hidden (fewer than 3 attempts)",
+            gremlinsTitle: "Gremlin Timeline",
+            gremlinsHint: "Slips in weeks 1–2 → weeks 3–4. Fewer slips can also simply mean fewer attempts.",
+            gremlinsEmpty: "No slips recorded in these four weeks.",
+            gremlinSlips: "{earlier} → {recent} slips",
+            emptyTitle: "No practice in the last 4 weeks yet",
+            emptyBody: "Finish a few practice questions and the rhythm will appear here. No bars or percentages are shown until there is real evidence.",
+            printNote: "Preview & Print Family Learning Note",
+            evidenceNote: "Independent share means answers given without clues or tools, whatever the outcome. Echoes show correct/attempts. Dashboard metrics are supporting evidence, not a final judgement of the learner.",
+            note: {
+                dialogTitle: "Family Learning Note",
+                dialogSubtitle: "A calm, one-page summary of the last four weeks. Preview it here, then print or save it as a PDF. It never contains a student name, question text, or letter marks.",
+                scrollLabel: "Family Learning Note preview (scrolls)",
+                print: "Print 1-Page Note",
+                close: "Close",
+                privacyNote: "Privacy: the note carries week-level counts only. The controls on this screen are never printed."
+            }
         }
     },
     zh: {
@@ -1432,6 +1460,34 @@ export const translations = {
             exportReceipt: "导出匿名回执",
             loading: "正在读取本地证据…",
             evidenceNote: "面板指标只是辅助证据，不是对学习者的最终评判。"
+        },
+        longitudinal: {
+            title: "四周学习节奏",
+            subtitle: "最近四周练习习惯的变化：独立提取、记忆回声，以及哪些捣蛋鬼安静了下来。只看计数，来自本机。",
+            loading: "正在读取本地证据…",
+            tableCaption: "四周学习节奏：每周的作答、独立比例、记忆回声与修复",
+            tableLabel: "四周节奏表（可滚动）",
+            columns: { week: "周次", attempts: "作答", independent: "独立比例", day1: "24 小时回声", day7: "7 天回声", repairs: "修复" },
+            weeks: { 1: "第 1 周", 2: "第 2 周", 3: "第 3 周", 4: "第 4 周" },
+            mostRecent: "最近",
+            oldest: "最早",
+            hiddenShare: "已隐藏（作答少于 3 次）",
+            gremlinsTitle: "捣蛋鬼时间线",
+            gremlinsHint: "失误数：第 1–2 周 → 第 3–4 周。失误变少也可能只是作答变少。",
+            gremlinsEmpty: "这四周没有记录到失误。",
+            gremlinSlips: "失误 {earlier} → {recent}",
+            emptyTitle: "最近 4 周还没有练习",
+            emptyBody: "完成几道练习题后，节奏就会出现在这里。在有真实证据之前，不会显示任何进度条或百分比。",
+            printNote: "预览并打印家庭学习单",
+            evidenceNote: "独立比例指不依赖线索或工具的作答，不论对错。回声显示为 答对/作答。面板指标只是辅助证据，不是对学习者的最终评判。",
+            note: {
+                dialogTitle: "家庭学习单",
+                dialogSubtitle: "一份平静的一页纸四周摘要。先在这里预览，再打印或保存为 PDF。它绝不包含学生姓名、题目文本或等级标记。",
+                scrollLabel: "家庭学习单预览（可滚动）",
+                print: "打印一页学习单",
+                close: "关闭",
+                privacyNote: "隐私：学习单只包含按周统计的计数。本页的控件不会被打印。"
+            }
         }
     }
 };
