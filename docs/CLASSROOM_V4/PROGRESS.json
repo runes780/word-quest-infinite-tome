@@ -3,7 +3,7 @@
   "branch": "feat/classroom-ecosystem-v4",
   "stackedOn": "feat/pedagogy-mastery-v3",
   "baselineCommit": "e6ee203",
-  "updatedAt": "2026-12-21T09:47:00+08:00",
+  "updatedAt": "2026-12-21T13:50:00+08:00",
   "tasks": [
     {
       "id": "R01",
@@ -80,10 +80,10 @@
     {
       "id": "R10",
       "wave": "W4",
-      "title": "V4 Playwright E2E flows, privacy audit, docs sync & final 6-command release gate",
-      "status": "paused_quota",
-      "commit": null,
-      "notes": "GLM-5.4 hit 5h rate limit (429 code 1308, resets 2026-12-21 12:02:51 +08:00). Preserved working-tree files: tests/browser/classroom-ecosystem-v4.spec.ts + real WCAG/axe fixes in SettingsModal, SeatSwitcher, DashboardWidgets, ParentDashboard (1 remaining WCAG 2.5.3 Launch button aria-label caught by its own new test). Remaining: finish that WCAG 2.5.3 fix, pass all 5 V4 E2E flows + docs sync + 7-command release gate, seal V4 10/10, and begin Stage C V5 (feat/open-pedagogy-v5, S01-S06). Auto-resume scheduled for 2026-12-21T12:05:00+08:00."
+      "title": "V4 Playwright E2E flows, privacy audit, docs sync & final 7-command release gate",
+      "status": "done",
+      "commit": "1098967",
+      "notes": "Added tests/browser/classroom-ecosystem-v4.spec.ts (5 flows, 390px, zero AI, full-page light & dark axe), fixed dark-island @theme color-alias inheritance (128 AA nodes + invisible 1:1 headings), fixed WCAG 2.5.3 RecommendationRow/KpiCard/SidebarItem + STATUS_INK contrast + dashboardToneContrast.test.ts, synced all docs. Final 7-command gate: lint 0/0, jest 162 suites / 2681 tests, eval 5, sim 74, simulate:cohort PASS 300/300, build 0 warnings, e2e 25/25 passed."
     }
   ]
 }
