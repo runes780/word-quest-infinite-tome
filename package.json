@@ -33,6 +33,7 @@
     "test:sim": "node ./node_modules/jest/bin/jest.js --runInBand src/lib/data/learningRunSimulation.test.ts",
     "simulate:cohort": "node --import ./scripts/lib/register-ts-loader.mjs ./scripts/simulate-cohort.mjs",
     "validate:pack": "node --import ./scripts/lib/register-ts-loader.mjs ./scripts/validate-pack.mjs",
+    "audit:budgets": "node --import ./scripts/lib/register-ts-loader.mjs ./scripts/audit-budgets.mjs",
     "test:e2e": "node ./node_modules/playwright/cli.js test"
   },
   "dependencies": {
