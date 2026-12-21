@@ -3,7 +3,7 @@
   "branch": "feat/classroom-ecosystem-v4",
   "stackedOn": "feat/pedagogy-mastery-v3",
   "baselineCommit": "e6ee203",
-  "updatedAt": "2026-12-21T07:59:00+08:00",
+  "updatedAt": "2026-12-21T08:47:00+08:00",
   "tasks": [
     {
       "id": "R01",
@@ -65,16 +65,17 @@
       "id": "R08",
       "wave": "W3",
       "title": "Universal accessibility, Reading Comfort mode, keyboard shortcuts & Tailwind dark fix",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Delegating to GLM-5.4."
+      "status": "done",
+      "commit": "d96eac8",
+      "notes": "Added Tailwind v4 class-based @custom-variant dark excluding [data-light-surface='true'] (resetting light tokens on Guardian Dashboard & /project), Reading Comfort mode (settingsStore + globals.css + SettingsModal switch), and guarded keyboard shortcuts across all 4 authentic mechanics. Full Jest 159 suites / 2626 tests + lint 0/0 + build + 16/16 Playwright axe green."
     },
     {
       "id": "R09",
       "wave": "W4",
       "title": "IRB-ready anonymous cohort export allowlist & synthetic calibration CLI",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     },
     {
       "id": "R10",
