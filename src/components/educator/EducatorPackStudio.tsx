@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { BookOpenText, Bug, ClipboardCheck, Download, Ear, EyeOff, FileCheck2, Pencil, Printer, Puzzle, Search, ShieldCheck, Wrench } from 'lucide-react';
+import { BookOpenText, Bug, ClipboardCheck, Download, Ear, EyeOff, FileCheck2, FileSpreadsheet, Pencil, Printer, Puzzle, Search, ShieldCheck, Wrench } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { translations } from '@/lib/translations';
 import {
@@ -21,12 +21,14 @@ import { getStoryChapterForPack } from '@/lib/data/storyChapter';
 import { applyStudioItemDraft, buildPrintableWorksheet, type PrintableWorksheet, type StudioItemDraft } from '@/lib/data/printableWorksheet';
 import { buildPackShareLink } from '@/lib/data/packShareBundle';
 import type { PassageDraftResult } from '@/lib/data/passagePackDrafter';
+import type { PackInteropImportResult } from '@/lib/data/packInterop';
 import { StudioItemEditor } from './StudioItemEditor';
 import { PrintableWorksheetModal } from './PrintableWorksheetModal';
 import { PackSharePanel } from './PackSharePanel';
 import { StudioCoverageMatrix } from './StudioCoverageMatrix';
 import { EducatorSignOffModal } from './EducatorSignOffModal';
 import { PassageDraftPanel } from './PassageDraftPanel';
+import { PackInteropPanel } from './PackInteropPanel';
 import { getContentReviewQueue, isMeasurementApproved } from '@/lib/data/contentReview';
 import { gremlinForObjective, gremlinName, type GremlinProfile } from '@/lib/data/gremlins';
 import { objectiveTitle } from '@/lib/data/learningObjectives';
@@ -38,14 +40,17 @@ import type { CachedQuestion } from '@/db/db';
  * unchanged. `'reviews'` is the educator's own approved questions. `'passage'` (Classroom Ecosystem V4 /
  * R06) is the zero-AI Passage-to-Pack draft assistant: practice items a deterministic rule engine drafts
  * from a pasted passage, lifted into the same list so they are edited, signed off, shared, printed, and
- * exported exactly like any other source.
+ * exported exactly like any other source. `'imported'` (Open Pedagogy V5 / S02) is the safe CSV / Anki TSV
+ * interop: rows a teacher brings in from a spreadsheet or a deck, forced to practice · educator-edited and
+ * validated exactly like a `.wqpack.json` pack, lifted into that same list for the same downstream flows.
  */
-type PackSource = 'golden' | 'reviews' | 'passage';
+type PackSource = 'golden' | 'reviews' | 'passage' | 'imported';
 
 const SOURCE_ICON: Record<PackSource, typeof FileCheck2> = {
     golden: FileCheck2,
     reviews: ShieldCheck,
-    passage: BookOpenText
+    passage: BookOpenText,
+    imported: FileSpreadsheet
 };
 
 interface EducatorPackStudioProps {
@@ -168,6 +173,13 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
     const [draftItems, setDraftItems] = useState<StudioItem[]>([]);
     const [draftPassage, setDraftPassage] = useState('');
     const [draftResult, setDraftResult] = useState<PassageDraftResult | null>(null);
+    // CSV / Anki interop (V5 / S02): the text and the last verdict live in studio memory only, exactly like the
+    // passage drafter's, and the imported items are the `'imported'` source's list, keyed `imported-<id>` so they
+    // never collide with chapter, review, or draft keys. A successful import replaces them wholesale (with every
+    // toggle, edit, approval, and build); a refused import keeps the previous list and only shows its reason.
+    const [importedItems, setImportedItems] = useState<StudioItem[]>([]);
+    const [importText, setImportText] = useState('');
+    const [importResult, setImportResult] = useState<PackInteropImportResult | null>(null);
     const [build, setBuild] = useState<BuildResult | null>(null);
     // Educator edits (P13), keyed by `StudioItem.key` so chapters and review items never collide; cleared with the chapter.
     const [itemEdits, setItemEdits] = useState<Record<string, UnitPackItem>>({});
@@ -214,7 +226,7 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
         () => starterPack.items.map((item) => ({ key: `starter-${starterPack.packId}-${item.id}`, item })),
         [starterPack]
     );
-    const baseItems = source === 'golden' ? starterItems : source === 'reviews' ? reviewItems : draftItems;
+    const baseItems = source === 'golden' ? starterItems : source === 'reviews' ? reviewItems : source === 'passage' ? draftItems : importedItems;
     // Every downstream consumer (export, playtest, worksheet) sees the educator's saved edits.
     const activeItems = useMemo<StudioItem[]>(
         () => baseItems.map((entry) => {
@@ -298,6 +310,34 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
         if (suggestedTitle) {
             setTitle(suggestedTitle);
             setTitleZh(suggestedTitleZh ?? '');
+        }
+    };
+
+    /**
+     * The interop panel's hand-off (V5 / S02): a successful import's items become the `'imported'` source's list exactly as
+     * returned (already forced to practice · educator-edited, validator-normalised, and sign-off-audited), and it is a
+     * clean slate — every toggle, edit, approval, open editor, and stale build from before goes. A refused import
+     * (privacy block, validation failure) carries no items, so the previous imported list stays and the panel shows
+     * the reason; the teacher never loses a working selection to a typo in a file. While the textarea holds the
+     * synthetic sample or a chosen file verbatim, the sample's bilingual title or the file name names the pack; a
+     * pasted import on a still-untouched built-in chapter title gets a plain "Imported Pack" instead of the chapter's.
+     */
+    const handleImportReady = (result: PackInteropImportResult, suggestedTitle?: string, suggestedTitleZh?: string) => {
+        setImportResult(result);
+        if (!result.ok) return;
+        setImportedItems(result.items.map((item) => ({ key: `imported-${item.id}`, item })));
+        setDisabledKeys(new Set());
+        setItemEdits({});
+        setEditingKey(null);
+        setApprovedKeys(new Set());
+        setSignOffOpen(false);
+        setBuild(null);
+        if (suggestedTitle) {
+            setTitle(suggestedTitle);
+            setTitleZh(suggestedTitleZh ?? '');
+        } else if (STARTER_UNIT_PACKS.some((meta) => meta.pack.title === title.trim())) {
+            setTitle(copy.importedDefaultTitle);
+            setTitleZh('');
         }
     };
 
@@ -486,7 +526,8 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                 {([
                     ['golden', copy.sourceGolden],
                     ['reviews', copy.sourceReviews],
-                    ['passage', copy.sourcePassage]
+                    ['passage', copy.sourcePassage],
+                    ['imported', copy.sourceImported]
                 ] as const).map(([value, label]) => {
                     const SourceIcon = SOURCE_ICON[value];
                     return (
@@ -571,6 +612,23 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                 </label>
             </div>
 
+            {/* CSV & Anki interop (V5 / S02): the export strip is always here for the current selection; the import card belongs to the
+                `'imported'` source and sits above the item list it feeds, so imported rows land in the very same list for editing, sign-off,
+                sharing, printing, and export. */}
+            <PackInteropPanel
+                t={t}
+                language={language}
+                exportItems={exportItems}
+                title={title.trim() || 'Untitled pack'}
+                packId={coveragePackId}
+                importText={importText}
+                onImportTextChange={setImportText}
+                result={importResult}
+                onImportReady={handleImportReady}
+                importActive={source === 'imported'}
+                currentCount={importedItems.length}
+            />
+
             {/* Passage-to-Pack Draft Assistant (V4 / R06): the zero-AI drafter sits above the item list it feeds, so the
                 drafts it hands over land in the very same list for editing, sign-off, sharing, printing, and export. */}
             {source === 'passage' && (
@@ -603,6 +661,7 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
             {source === 'reviews' && reviewsStatus === 'ready' && reviewItems.length === 0 && <p className="text-sm text-slate-600">{copy.emptyReviews}</p>}
             {source === 'reviews' && reviewsStatus === 'error' && <p className="text-sm text-slate-600" role="alert">{copy.emptyReviews}</p>}
             {source === 'passage' && draftItems.length === 0 && <p className="text-sm text-slate-600 dark:text-foreground/80" data-testid="studio-passage-empty">{copy.emptyPassage}</p>}
+            {source === 'imported' && importedItems.length === 0 && <p className="text-sm text-slate-600 dark:text-foreground/80" data-testid="studio-import-empty">{copy.emptyImported}</p>}
 
             <ul className="grid gap-2" data-testid="studio-items">
                 {activeItems.map((entry) => {

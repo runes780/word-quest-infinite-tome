@@ -369,3 +369,37 @@ Three items — the minimum — covering a standard choice item with coaching, a
   ]
 }
 ```
+
+## 15. CSV & Anki TSV interop (Educator Pack Studio · Open Pedagogy V5 / S02)
+
+Any studio selection exports to a spreadsheet or an Anki deck, and an external CSV or Anki TSV imports back into the studio for editing, sign-off, printing, `#wqpack=` sharing and `.wqpack.json` download. Pure, zero-AI, zero-network engine: `src/lib/data/packInterop.ts`.
+
+**CSV** — RFC 4180 (quoted fields, `""` escapes, embedded newlines, CRLF or LF, optional UTF-8 BOM). The header is matched case-insensitively and trimmed (`Learning Objective ID` → `learningObjectiveId`). Columns, in this order:
+
+```
+id,type,learningObjectiveId,question,optionA,optionB,optionC,optionD,correctAnswer,hint,explanation,difficulty,questionMode,skillTag
+```
+
+`hint` and `skillTag` are optional columns; every other column is required. Unknown columns are ignored, except a column that claims `assessmentRole`, `reviewerStatus`, `transferDistance`, `probeStage`, `supportLevel` or `attemptKind` (ignored with a warning) or one named like contact details or a secret (`email`, `phone`, `studentName`, `apiKey`… — the file is refused).
+
+**Anki TSV** — Anki 2.1.54+ native directives, one RFC-quoted card per line, plain text only:
+
+```
+#separator:tab
+#html:false
+#columns:Front	Back	Tags
+"<stem>\nA) …\nB) …\nC) …\nD) …\nHint: …"	"Answer: <correctAnswer>\nExplanation: <explanation>"	word-quest objective::<id> type::<type> difficulty::<difficulty>
+```
+
+A tab-separated table headed by the CSV columns above imports as well. Cards carry no `id`, `skillTag` or `questionMode`, so those are regenerated on import (`anki-<stem-slug>`, `<objective>:pack`, `choice`).
+
+**Guardrails on import (non-negotiable):**
+
+| Rule | Behaviour |
+|---|---|
+| Never auto-promote | every row becomes `assessmentRole: practice`, `transferDistance: same-context`, `attemptKind: practice`, `reviewerStatus: educator-edited`, `supportLevel: 1` — whatever the file claims; a claim is ignored with a bilingual warning |
+| Zero-PII privacy block | `detectPassagePrivacyWarning` on `question`, the four options, `correctAnswer`, `hint`, `explanation`, `skillTag`; **one** e-mail or phone number refuses the whole import (`ok: false`, `items: []`) naming the row, column and match |
+| Canonical validation | `validateUnitPack` (unknown objective, duplicate id, answer-key mismatch, answer-leaking stem, length bounds) **and** the blocking `inspectStudioItemForSignOff` audits (stem leak, hint leak); rejected rows are listed with a bilingual reason, advisories (no bilingual coaching yet) are counted |
+| Bounds | ≤ 1,000,000 characters, 3–60 rows |
+
+**On export:** every cell that starts with `=`, `+`, `-`, `@` (after optional spaces) or with a tab / CR gets a `'` prefix (OWASP spreadsheet-formula neutralisation), and import reverses exactly that prefix, so a Word-Quest export round-trips byte-for-byte through both formats. Exports carry curriculum items only — never a status, a measurement role, or any student data. A synthetic 4-item sample (`SYNTHETIC_SAMPLE_CSV`) is built into the studio for a one-click trial.

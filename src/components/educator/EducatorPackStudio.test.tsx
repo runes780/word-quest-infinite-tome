@@ -18,6 +18,7 @@ import {
 import { parseUnitPackJson } from '@/lib/data/unitPack';
 import { decodePackShareHash } from '@/lib/data/packShareBundle';
 import { SAMPLE_DRAFT_PASSAGES, draftItemsFromPassage } from '@/lib/data/passagePackDrafter';
+import { PACK_CSV_COLUMNS, SYNTHETIC_SAMPLE_CSV, SYNTHETIC_SAMPLE_ITEMS, ankiCardItemId, exportPackToAnkiTsv, exportPackToCsv } from '@/lib/data/packInterop';
 import type { CachedQuestion, ContentReviewRecord } from '@/db/db';
 
 const mockGetContentReviewQueue = jest.fn();
@@ -1690,6 +1691,345 @@ describe('EducatorPackStudio', () => {
             expect(queueButton()).toHaveTextContent('签字确认：0 / 8 已通过');
             expect(screen.getByTestId('studio-signoff-pill-passage-s4-past-found-spot-fix')).toHaveTextContent('待审核');
             expect(screen.getByTestId('passage-draft-current-count')).toHaveTextContent('下方列表中有 8 道草稿');
+        });
+    });
+
+    describe('Import CSV / Anki interop (V5 / S02)', () => {
+        const IDS = SYNTHETIC_SAMPLE_ITEMS.map((item) => item.id);
+        const FIRST = IDS[0];
+        const itemList = () => screen.getByTestId('studio-items');
+        const queueButton = () => screen.getByTestId('open-signoff-queue');
+        const statusPill = () => screen.getByTestId('studio-signoff-status');
+        const importInput = () => screen.getByTestId('interop-import-input') as HTMLTextAreaElement;
+        const lf = (text: string): string => text.replace(/\r\n/g, '\n');
+        const buildPack = async () => {
+            fireEvent.click(screen.getByTestId('studio-download'));
+            await screen.findByTestId('studio-build-ready');
+            return parseUnitPackJson(buildJsonFromTextarea());
+        };
+        const openImportSource = async () => {
+            fireEvent.click(screen.getByTestId('studio-source-imported'));
+            expect(screen.getByTestId('interop-import-card')).toBeInTheDocument();
+        };
+        const importSample = async () => {
+            fireEvent.click(screen.getByTestId('interop-load-sample'));
+            fireEvent.click(screen.getByTestId('interop-import-submit'));
+            await waitFor(() => expect(within(itemList()).getAllByRole('checkbox')).toHaveLength(4));
+        };
+        /** jsdom ships no `fetch`; a spy that rejects records any network attempt and makes it fail loudly. */
+        const installFetchSpy = () => {
+            const fetchSpy = jest.fn(() => Promise.reject(new Error('the interop must never touch the network')));
+            (global as { fetch?: unknown }).fetch = fetchSpy;
+            return fetchSpy;
+        };
+        /** A CSV with the canonical header and the given rows, each cell RFC-quoted. */
+        const csvWith = (rows: readonly (readonly string[])[], header: readonly string[] = PACK_CSV_COLUMNS): string => {
+            const cell = (value: string): string => (/[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
+            return `${[header, ...rows].map((row) => row.map(cell).join(',')).join('\r\n')}\r\n`;
+        };
+        const sampleRows = SYNTHETIC_SAMPLE_ITEMS.map((item) => [item.id, item.type, item.learningObjectiveId, item.question, ...item.options, item.correctAnswer, item.hint ?? '', item.explanation, item.difficulty, item.questionMode, item.skillTag ?? '']);
+
+        beforeEach(() => {
+            (global as { fetch?: unknown }).fetch = undefined;
+        });
+
+        test('offers a 44px “Import CSV / Anki” source beside the other three, an always-on export strip, and an honest empty list until an import', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+
+            // Four sources, one kind of 44px toggle, the original three ids intact.
+            ['golden', 'reviews', 'passage', 'imported'].forEach((value) => expect(screen.getByTestId(`studio-source-${value}`)).toHaveClass('min-h-[44px]'));
+            expect(screen.getByTestId('studio-source-imported')).toHaveTextContent('Import CSV / Anki');
+            expect(screen.getByTestId('studio-source-imported')).toHaveAttribute('aria-pressed', 'false');
+
+            // The export strip is on every source and marked export-private; the import card belongs to the imported source only.
+            const panel = screen.getByTestId('pack-interop-panel');
+            expect(panel).toHaveAttribute('data-export-private', 'true');
+            expect(panel.compareDocumentPosition(itemList()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            expect(screen.queryByTestId('interop-import-card')).not.toBeInTheDocument();
+            expect(screen.getByTestId('interop-export-csv')).toBeEnabled();
+            expect(screen.getByTestId('interop-export-anki')).toBeEnabled();
+            expect(screen.getByTestId('interop-export-csv')).toHaveClass('min-h-[44px]');
+            expect(screen.getByTestId('interop-export-anki')).toHaveClass('min-h-[44px]');
+            expect(screen.queryByTestId('interop-export-too-few')).not.toBeInTheDocument();
+            expect(screen.getByTestId('interop-export-privacy')).toHaveTextContent(/never student records, names, or contact details/);
+            expect(screen.getAllByTestId(/^studio-item-/)).toHaveLength(GOLDEN_UNIT_PACK_ITEM_COUNT);
+
+            await openImportSource();
+            expect(screen.getByTestId('studio-source-imported')).toHaveAttribute('aria-pressed', 'true');
+            expect(screen.getByTestId('studio-source-golden')).toHaveAttribute('aria-pressed', 'false');
+            expect(screen.queryByTestId('studio-starter-chapters')).not.toBeInTheDocument();
+            expect(screen.queryByTestId('passage-draft-panel')).not.toBeInTheDocument();
+            expect(screen.getByRole('heading', { level: 3, name: 'Import CSV / Anki TSV' })).toBeInTheDocument();
+            expect(screen.getByTestId('studio-import-empty')).toHaveTextContent(/Paste CSV or Anki TSV text above/);
+            expect(within(itemList()).queryAllByRole('checkbox')).toHaveLength(0);
+            expect(screen.getByText('Items · 0 of 0 items selected')).toBeInTheDocument();
+            expect(screen.getByTestId('studio-download')).toBeDisabled();
+            expect(screen.getByTestId('studio-print-worksheet')).toBeDisabled();
+            expect(queueButton()).toBeDisabled();
+            expect(statusPill()).toHaveAttribute('data-state', 'empty');
+            expect(screen.getByTestId('pack-share-panel')).toHaveAttribute('data-encoding', 'none');
+            expect(screen.getByTestId('interop-import-submit')).toBeDisabled();
+            expect(screen.queryByTestId('interop-import-error')).not.toBeInTheDocument();
+            expect(screen.queryByTestId('interop-import-status')).not.toBeInTheDocument();
+        });
+
+        test('imports the synthetic sample CSV with zero AI or network calls, and every row lands as practice · educator-edited with nothing approved', async () => {
+            const fetchSpy = installFetchSpy();
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+            await openImportSource();
+
+            fireEvent.click(screen.getByTestId('interop-load-sample'));
+            expect(lf(importInput().value)).toBe(lf(SYNTHETIC_SAMPLE_CSV));
+            expect(screen.getByTestId('interop-load-sample')).toHaveAttribute('aria-pressed', 'true');
+            fireEvent.click(screen.getByTestId('interop-import-submit'));
+            await waitFor(() => expect(within(itemList()).getAllByRole('checkbox')).toHaveLength(4));
+            expect(fetchSpy).not.toHaveBeenCalled();
+            expect(screen.getByTestId('interop-import-status')).toHaveAttribute('role', 'status');
+            expect(screen.getByTestId('interop-import-status')).toHaveAttribute('data-format', 'csv');
+            expect(screen.getByTestId('interop-import-status')).toHaveTextContent('Imported 4 items from CSV.');
+            expect(screen.queryByTestId('studio-import-empty')).not.toBeInTheDocument();
+            // The sample's bilingual title names the pack.
+            expect(screen.getByTestId('studio-title')).toHaveValue('Synthetic CSV Sample Pack');
+            expect(screen.getByTestId('studio-title-zh')).toHaveValue('合成 CSV 示例包');
+
+            // Four honest rows in the exact list: practice, educator-edited, nothing auto-approved.
+            expect(screen.getByText('Items · 4 of 4 items selected')).toBeInTheDocument();
+            const row = screen.getByTestId(`studio-item-${FIRST}`);
+            expect(row).toHaveAttribute('data-enabled', 'true');
+            expect(row).toHaveAttribute('data-edited', 'false');
+            expect(row).toHaveTextContent('practice · educator-edited');
+            expect(screen.getByTestId(`studio-signoff-pill-${FIRST}`)).toHaveAttribute('data-state', 'pending');
+            expect(screen.getAllByTestId(/^studio-signoff-pill-/)).toHaveLength(4);
+            expect(screen.getAllByTestId(/^studio-gremlin-/)).toHaveLength(4);
+            expect(screen.getAllByTestId(/^studio-item-/)).toHaveLength(4);
+            expect(within(itemList()).getAllByText('Standard choice')).toHaveLength(4);
+            expect(queueButton()).toHaveTextContent('Sign-Off: 0 / 4 approved');
+            expect(statusPill()).toHaveAttribute('data-state', 'pending');
+            expect(screen.getByTestId('studio-download')).toBeEnabled();
+            expect(screen.getByTestId('studio-print-worksheet')).toBeEnabled();
+            expect(screen.getByTestId('interop-import-current-count')).toHaveTextContent('4 imported items in the list below');
+            expect(screen.getByTestId('interop-export-csv')).toBeEnabled();
+            expect(screen.queryByTestId('interop-import-error')).not.toBeInTheDocument();
+
+            // The inline editor opens on an imported item like any other, with its live leak guard.
+            fireEvent.click(screen.getByTestId(`studio-edit-${FIRST}`));
+            expect(screen.getByTestId(`studio-edit-stem-${FIRST}`)).toHaveValue(SYNTHETIC_SAMPLE_ITEMS[0].question);
+            expect(screen.getByTestId(`studio-edit-status-${FIRST}`)).toHaveValue('educator-edited');
+            fireEvent.click(screen.getByTestId(`studio-edit-cancel-${FIRST}`));
+            expect(fetchSpy).not.toHaveBeenCalled();
+        });
+
+        test('imports a pasted Anki TSV deck by auto-detection, regenerating ids but keeping every stem, key and objective', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+            await openImportSource();
+            const { tsv } = exportPackToAnkiTsv({ packId: 'any', title: 'Any', items: [...SYNTHETIC_SAMPLE_ITEMS] });
+            fireEvent.change(importInput(), { target: { value: tsv } });
+            fireEvent.click(screen.getByTestId('interop-import-submit'));
+            await waitFor(() => expect(within(itemList()).getAllByRole('checkbox')).toHaveLength(4));
+            expect(screen.getByTestId('interop-import-status')).toHaveAttribute('data-format', 'anki-tsv');
+            expect(screen.getByTestId('interop-import-status')).toHaveTextContent('Imported 4 items from Anki TSV.');
+            const imported = within(itemList()).getAllByTestId(/^studio-item-anki-/);
+            expect(imported).toHaveLength(4);
+            expect(imported.every((row) => row.textContent?.includes('practice · educator-edited'))).toBe(true);
+            expect(screen.getByTestId(`studio-item-${ankiCardItemId(SYNTHETIC_SAMPLE_ITEMS[0].question, 1)}`)).toBeInTheDocument();
+            // A pasted import on the untouched Golden title gets a plain "Imported Pack", never the chapter's name.
+            expect(screen.getByTestId('studio-title')).toHaveValue('Imported Pack');
+            expect(screen.getByTestId('studio-title-zh')).toHaveValue('');
+        });
+
+        test('a refused import keeps the previous imported list and shows a live privacy alert naming the exact contact detail; a short file explains itself too', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+            await openImportSource();
+            await importSample();
+            expect(screen.getByTestId('studio-download')).toBeEnabled();
+
+            const rows = sampleRows.map((row) => [...row]);
+            rows[2][5] = 'He walked the dog (ask Ms. Reed at reed@example.invalid)';
+            fireEvent.change(importInput(), { target: { value: csvWith(rows) } });
+            fireEvent.click(screen.getByTestId('interop-import-submit'));
+            expect(screen.getByTestId('interop-import-error')).toHaveAttribute('role', 'alert');
+            expect(screen.getByTestId('interop-privacy-warning')).toHaveAttribute('data-match', 'reed@example.invalid');
+            expect(screen.getByTestId('interop-privacy-warning')).toHaveAttribute('data-field', 'optionB');
+            expect(screen.getByTestId('interop-privacy-message')).toHaveTextContent('Row 4, column "optionB" contains an email address: "reed@example.invalid". The whole import was refused and nothing was loaded');
+            expect(screen.queryByTestId('interop-import-status')).not.toBeInTheDocument();
+            expect(screen.queryByTestId(`studio-item-${IDS[2]}`)).not.toHaveTextContent('reed@example.invalid');
+            expect(within(itemList()).queryAllByRole('checkbox')).toHaveLength(4);
+            expect(screen.getByText('Items · 4 of 4 items selected')).toBeInTheDocument();
+
+            fireEvent.change(importInput(), { target: { value: csvWith(sampleRows.slice(0, 2)) } });
+            fireEvent.click(screen.getByTestId('interop-import-submit'));
+            expect(screen.getByTestId('interop-import-error')).toHaveTextContent('Import refused');
+            expect(screen.getByTestId('interop-import-errors')).toHaveTextContent('Only 2 item rows: a pack needs at least 3 items.');
+            expect(screen.queryByTestId('interop-privacy-warning')).not.toBeInTheDocument();
+            expect(within(itemList()).queryAllByRole('checkbox')).toHaveLength(4);
+            expect(screen.getByTestId('studio-download')).toBeEnabled();
+        });
+
+        test('re-importing is a clean slate for toggles, edits, approvals, and the build, while the imported items and the text stay with their source', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+            await openImportSource();
+            await importSample();
+
+            // Leave state behind: a toggle, a saved edit, two approvals, and a build.
+            fireEvent.click(within(screen.getByTestId(`studio-item-${IDS[1]}`)).getByRole('checkbox'));
+            fireEvent.click(screen.getByTestId(`studio-edit-${FIRST}`));
+            fireEvent.change(screen.getByTestId(`studio-edit-hint-${FIRST}`), { target: { value: 'Think about what you carry to see at night.' } });
+            fireEvent.click(screen.getByTestId(`studio-edit-save-${FIRST}`));
+            expect(screen.getByTestId(`studio-edited-${FIRST}`)).toBeInTheDocument();
+            fireEvent.click(queueButton());
+            fireEvent.click(screen.getByTestId('signoff-approve-item'));
+            fireEvent.click(screen.getByTestId('signoff-approve-item'));
+            fireEvent.keyDown(window, { key: 'Escape' });
+            expect(queueButton()).toHaveTextContent('Sign-Off: 2 / 3 approved');
+            fireEvent.click(screen.getByTestId('studio-download'));
+            await screen.findByTestId('studio-build-ready');
+
+            // A fresh import from the same sample: every per-item state and the stale build go.
+            await importSample();
+            expect(screen.getByText('Items · 4 of 4 items selected')).toBeInTheDocument();
+            expect(screen.queryByTestId(/^studio-edited-/)).not.toBeInTheDocument();
+            expect(queueButton()).toHaveTextContent('Sign-Off: 0 / 4 approved');
+            expect(statusPill()).toHaveAttribute('data-state', 'pending');
+            expect(screen.queryByTestId('studio-build-ready')).not.toBeInTheDocument();
+            expect(screen.getAllByTestId(/^studio-signoff-pill-/).every((pill) => pill.getAttribute('data-state') === 'pending')).toBe(true);
+
+            // Switching to the library clears the approvals like every source switch; the import is still here on return.
+            fireEvent.click(queueButton());
+            fireEvent.click(screen.getByTestId('signoff-approve-item'));
+            fireEvent.keyDown(window, { key: 'Escape' });
+            expect(queueButton()).toHaveTextContent('Sign-Off: 1 / 4 approved');
+            fireEvent.click(screen.getByTestId('studio-source-golden'));
+            expect(screen.getByText(`Items · ${GOLDEN_UNIT_PACK_ITEM_COUNT} of ${GOLDEN_UNIT_PACK_ITEM_COUNT} items selected`)).toBeInTheDocument();
+            expect(queueButton()).toHaveTextContent(`Sign-Off: 0 / ${GOLDEN_UNIT_PACK_ITEM_COUNT} approved`);
+            expect(screen.queryByTestId('interop-import-card')).not.toBeInTheDocument();
+            expect(screen.getByTestId('pack-interop-panel')).toBeInTheDocument();
+            expect(screen.queryByTestId(/^studio-item-sample-/)).not.toBeInTheDocument();
+            fireEvent.click(screen.getByTestId('studio-source-imported'));
+            expect(screen.getByText('Items · 4 of 4 items selected')).toBeInTheDocument();
+            expect(queueButton()).toHaveTextContent('Sign-Off: 0 / 4 approved');
+            expect(lf(importInput().value)).toBe(lf(SYNTHETIC_SAMPLE_CSV));
+            expect(screen.getByTestId('interop-import-status')).toBeInTheDocument();
+        });
+
+        test('an imported pack goes through the same sign-off queue to an educator-approved .wqpack.json, share link, worksheet, CSV and Anki export', async () => {
+            const onLaunchSession = jest.fn();
+            render(<EducatorPackStudio t={translations.en} onLaunchSession={onLaunchSession} />);
+            await screen.findByTestId('studio-items');
+            await openImportSource();
+            await importSample();
+
+            // Nothing is auto-approved: the queue walks all four items in list order, one explicit approval each.
+            fireEvent.click(queueButton());
+            const dialog = screen.getByRole('dialog', { name: 'Educator Sign-Off Queue' });
+            expect(screen.getByTestId('signoff-position')).toHaveTextContent('Item 1 of 4');
+            expect(screen.getByTestId('signoff-stem')).toHaveTextContent(SYNTHETIC_SAMPLE_ITEMS[0].question);
+            IDS.forEach(() => fireEvent.click(within(dialog).getByTestId('signoff-approve-item')));
+            expect(screen.getByTestId('signoff-all-approved')).toHaveTextContent('Every selected item is approved');
+            fireEvent.keyDown(window, { key: 'Escape' });
+            expect(queueButton()).toHaveTextContent('All 4 educator-approved ✓');
+            expect(statusPill()).toHaveAttribute('data-state', 'complete');
+
+            // Export: a valid educator-approved pack of four practice items under the sample's title, with no contact details or keys.
+            const parsed = await buildPack();
+            expect(parsed.valid).toBe(true);
+            expect(parsed.pack).toEqual(expect.objectContaining({ packId: 'synthetic-csv-sample-pack', title: 'Synthetic CSV Sample Pack', titleZh: '合成 CSV 示例包', reviewerStatus: 'educator-approved' }));
+            expect(parsed.pack?.items.map((item) => item.id)).toEqual(IDS);
+            expect(parsed.pack?.items.every((item) => item.reviewerStatus === 'educator-approved' && item.assessmentRole === 'practice' && item.supportLevel === 1)).toBe(true);
+            expect(buildJsonFromTextarea()).not.toMatch(/apiKey|studentName|emailAddress|schoolName|teacherName/);
+
+            // Share link: an import is never a built-in chapter, so it travels as its own bundle carrying the approval.
+            expect(screen.getByTestId('pack-share-panel')).toHaveAttribute('data-encoding', 'custom');
+            const decoded = decodePackShareHash((screen.getByTestId('share-link-input') as HTMLInputElement).value);
+            expect(decoded.valid).toBe(true);
+            if (decoded.valid) {
+                expect(decoded.source).toBe('custom');
+                expect(decoded.pack.packId).toBe('synthetic-csv-sample-pack');
+                expect(decoded.pack.reviewerStatus).toBe('educator-approved');
+                expect(decoded.pack.items).toHaveLength(4);
+            }
+
+            // Worksheet: the imported items print like any other.
+            fireEvent.click(screen.getByTestId('studio-print-worksheet'));
+            expect(screen.getByRole('dialog', { name: 'Printable Classroom Worksheet' })).toBeInTheDocument();
+            expect(screen.getByTestId(`worksheet-item-${FIRST}`)).toHaveTextContent('What is a lantern?');
+            fireEvent.click(screen.getByTestId('worksheet-close'));
+
+            // CSV and Anki exports carry exactly the signed-off selection (jsdom: manual-copy fallback).
+            fireEvent.click(screen.getByTestId('interop-export-csv'));
+            expect(lf((screen.getByTestId('interop-manual-export') as HTMLTextAreaElement).value)).toBe(lf(exportPackToCsv({ packId: 'synthetic-csv-sample-pack', title: 'Synthetic CSV Sample Pack', items: parsed.pack?.items ?? [] }).csv));
+            fireEvent.click(screen.getByTestId('interop-export-anki'));
+            expect((screen.getByTestId('interop-manual-export') as HTMLTextAreaElement).value).toContain('word-quest objective::vocab_context_meaning type::vocab difficulty::easy');
+
+            // Playtest launches the very pack that was signed off.
+            fireEvent.click(screen.getByRole('button', { name: 'Play this pack' }));
+            expect(onLaunchSession).toHaveBeenCalledWith(expect.objectContaining({
+                packId: 'synthetic-csv-sample-pack',
+                reviewerStatus: 'educator-approved',
+                items: expect.arrayContaining(IDS.map((id) => expect.objectContaining({ id, reviewerStatus: 'educator-approved', assessmentRole: 'practice' })))
+            }));
+        });
+
+        test('reads a chosen file, names the pack after it, and refuses a column that looks like contact details before reading a row', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+            await openImportSource();
+            const fileRows = sampleRows.map((row) => [...row]);
+            fileRows[0][3] = 'What is a small lantern?';
+            const csv = csvWith(fileRows);
+            const file = new File([csv], 'grade-4-verbs.csv', { type: 'text/csv' });
+            fireEvent.change(screen.getByTestId('interop-import-file'), { target: { files: [file] } });
+            await waitFor(() => expect(lf(importInput().value)).toBe(lf(csv)));
+            expect(screen.getByTestId('interop-file-status')).toHaveTextContent('Loaded grade-4-verbs.csv');
+            fireEvent.click(screen.getByTestId('interop-import-submit'));
+            await waitFor(() => expect(within(itemList()).getAllByRole('checkbox')).toHaveLength(4));
+            expect(screen.getByTestId('studio-title')).toHaveValue('Grade 4 Verbs');
+
+            fireEvent.change(importInput(), { target: { value: csvWith(sampleRows.map((row) => [...row, 'A Name']), [...PACK_CSV_COLUMNS, 'studentName']) } });
+            fireEvent.click(screen.getByTestId('interop-import-submit'));
+            expect(screen.getByTestId('interop-import-errors')).toHaveTextContent('Column "studentName" looks like contact details or a secret; remove it before importing.');
+            expect(within(itemList()).queryAllByRole('checkbox')).toHaveLength(4);
+        });
+
+        test('exports the untouched Golden Pack selection to CSV and Anki TSV with zero student data, and disables the strip below three items', async () => {
+            render(<EducatorPackStudio t={translations.en} />);
+            await screen.findByTestId('studio-items');
+            fireEvent.click(screen.getByTestId('interop-export-csv'));
+            const csv = (screen.getByTestId('interop-manual-export') as HTMLTextAreaElement).value;
+            expect(lf(csv)).toBe(lf(exportPackToCsv(GOLDEN_UNIT_PACK).csv));
+            expect(csv).not.toMatch(/apiKey|studentName|schoolId|@|delayed-probe|educator-approved/);
+            fireEvent.click(screen.getByTestId('interop-export-anki'));
+            const tsv = (screen.getByTestId('interop-manual-export') as HTMLTextAreaElement).value;
+            expect(lf(tsv)).toBe(lf(exportPackToAnkiTsv(GOLDEN_UNIT_PACK).tsv));
+            expect(tsv.split('\n').slice(0, 3)).toEqual(['#separator:tab', '#html:false', '#columns:Front\tBack\tTags']);
+
+            fireEvent.click(screen.getByText('Clear all'));
+            expect(screen.getByTestId('interop-export-csv')).toBeDisabled();
+            expect(screen.getByTestId('interop-export-anki')).toBeDisabled();
+            expect(screen.getByTestId('interop-export-too-few')).toHaveTextContent('Select at least 3 items to export');
+            expect(screen.queryByTestId('interop-manual-export')).not.toBeInTheDocument();
+        });
+
+        test('renders the interop source in Chinese inside a zh studio', async () => {
+            render(<EducatorPackStudio t={translations.zh as unknown as (typeof translations)['en']} language="zh" />);
+            await screen.findByTestId('studio-items');
+            expect(screen.getByTestId('studio-source-imported')).toHaveTextContent('导入 CSV / Anki');
+            expect(screen.getByTestId('interop-export-csv')).toHaveTextContent('导出 CSV（.csv）');
+            await openImportSource();
+            expect(screen.getByRole('heading', { level: 3, name: '导入 CSV / Anki TSV' })).toBeInTheDocument();
+            expect(screen.getByTestId('studio-import-empty')).toHaveTextContent('还没有导入的题目');
+
+            await importSample();
+            expect(screen.getByTestId('interop-import-status')).toHaveTextContent('已从 CSV 导入 4 道题。');
+            expect(screen.getByTestId('studio-title-zh')).toHaveValue('合成 CSV 示例包');
+            expect(queueButton()).toHaveTextContent('签字确认：0 / 4 已通过');
+            expect(screen.getByTestId(`studio-signoff-pill-${FIRST}`)).toHaveTextContent('待审核');
+            expect(screen.getByTestId('interop-import-current-count')).toHaveTextContent('下方列表中有 4 道导入题目');
+            expect(screen.getByTestId('interop-export-privacy')).toHaveTextContent('绝不包含学生记录、姓名或联系方式');
         });
     });
 });
