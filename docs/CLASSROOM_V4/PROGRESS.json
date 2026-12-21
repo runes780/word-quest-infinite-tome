@@ -3,7 +3,7 @@
   "branch": "feat/classroom-ecosystem-v4",
   "stackedOn": "feat/pedagogy-mastery-v3",
   "baselineCommit": "e6ee203",
-  "updatedAt": "2026-12-21T08:47:00+08:00",
+  "updatedAt": "2026-12-21T09:12:00+08:00",
   "tasks": [
     {
       "id": "R01",
@@ -73,16 +73,17 @@
       "id": "R09",
       "wave": "W4",
       "title": "IRB-ready anonymous cohort export allowlist & synthetic calibration CLI",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Delegating to GLM-5.4."
+      "status": "done",
+      "commit": "ca2087c",
+      "notes": "Added researchCohortExport.ts (17-column allowlist, two-level >=3 receipt small-N suppression, OWASP CSV formula neutralization, JSONL provenance), wired CSV/JSONL export into ClassroomSummaryPanel, added syntheticCohortCalibration.ts + scripts/simulate-cohort.mjs (1.4s on Node 24, 300/300 runs, 0 deadlocks, 28/28 Gold Seals). Full Jest 161 suites / 2662 tests + lint 0/0 + build green."
     },
     {
       "id": "R10",
       "wave": "W4",
       "title": "V4 Playwright E2E flows, privacy audit, docs sync & final 6-command release gate",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     }
   ]
 }
