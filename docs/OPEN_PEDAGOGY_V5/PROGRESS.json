@@ -3,7 +3,7 @@
   "branch": "feat/open-pedagogy-v5",
   "stackedOn": "feat/classroom-ecosystem-v4",
   "baselineCommit": "3a3ba2a",
-  "updatedAt": "2026-12-21T18:05:00+08:00",
+  "updatedAt": "2026-12-21T18:07:00+08:00",
   "tasks": [
     {
       "id": "S01",
@@ -27,7 +27,7 @@
       "title": "60-second Interactive Synthetic Evaluator Sandbox (3 isolated personas)",
       "status": "in_progress",
       "commit": null,
-      "notes": "Delegating to GLM-5.4."
+      "notes": "Paused by GLM-5.4 weekly/monthly quota (429 code 1310, resets 2026-12-23 11:15:03+08:00). Clean working tree; one-shot wakeup scheduled for 2026-12-23T11:18:00+08:00 unless user directs switching provider/model earlier."
     },
     {
       "id": "S04",
