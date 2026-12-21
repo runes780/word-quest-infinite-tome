@@ -3,7 +3,7 @@
   "branch": "feat/open-pedagogy-v5",
   "stackedOn": "feat/classroom-ecosystem-v4",
   "baselineCommit": "3a3ba2a",
-  "updatedAt": "2026-12-21T23:08:00+08:00",
+  "updatedAt": "2026-12-21T23:18:00+08:00",
   "tasks": [
     {
       "id": "S01",
@@ -49,9 +49,9 @@
       "id": "S06",
       "wave": "W3",
       "title": "V5 Playwright E2E flows, full docs sync & 9-command grand release gate",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Writing tests/browser/open-pedagogy-v5.spec.ts, syncing docs, and running the complete 9-command grand release gate."
+      "status": "done",
+      "commit": "6fbfb06",
+      "notes": "Shipped tests/browser/open-pedagogy-v5.spec.ts (3 flows at 390px, zero AI, whole-page Light & Dark axe), synced README/ROADMAP/TODO/CHANGELOG/TEACHER_PILOT_HANDBOOK, and passed the complete 9-command V5 Grand Release Gate: lint 0/0, Jest 168 suites / 2,801 tests, test:eval 5/5, test:sim 74/74, simulate:cohort PASS 300/300, validate:pack --builtin PASS 6/6 (28/28 slots), build 0 warnings, audit:budgets --require-build PASS 5/5, Playwright E2E 28/28."
     }
   ]
 }
