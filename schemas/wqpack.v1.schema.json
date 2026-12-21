@@ -1,0 +1,581 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/runes780/word-quest-infinite-tome/main/schemas/wqpack.v1.schema.json",
+  "title": "Word Quest Reviewed Unit Pack (.wqpack.json) v1",
+  "description": "Open standard for a Word Quest Reviewed Unit Pack: a versioned, privacy-safe, static lesson pack that teachers author locally and students import with zero API key and zero account. This schema describes the CANONICAL form (exactly what the app serializes and round-trips). The normative loader is src/lib/data/unitPack.ts (parseUnitPackJson); it additionally accepts a shorter authoring form with defaults and enforces semantic rules a schema cannot express (answer keys, answer-leaking grammar stems, forbidden PII/secret keys, reviewed measurement items). Validate a file with `npm run validate:pack -- <file>`. Companion spec: docs/WQPACK_SPEC.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "packId", "title", "createdAt", "reviewerStatus", "items"],
+  "properties": {
+    "format": {
+      "const": "word-quest-unit-pack",
+      "description": "Format discriminator; anything else is not a Reviewed Unit Pack."
+    },
+    "version": {
+      "const": 1,
+      "description": "Format version. Only v1 exists."
+    },
+    "packId": {
+      "$ref": "#/$defs/slug",
+      "description": "Stable lowercase slug identifying the pack (2-64 chars). Becomes the pack reference in share links, so never change it for a published pack."
+    },
+    "title": {
+      "$ref": "#/$defs/text",
+      "maxLength": 120,
+      "description": "English pack title."
+    },
+    "titleZh": {
+      "$ref": "#/$defs/text",
+      "maxLength": 120,
+      "description": "Optional Simplified Chinese title."
+    },
+    "description": {
+      "$ref": "#/$defs/text",
+      "maxLength": 500,
+      "description": "Optional one-paragraph description of the lesson."
+    },
+    "gradeBand": {
+      "$ref": "#/$defs/text",
+      "maxLength": 64,
+      "description": "Optional free-text grade band, e.g. 'upper-primary' or 'bridge'."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$",
+      "description": "RFC 3339 date-time the pack was authored (what new Date().toISOString() emits)."
+    },
+    "reviewerStatus": {
+      "$ref": "#/$defs/reviewerStatus",
+      "description": "Pack-level reviewer status; also the default for items that do not set their own."
+    },
+    "items": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 60,
+      "description": "The pack's questions, in author order. 3-60 items.",
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    }
+  },
+  "$defs": {
+    "slug": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]*$",
+      "description": "Non-empty text without control characters (tab, line feed and carriage return are allowed)."
+    },
+    "payloadText": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F\\u3400-\\u9FFF]*$",
+      "description": "Non-empty English text for an interaction payload: no control characters and no CJK characters."
+    },
+    "tipText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240,
+      "pattern": "^[^\\u0000-\\u001F\\u007F]*$",
+      "description": "Single-line coaching tip (no control characters at all)."
+    },
+    "learningObjectiveId": {
+      "type": "string",
+      "description": "One of the seven canonical learning objectives of the objective catalog.",
+      "enum": [
+        "present_simple",
+        "past_tense_basic",
+        "vocab_context_meaning",
+        "pronoun_reference",
+        "preposition_place_time",
+        "reading_detail",
+        "reading_inference"
+      ]
+    },
+    "gremlinId": {
+      "type": "string",
+      "description": "One of the six Misconception Gremlins (the character that embodies the misconception an item targets).",
+      "enum": [
+        "clock-thief",
+        "echo-skip",
+        "signpost",
+        "mirror-trick",
+        "fog-clue",
+        "word-swap"
+      ]
+    },
+    "reviewerStatus": {
+      "type": "string",
+      "description": "Reviewer status. 'rejected' is never a valid value in a pack file (rejected items are quarantined on import).",
+      "enum": [
+        "unreviewed",
+        "system-reviewed",
+        "educator-approved",
+        "educator-edited"
+      ]
+    },
+    "indexList": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "distractorFeedbackEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tip"],
+      "properties": {
+        "causeTag": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Optional diagnostic tag for the misconception, e.g. 'tense_confusion' or 'preposition'."
+        },
+        "tip": {
+          "$ref": "#/$defs/tipText",
+          "description": "English coaching that explains why this wrong option tempted the learner."
+        },
+        "tipZh": {
+          "$ref": "#/$defs/tipText",
+          "description": "Optional Simplified Chinese coaching; the UI falls back to `tip` when absent. Without it the item fails the advisory bilingual-coaching audit."
+        }
+      }
+    },
+    "distractorFeedback": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "Diagnostic coaching keyed by the exact text of a WRONG option. Never key the correct answer or a non-option (both are dropped on import). Every wrong option should have an entry with both `tip` and `tipZh`.",
+      "additionalProperties": {
+        "$ref": "#/$defs/distractorFeedbackEntry"
+      }
+    },
+    "evidenceHighlightPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Evidence Highlight: tap the proof clue in a short passage.",
+      "required": ["kind", "passageSegments", "evidenceIndices"],
+      "properties": {
+        "kind": {
+          "const": "evidence-highlight"
+        },
+        "passageSegments": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 16,
+          "items": {
+            "$ref": "#/$defs/payloadText",
+            "maxLength": 240
+          },
+          "description": "3-16 segments forming the short passage."
+        },
+        "evidenceIndices": {
+          "$ref": "#/$defs/indexList",
+          "minItems": 1,
+          "maxItems": 16,
+          "description": "Indices (into passageSegments) of the proof clue(s); every index must be in range."
+        },
+        "scaffoldCandidateIndices": {
+          "$ref": "#/$defs/indexList",
+          "maxItems": 16,
+          "description": "Optional candidate indices shown at supportLevel >= 2. Must include every evidence index."
+        },
+        "followUpPrompt": {
+          "$ref": "#/$defs/payloadText",
+          "maxLength": 200,
+          "description": "Optional follow-up question after the clue is found."
+        }
+      }
+    },
+    "spotFixPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Spot & Fix: catch and fix a Misconception Gremlin in a sentence with exactly one bug.",
+      "required": ["kind", "tokens", "bugIndex", "correctFix", "fixOptions"],
+      "properties": {
+        "kind": {
+          "const": "spot-fix"
+        },
+        "tokens": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 18,
+          "items": {
+            "$ref": "#/$defs/payloadText",
+            "maxLength": 240
+          },
+          "description": "3-18 tokens forming the sentence; the token at bugIndex carries the bug."
+        },
+        "bugIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 17,
+          "description": "Index of the erroneous token (must be < tokens.length)."
+        },
+        "correctFix": {
+          "$ref": "#/$defs/payloadText",
+          "maxLength": 40,
+          "description": "Replacement word/phrase; must differ from the buggy token."
+        },
+        "fixOptions": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/payloadText",
+            "maxLength": 40
+          },
+          "description": "2-4 distinct options including correctFix."
+        },
+        "clueIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 17,
+          "description": "Optional index of the grammar cue word (e.g. 'Yesterday'); must not be the bug itself."
+        },
+        "gremlinId": {
+          "$ref": "#/$defs/gremlinId",
+          "description": "Optional Gremlin responsible for the bug."
+        },
+        "allowFreeInput": {
+          "type": "boolean",
+          "description": "When true and supportLevel is 0, the learner types the fix from memory before choices are revealed."
+        }
+      }
+    },
+    "sentenceBuildPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Sentence Builder: tap tiles to assemble the target sentence.",
+      "required": ["kind", "tiles", "correctOrder"],
+      "properties": {
+        "kind": {
+          "const": "sentence-build"
+        },
+        "tiles": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/payloadText",
+            "maxLength": 40
+          },
+          "description": "3-12 word/phrase tiles in shuffled display order."
+        },
+        "correctOrder": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 12,
+          "items": {
+            "$ref": "#/$defs/payloadText",
+            "maxLength": 40
+          },
+          "description": "Exact sequence of tiles forming the target sentence; a permutation of `tiles` (same length, same multiset)."
+        },
+        "lockedPrefixCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 11,
+          "description": "Tiles pre-locked in the tray at supportLevel >= 2; at least one tile must stay free."
+        },
+        "distractorTiles": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/payloadText",
+            "maxLength": 40
+          },
+          "description": "1-2 trap tiles mixed into the pool at supportLevel <= 1; each must differ from every tile in correctOrder."
+        }
+      }
+    },
+    "listenFirstPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Listen First: hear first; the text is an explicit scaffold.",
+      "required": ["kind", "spokenText", "transcriptHint", "hideTextByDefault"],
+      "properties": {
+        "kind": {
+          "const": "listen-first"
+        },
+        "spokenText": {
+          "$ref": "#/$defs/payloadText",
+          "maxLength": 400,
+          "description": "Text spoken via text-to-speech."
+        },
+        "transcriptHint": {
+          "$ref": "#/$defs/payloadText",
+          "maxLength": 400,
+          "description": "Revealed only when the learner requests the text scaffold."
+        },
+        "hideTextByDefault": {
+          "type": "boolean",
+          "description": "true -> revealing the transcript counts as a hint."
+        }
+      }
+    },
+    "interactionPayload": {
+      "description": "Optional alternate mechanic for the item. Exactly one payload kind; the standard stem and options stay valid as the text-only fallback.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/evidenceHighlightPayload"
+        },
+        {
+          "$ref": "#/$defs/spotFixPayload"
+        },
+        {
+          "$ref": "#/$defs/sentenceBuildPayload"
+        },
+        {
+          "$ref": "#/$defs/listenFirstPayload"
+        }
+      ]
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "question",
+        "options",
+        "correctIndex",
+        "correctAnswer",
+        "explanation",
+        "skillTag",
+        "difficulty",
+        "questionMode",
+        "learningObjectiveId",
+        "assessmentRole",
+        "transferDistance",
+        "reviewerStatus",
+        "supportLevel",
+        "attemptKind",
+        "sourceContextSpan",
+        "itemFamilyId",
+        "contextId"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/slug",
+          "description": "Pack-local stable slug; duplicates are quarantined on import."
+        },
+        "type": {
+          "type": "string",
+          "description": "Declared question type.",
+          "enum": ["vocab", "grammar", "reading"]
+        },
+        "question": {
+          "$ref": "#/$defs/text",
+          "maxLength": 500,
+          "description": "The stem. For a grammar-form objective it must never print the answer (see docs/WQPACK_SPEC.md)."
+        },
+        "options": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/text",
+            "maxLength": 120
+          },
+          "description": "Exactly four distinct options (case-insensitively)."
+        },
+        "correctIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3,
+          "description": "Index of the correct option; options[correctIndex] must equal correctAnswer (case-insensitively)."
+        },
+        "correctAnswer": {
+          "$ref": "#/$defs/text",
+          "maxLength": 120,
+          "description": "Exact text of the correct option."
+        },
+        "explanation": {
+          "$ref": "#/$defs/text",
+          "maxLength": 400,
+          "description": "Why the answer is right; name the clue."
+        },
+        "hint": {
+          "$ref": "#/$defs/text",
+          "maxLength": 200,
+          "description": "Optional hint. It must never print the answer (a blocking sign-off check)."
+        },
+        "skillTag": {
+          "$ref": "#/$defs/text",
+          "maxLength": 80,
+          "description": "Fine-grained skill tag, e.g. 'past_tense:regular_ed'."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["easy", "medium", "hard"]
+        },
+        "questionMode": {
+          "type": "string",
+          "description": "How the standard (text-only) form of the item is answered.",
+          "enum": ["choice", "typing", "fill-blank"]
+        },
+        "learningObjectiveId": {
+          "$ref": "#/$defs/learningObjectiveId"
+        },
+        "assessmentRole": {
+          "type": "string",
+          "description": "practice: supported learning item. delayed-probe: a Memory Echo (24h / 7d) measurement item. transfer: a New Story Quest measurement item in a novel context. Runtime-only roles (instruction, immediate-repair) cannot be authored.",
+          "enum": ["practice", "delayed-probe", "transfer"]
+        },
+        "transferDistance": {
+          "type": "string",
+          "description": "Must be 'near' or 'far' for transfer items and 'same-context' for every other role.",
+          "enum": ["same-context", "near", "far"]
+        },
+        "reviewerStatus": {
+          "$ref": "#/$defs/reviewerStatus",
+          "description": "This item's reviewer status. A delayed-probe or transfer item must be system-reviewed, educator-approved or educator-edited."
+        },
+        "supportLevel": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3,
+          "description": "Scaffold level the item is designed for. Measurement items (delayed-probe, transfer) must be 0 (independent) to count as evidence."
+        },
+        "attemptKind": {
+          "type": "string",
+          "description": "Derived from assessmentRole: practice -> practice, delayed-probe -> review, transfer -> transfer.",
+          "enum": ["practice", "review", "transfer"]
+        },
+        "probeStage": {
+          "type": "string",
+          "description": "Required for delayed-probe items only: the Memory Echo stage.",
+          "enum": ["day-1", "day-7"]
+        },
+        "sourceContextSpan": {
+          "$ref": "#/$defs/text",
+          "maxLength": 600,
+          "description": "The grounding sentence or passage the item is drawn from (contains the real answer; used for review and repair clozes, never shown as the stem)."
+        },
+        "itemFamilyId": {
+          "$ref": "#/$defs/text",
+          "maxLength": 80,
+          "description": "Content family: items that test the same target. One item per family is served per session."
+        },
+        "contextId": {
+          "$ref": "#/$defs/text",
+          "maxLength": 80,
+          "description": "Context anchor. Measurement items need a distinct, non-empty context to count as evidence."
+        },
+        "equivalenceGroup": {
+          "$ref": "#/$defs/text",
+          "maxLength": 80,
+          "description": "Optional group of items that test the same target in the same way."
+        },
+        "interactionPayload": {
+          "$ref": "#/$defs/interactionPayload"
+        },
+        "distractorFeedback": {
+          "$ref": "#/$defs/distractorFeedback"
+        },
+        "gremlinId": {
+          "$ref": "#/$defs/gremlinId",
+          "description": "Optional Misconception Gremlin attached to the item. When absent, the objective's own Gremlin is used."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["assessmentRole"],
+            "properties": {
+              "assessmentRole": {
+                "const": "practice"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "transferDistance": {
+                "const": "same-context"
+              },
+              "attemptKind": {
+                "const": "practice"
+              }
+            },
+            "not": {
+              "required": ["probeStage"]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["assessmentRole"],
+            "properties": {
+              "assessmentRole": {
+                "const": "delayed-probe"
+              }
+            }
+          },
+          "then": {
+            "required": ["probeStage"],
+            "properties": {
+              "transferDistance": {
+                "const": "same-context"
+              },
+              "attemptKind": {
+                "const": "review"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["assessmentRole"],
+            "properties": {
+              "assessmentRole": {
+                "const": "transfer"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "transferDistance": {
+                "enum": ["near", "far"]
+              },
+              "attemptKind": {
+                "const": "transfer"
+              }
+            },
+            "not": {
+              "required": ["probeStage"]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["assessmentRole"],
+            "properties": {
+              "assessmentRole": {
+                "enum": ["delayed-probe", "transfer"]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reviewerStatus": {
+                "enum": ["system-reviewed", "educator-approved", "educator-edited"]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
