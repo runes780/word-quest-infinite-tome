@@ -3,7 +3,7 @@
   "branch": "feat/open-pedagogy-v5",
   "stackedOn": "feat/classroom-ecosystem-v4",
   "baselineCommit": "3a3ba2a",
-  "updatedAt": "2026-12-21T18:07:00+08:00",
+  "updatedAt": "2026-12-21T22:55:00+08:00",
   "tasks": [
     {
       "id": "S01",
@@ -25,16 +25,17 @@
       "id": "S03",
       "wave": "W2",
       "title": "60-second Interactive Synthetic Evaluator Sandbox (3 isolated personas)",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Paused by GLM-5.4 weekly/monthly quota (429 code 1310, resets 2026-12-23 11:15:03+08:00). Clean working tree; one-shot wakeup scheduled for 2026-12-23T11:18:00+08:00 unless user directs switching provider/model earlier."
+      "status": "done",
+      "commit": "721e6d1",
+      "notes": "Shipped evaluatorSandbox.ts (3 deterministic zero-PII personas isolated on seat-turtle, never modifying seat-default; day-8-gold-echo satisfies 4-week rising trajectory + 2 Gold Seals + due 24h/7d Memory Echoes + 3 authentic Gremlin traps; classroom-12-cohort emits 12 validated 8-key receipts stamped synthetic-simulation), EvaluatorSandboxModal/Banner/Trigger, ?sandbox=open deep-link, ParentDashboard tab-open listener, and ClassroomSummaryPanel synthetic auto-load. Verified 98 tests, lint 0/0, build 0 warnings."
     },
     {
       "id": "S04",
       "wave": "W2",
       "title": "Automated Privacy, Standard & Bundle Budget CI Guard (npm run audit:budgets)",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Implementing pure budget/privacy audit engine + scripts/audit-budgets.mjs CLI directly."
     },
     {
       "id": "S05",
