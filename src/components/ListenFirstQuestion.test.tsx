@@ -28,10 +28,21 @@ const payload: ListenFirstPayload = {
     hideTextByDefault: true
 };
 
-const Choices = ({ onPick }: { onPick: (index: number) => void }) => (
+// Mirrors the BattleQuestionPanel choice grid: every option button carries its index (R08), which is
+// what lets the keyboard shortcuts press the *real* button (and so respect its disabled state).
+const Choices = ({ onPick, disabledIndex }: { onPick: (index: number) => void; disabledIndex?: number }) => (
     <div data-testid="choices">
         {['at', 'on', 'in', 'under'].map((option, index) => (
-            <button key={option} type="button" onClick={() => onPick(index)}>{option}</button>
+            <button
+                key={option}
+                type="button"
+                data-answer-option="true"
+                data-answer-index={index}
+                disabled={index === disabledIndex}
+                onClick={() => onPick(index)}
+            >
+                {option}
+            </button>
         ))}
     </div>
 );
@@ -50,7 +61,10 @@ function installSpeechSynthesis() {
     return { speak, cancel };
 }
 
-function renderComponent(overrides: Partial<Parameters<typeof ListenFirstQuestion>[0]> = {}) {
+function renderComponent(
+    overrides: Partial<Parameters<typeof ListenFirstQuestion>[0]> = {},
+    choices: { disabledIndex?: number } = {}
+) {
     const onRequestTextClue = jest.fn();
     const onPick = jest.fn();
     const utils = render(
@@ -63,7 +77,7 @@ function renderComponent(overrides: Partial<Parameters<typeof ListenFirstQuestio
             onRequestTextClue={onRequestTextClue}
             {...overrides}
         >
-            <Choices onPick={onPick} />
+            <Choices onPick={onPick} {...choices} />
         </ListenFirstQuestion>
     );
     return { ...utils, onRequestTextClue, onPick };
@@ -448,5 +462,133 @@ describe('ListenFirstQuestion', () => {
         unmount();
 
         expect(mockedStopSpeech).toHaveBeenCalledTimes(1);
+    });
+    // --- Keyboard shortcuts (Classroom Ecosystem V4 / R08) ---------------------------------
+    describe('keyboard shortcuts (R08)', () => {
+        const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init });
+        const rates = () => mockedSpeakText.mock.calls.map((call) => (call[2] as SpeakTextOptions).rate);
+
+        beforeEach(() => {
+            installSpeechSynthesis();
+        });
+
+        test('shows a subtle hint that names the audio keys and the real number of choices', () => {
+            renderComponent({ choiceCount: 4 });
+            expect(screen.getByTestId('listen-keyboard-hint')).toHaveTextContent('R replays · S plays slower · Keys 1–4 answer');
+        });
+
+        test('R replays the sentence at normal speed and S plays it slower, in either case, with no text clue spent', () => {
+            const { onRequestTextClue } = renderComponent({ choiceCount: 4 });
+
+            press('r');
+            press('S');
+
+            expect(rates()).toEqual([1, 0.65]);
+            expect(mockedSpeakText).toHaveBeenLastCalledWith(
+                'The class starts at nine o’clock.',
+                'en-US',
+                expect.objectContaining({ rate: 0.65, onStatusChange: expect.any(Function) })
+            );
+            expect(onRequestTextClue).not.toHaveBeenCalled();
+        });
+
+        test('number keys press the matching real answer option', () => {
+            const { onPick } = renderComponent({ choiceCount: 4 });
+
+            press('2');
+            press('4');
+
+            expect(onPick.mock.calls).toEqual([[1], [3]]);
+        });
+
+        test('a number key for a disabled or hidden option does nothing, exactly like a tap on it', () => {
+            const { onPick } = renderComponent({ choiceCount: 4 }, { disabledIndex: 0 });
+
+            press('1');
+            press('2');
+
+            expect(onPick.mock.calls).toEqual([[1]]);
+        });
+
+        test('without a choice grid underneath, digits never answer and the hint names only the audio keys', () => {
+            const { onPick } = renderComponent();
+
+            expect(screen.getByTestId('listen-keyboard-hint')).toHaveTextContent('R replays · S plays slower');
+            press('1');
+            expect(onPick).not.toHaveBeenCalled();
+
+            press('r');
+            expect(rates()).toEqual([1]);
+        });
+
+        test('keys past the choice count, 0, and other letters are ignored', () => {
+            const { onPick } = renderComponent({ choiceCount: 4 });
+
+            press('5');
+            press('0');
+            press('t');
+
+            expect(onPick).not.toHaveBeenCalled();
+            expect(mockedSpeakText).not.toHaveBeenCalled();
+        });
+
+        test('modified keys keep their system meaning (Ctrl+R is a reload, never a replay) and auto-repeat never spams audio', () => {
+            const event = new KeyboardEvent('keydown', { key: 'r', ctrlKey: true, bubbles: true, cancelable: true });
+            window.dispatchEvent(event);
+            press('r', { repeat: true });
+
+            expect(mockedSpeakText).not.toHaveBeenCalled();
+            expect(event.defaultPrevented).toBe(false);
+        });
+
+        test('shortcuts never hijack typing in an input', () => {
+            const onPick = jest.fn();
+            render(
+                <div>
+                    <input aria-label="Notes" data-testid="notes" />
+                    <ListenFirstQuestion payload={payload} t={translations.en} language="en" showHint={false} showResult={false} onRequestTextClue={jest.fn()} choiceCount={4}>
+                        <Choices onPick={onPick} />
+                    </ListenFirstQuestion>
+                </div>
+            );
+            const input = screen.getByTestId('notes');
+            input.focus();
+
+            fireEvent.keyDown(input, { key: 'r' });
+            fireEvent.keyDown(input, { key: 's' });
+            fireEvent.keyDown(input, { key: '2' });
+
+            expect(mockedSpeakText).not.toHaveBeenCalled();
+            expect(onPick).not.toHaveBeenCalled();
+            expect(input).toHaveFocus();
+        });
+
+        test('shortcuts are inert in the result state (disabled): no audio, no answer, no hint line', () => {
+            const { onPick } = renderComponent({ showResult: true, choiceCount: 4 });
+
+            expect(screen.queryByTestId('listen-keyboard-hint')).not.toBeInTheDocument();
+            press('r');
+            press('s');
+            press('2');
+
+            expect(mockedSpeakText).not.toHaveBeenCalled();
+            expect(onPick).not.toHaveBeenCalled();
+        });
+
+        test('renders the keyboard hint in Chinese for zh learners', () => {
+            render(
+                <ListenFirstQuestion payload={payload} t={translations.zh as unknown as (typeof translations)['en']} language="zh" showHint={false} showResult={false} onRequestTextClue={jest.fn()} choiceCount={4}>
+                    <Choices onPick={jest.fn()} />
+                </ListenFirstQuestion>
+            );
+            expect(screen.getByTestId('listen-keyboard-hint')).toHaveTextContent('R 重播 · S 慢速 · 按 1–4 作答');
+
+            render(
+                <ListenFirstQuestion payload={payload} t={translations.zh as unknown as (typeof translations)['en']} language="zh" showHint={false} showResult={false} onRequestTextClue={jest.fn()}>
+                    <input aria-label="Type the word" />
+                </ListenFirstQuestion>
+            );
+            expect(screen.getAllByTestId('listen-keyboard-hint')[1]).toHaveTextContent('R 重播 · S 慢速');
+        });
     });
 });

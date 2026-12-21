@@ -413,6 +413,23 @@ describe('ParentDashboard visual information architecture', () => {
         expect(screen.getByText('AI Request Monitor')).toBeInTheDocument();
     });
 
+    test('is a fixed-light island: the surface is marked data-light-surface and never carries a dark: utility (R08)', async () => {
+        render(<ParentDashboard />);
+
+        fireEvent.click(screen.getByLabelText('Open Guardian Dashboard'));
+
+        const surface = await screen.findByTestId('guardian-dashboard-surface');
+        // With the class-based `dark` variant excluding this subtree, the shell stays its own light slate
+        // palette in both themes, and the theme tokens inside resolve to the light WCAG AA values.
+        expect(surface).toHaveAttribute('data-light-surface', 'true');
+        expect(surface.className).toContain('bg-slate-50');
+        expect(surface.className).toContain('text-slate-950');
+        const darkUtilities = [...surface.querySelectorAll('[class*="dark:"]')];
+        expect(darkUtilities).toEqual([]);
+        // The floating launcher lives outside the island and follows the app theme, as before.
+        expect(screen.getByLabelText('Open Guardian Dashboard')).not.toHaveAttribute('data-light-surface');
+    });
+
     test('binds top KPI cards to the persisted player profile and daily flame state', async () => {
         render(<ParentDashboard />);
 

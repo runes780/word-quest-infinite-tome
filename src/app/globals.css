@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+/* Class-based dark mode (Classroom Ecosystem V4 / R08).
+   Tailwind v4 has no `dark` variant of its own unless it is declared: without this line every `dark:`
+   utility in the app followed the OS `prefers-color-scheme`, not the `.dark` class that
+   `settingsStore.applyTheme` toggles on <html>. The variant now follows the app theme, and it opts
+   out inside a fixed-light island (`[data-light-surface="true"]`, the always-light Guardian Dashboard
+   and the /project showcase) so a `dark:` utility can never flip a light card while the app is dark. */
+@custom-variant dark (&:where(.dark, .dark *):not([data-light-surface="true"], [data-light-surface="true"] *));
+
 /* Local fonts via fontsource */
 @import "@fontsource/newsreader/400.css";
 @import "@fontsource/newsreader/400-italic.css";
@@ -88,8 +96,15 @@
   }
 }
 
-/* Light Mode - Elegant, Minimal, Timeless */
-:root {
+/* Light Mode - Elegant, Minimal, Timeless.
+   `:root` carries these tokens for the whole page. A fixed-light island (`[data-light-surface="true"]`:
+   the always-light Guardian Dashboard, the /project showcase) re-declares exactly the same values on
+   its own subtree, so `--primary`, `--foreground`, `--muted-foreground`, `--border`, `--card`, ... always
+   resolve to the WCAG AA light tokens there, even while `.dark` is active on <html> (R06 flagged the
+   dark-theme `--primary` showing through a light dashboard card). Keep this as ONE rule: the
+   `globals.structure` test pins that the two selectors share a single token block. */
+:root,
+[data-light-surface="true"] {
   /* Base: Warm ivory background */
   --background: 45 30% 97%;
   --foreground: 220 25% 15%;
@@ -323,6 +338,47 @@
 
 .dark .shadow-card {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2), 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+/* ---------------------------------------------------------------------------
+   Reading Comfort mode (Classroom Ecosystem V4 / R08)
+   An opt-in, purely presentational typography preset for learners with dyslexia or visual fatigue.
+   `settingsStore` toggles `.reading-comfort` on <html>; nothing here touches evidence, rewards,
+   FSRS scheduling, or the AI boundary, and no web font is loaded: the metrics ride on the same
+   high-legibility local system sans as the rest of the app.
+
+   The rules are deliberately unlayered: Tailwind's `leading-*` / `tracking-*` utilities live in the
+   `utilities` cascade layer, and an unlayered declaration wins over any layer, so the preset reaches
+   reading text that already carries such a utility. Scope stays narrow on purpose:
+     - the root rule only changes the *inherited* line-height, so compact chrome that names its own
+       line-height (every `text-*` utility does) keeps its metrics and nothing overflows at 375px;
+     - prose (`p`, `li`) gets roomier lines, and wider letter/word spacing unless it asks for its own
+       tracking (`tracking-*`), so designed labels and eyebrows are not overridden;
+     - `data-reading-comfort="text"` marks the surfaces a learner actually reads (passage sentences,
+       answer options, word tiles, the transcript): the full spacing plus a slightly larger floor for
+       `text-sm` / `text-base`, delivered through the theme variables those utilities read;
+     - `data-reading-comfort="heading"` (the question stem) gets air without going slack.
+   --------------------------------------------------------------------------- */
+.reading-comfort {
+  line-height: 1.75;
+}
+
+.reading-comfort :is(p, li, [data-reading-comfort='text']) {
+  line-height: 1.75;
+}
+
+.reading-comfort :is(p, li, [data-reading-comfort='text'], [data-reading-comfort='heading']):not([class*='tracking-']) {
+  letter-spacing: 0.03em;
+  word-spacing: 0.12em;
+}
+
+.reading-comfort [data-reading-comfort='heading'] {
+  line-height: 1.4;
+}
+
+.reading-comfort [data-reading-comfort='text'] {
+  --text-sm: 1rem;
+  --text-base: 1.0625rem;
 }
 
 /* ---------------------------------------------------------------------------

@@ -31,8 +31,9 @@ export function LandingPage() {
       <ThemeScript />
       <StickyNav />
       {/* An intentionally light editorial page with dark bands. The surface is
-          pinned so the hardcoded slate palette stays WCAG AA in both themes. */}
-      <main className="min-h-screen bg-white text-slate-900 pt-14">
+          pinned so the hardcoded slate palette stays WCAG AA in both themes; `data-light-surface`
+          (R08) also keeps `dark:` utilities and the dark theme tokens out of it. */}
+      <main data-light-surface="true" className="min-h-screen bg-white text-slate-900 pt-14">
         <HeroSection />
         <ProblemSection />
         <SolutionSection />

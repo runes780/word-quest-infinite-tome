@@ -7,9 +7,10 @@ import { useCallback, useState, useEffect } from 'react';
 import { translations } from '@/lib/translations';
 import { buildModelOptions, RouterModelOption } from '@/lib/ai/modelOptions';
 import { LocalDataBackup } from './LocalDataBackup';
+import { cn } from '@/lib/utils';
 
 export function SettingsModal() {
-    const { apiKey, setApiKey, apiProvider, setApiProvider, model, setModel, isSettingsOpen, setSettingsOpen, language, setLanguage, theme, setTheme, soundEnabled, setSoundEnabled, ttsEnabled, setTtsEnabled } = useSettingsStore();
+    const { apiKey, setApiKey, apiProvider, setApiProvider, model, setModel, isSettingsOpen, setSettingsOpen, language, setLanguage, theme, setTheme, soundEnabled, setSoundEnabled, ttsEnabled, setTtsEnabled, readingComfortMode, setReadingComfortMode } = useSettingsStore();
     const [availableModels, setAvailableModels] = useState<RouterModelOption[]>([]);
     const [isLoadingModels, setIsLoadingModels] = useState(false);
     const [showFreeOnly, setShowFreeOnly] = useState(false);
@@ -138,6 +139,47 @@ export function SettingsModal() {
                                             {language === 'zh' ? '深色' : 'Dark'}
                                         </button>
                                     </div>
+                                </div>
+
+                                {/* Reading Comfort (R08): an opt-in typography preset, applied as `.reading-comfort` on <html>.
+                                    The whole row is a >= 44px switch target; the visible track is drawn inside it. */}
+                                <div>
+                                    <div className="flex items-center justify-between gap-3">
+                                        <label id="reading-comfort-label" className="text-sm font-medium text-muted-foreground">
+                                            {t.settings.readingComfort}
+                                        </label>
+                                        <button
+                                            type="button"
+                                            role="switch"
+                                            aria-checked={readingComfortMode === true}
+                                            aria-labelledby="reading-comfort-label"
+                                            aria-describedby="reading-comfort-hint"
+                                            data-testid="toggle-reading-comfort"
+                                            onClick={() => setReadingComfortMode(!readingComfortMode)}
+                                            className={cn(
+                                                'relative inline-flex h-11 w-14 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                                                readingComfortMode ? 'text-primary' : 'text-muted-foreground'
+                                            )}
+                                        >
+                                            <span
+                                                aria-hidden="true"
+                                                className={cn(
+                                                    'inline-block h-7 w-11 rounded-full border-2 transition-colors',
+                                                    readingComfortMode ? 'border-primary bg-primary' : 'border-input bg-secondary'
+                                                )}
+                                            />
+                                            <span
+                                                aria-hidden="true"
+                                                className={cn(
+                                                    'absolute h-6 w-6 rounded-full border border-border bg-background shadow-sm transition-transform duration-200',
+                                                    readingComfortMode ? 'translate-x-2.5' : '-translate-x-2.5'
+                                                )}
+                                            />
+                                        </button>
+                                    </div>
+                                    <p id="reading-comfort-hint" className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                                        {t.settings.readingComfortHint}
+                                    </p>
                                 </div>
 
                                 <div>

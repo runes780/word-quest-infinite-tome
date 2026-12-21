@@ -11,6 +11,8 @@ export const translations = {
             save: "Save",
             sound: "Sound Effects",
             narration: "Narration (TTS)",
+            readingComfort: "Reading Comfort",
+            readingComfortHint: "Wider letter & line spacing for calmer reading. Appearance only: it never changes evidence, rewards, or mastery.",
             rateLimitFree: "Free-tier models are auto-throttled to ~20 requests/min to stay within OpenRouter limits.",
             rateLimitPaid: "Paid models stream immediately (no throttle applied by the app)."
         },
@@ -93,7 +95,8 @@ export const translations = {
                     revealClue: "Show me the clue",
                     revealedFeedback: "Here is the proof sentence. Now choose the best answer.",
                     proofLabel: "Proof from the story",
-                    progress: "{found} of {total} clues found"
+                    progress: "{found} of {total} clues found",
+                    keyboardHint: "Keys 1–{total} select a sentence · Enter to confirm"
                 },
                 spotFix: {
                     title: "Spot the Gremlin's bug",
@@ -111,7 +114,9 @@ export const translations = {
                     freeFixInstruction: "From memory, type the word that fixes the sentence.",
                     freeSubmit: "Check fix",
                     revealOptions: "Show choices (counts as a clue)",
-                    revealedNote: "Choices shown. You still learn from this — it just counts as a guided clue."
+                    revealedNote: "Choices shown. You still learn from this — it just counts as a guided clue.",
+                    keyboardSpotHint: "Keys 1–{total} pick the word",
+                    keyboardFixHint: "Keys 1–{total} choose the fix"
                 },
                 sentenceBuild: {
                     title: "Build the sentence",
@@ -130,7 +135,8 @@ export const translations = {
                     trayFullHint: "Sentence full. If a word does not belong, tap it in your sentence to remove it.",
                     removeTile: "Remove {tile}",
                     resultTitle: "Target sentence",
-                    yourSentence: "Your sentence"
+                    yourSentence: "Your sentence",
+                    keyboardHint: "Keys 1–{total} place a tile · Backspace undoes · Enter checks"
                 },
                 listenFirst: {
                     title: "Listen first",
@@ -141,7 +147,9 @@ export const translations = {
                     textClueLabel: "Text clue",
                     audioUnavailable: "Audio is not available on this device, so the text is shown instead. This does not count as a clue.",
                     audioFailed: "Audio could not play on this device, so the text is shown instead. This does not count as a clue.",
-                    playing: "Playing…"
+                    playing: "Playing…",
+                    keyboardHint: "R replays · S plays slower · Keys 1–{total} answer",
+                    keyboardAudioHint: "R replays · S plays slower"
                 }
             },
             companion: {
@@ -756,6 +764,8 @@ export const translations = {
             save: "保存",
             sound: "音效",
             narration: "语音朗读",
+            readingComfort: "舒适阅读模式",
+            readingComfortHint: "更宽字距与行距，阅读更轻松。仅改变显示，不影响证据、奖励或掌握度。",
             rateLimitFree: "免费模型会被自动限速到每分钟约 20 次调用，请耐心等待。",
             rateLimitPaid: "付费模型不会被本应用限速，可即时返回。"
         },
@@ -838,7 +848,8 @@ export const translations = {
                     revealClue: "让我看看线索",
                     revealedFeedback: "这就是证明句，现在选出最佳答案吧。",
                     proofLabel: "故事里的证据",
-                    progress: "已找到 {found}/{total} 条线索"
+                    progress: "已找到 {found}/{total} 条线索",
+                    keyboardHint: "按 1–{total} 选择句子 · 回车确认"
                 },
                 spotFix: {
                     title: "找出捣蛋鬼留下的漏洞",
@@ -856,7 +867,9 @@ export const translations = {
                     freeFixInstruction: "凭记忆输入能让句子正确的词。",
                     freeSubmit: "检查修复",
                     revealOptions: "显示选项（记为线索提示）",
-                    revealedNote: "已显示选项。你照样在学习，只是这次记为有线索提示。"
+                    revealedNote: "已显示选项。你照样在学习，只是这次记为有线索提示。",
+                    keyboardSpotHint: "按 1–{total} 选出出错的词",
+                    keyboardFixHint: "按 1–{total} 选择修复词"
                 },
                 sentenceBuild: {
                     title: "组句",
@@ -875,7 +888,8 @@ export const translations = {
                     trayFullHint: "句子已放满。如果有词块不属于句子，点一下你的句子里的词块把它移走。",
                     removeTile: "移除 {tile}",
                     resultTitle: "目标句子",
-                    yourSentence: "你的句子"
+                    yourSentence: "你的句子",
+                    keyboardHint: "按 1–{total} 放入词块 · 退格键撤回 · 回车检查"
                 },
                 listenFirst: {
                     title: "先听一听",
@@ -886,7 +900,9 @@ export const translations = {
                     textClueLabel: "文字线索",
                     audioUnavailable: "此设备暂不支持朗读，已直接显示文字。这不会计为使用线索。",
                     audioFailed: "此设备暂时无法播放朗读，已直接显示文字。这不会计为使用线索。",
-                    playing: "正在播放…"
+                    playing: "正在播放…",
+                    keyboardHint: "R 重播 · S 慢速 · 按 1–{total} 作答",
+                    keyboardAudioHint: "R 重播 · S 慢速"
                 }
             },
             companion: {

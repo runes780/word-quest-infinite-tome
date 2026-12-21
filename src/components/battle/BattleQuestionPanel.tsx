@@ -234,6 +234,11 @@ export function BattleQuestionPanel({
                         onClick={() => onChoiceSelect(index)}
                         disabled={showResult || clarityDisabled || eliminated}
                         data-eliminated={eliminated ? 'true' : undefined}
+                        // R08: lets a keyboard wrapper (Listen-First) press the real option by index, so
+                        // hidden and eliminated answers stay unselectable for keys exactly as for a tap.
+                        data-answer-option="true"
+                        data-answer-index={index}
+                        data-reading-comfort="text"
                         className={cn(
                             "w-full p-4 rounded-xl border-2 text-left font-medium transition-all relative overflow-hidden group hover:shadow-md hover:scale-[1.02]",
                             clarityDisabled && "opacity-40 pointer-events-none grayscale",
@@ -376,6 +381,7 @@ export function BattleQuestionPanel({
                         currentQuestion.interactionPayload && 'sr-only'
                     )}
                     data-testid="battle-question-stem"
+                    data-reading-comfort="heading"
                 >
                     {currentQuestion.question}
                 </h3>
@@ -482,6 +488,7 @@ export function BattleQuestionPanel({
                         showHint={showHint}
                         showResult={showResult}
                         onRequestTextClue={onToggleHint}
+                        choiceCount={isChoiceMode ? currentQuestion.options.length : undefined}
                     >
                         {standardInput}
                     </ListenFirstQuestion>

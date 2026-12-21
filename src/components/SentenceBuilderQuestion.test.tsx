@@ -371,6 +371,173 @@ describe('SentenceBuilderQuestion', () => {
     });
 });
 
+// --- Keyboard shortcuts (Classroom Ecosystem V4 / R08) -------------------------------------
+// The pool starts in the authored order: library(1) Mia(2) visited(3) the(4) Yesterday(5) .(6), and every
+// key addresses the tiles that are still in the pool at that moment, exactly like the buttons on screen.
+describe('SentenceBuilderQuestion keyboard shortcuts (R08)', () => {
+    const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init });
+
+    beforeEach(() => {
+        (useReducedMotion as jest.Mock).mockReturnValue(false);
+    });
+
+    test('shows a subtle hint with the real tile count', () => {
+        renderComponent();
+        expect(screen.getByTestId('sentence-keyboard-hint')).toHaveTextContent('Keys 1–6 place a tile · Backspace undoes · Enter checks');
+    });
+
+    test('number keys place the matching pool tile in order, and Enter checks the sentence once it is complete', () => {
+        const { onAnswer } = renderComponent();
+
+        ['5', '2', '2', '2', '1', '1'].forEach(press);
+
+        expect(screen.getByTestId('sentence-submit')).not.toBeDisabled();
+        press('Enter');
+
+        expect(onAnswer).toHaveBeenCalledTimes(1);
+        expect(onAnswer).toHaveBeenCalledWith(true, 'Yesterday Mia visited the library.');
+    });
+
+    test('a wrong key order still submits an honest miss, joined the same way a pointer build would be', () => {
+        const { onAnswer } = renderComponent();
+
+        // Always key 1: the first tile still in the pool, six times, gives the authored (wrong) order.
+        ['1', '1', '1', '1', '1', '1', 'Enter'].forEach(press);
+
+        expect(onAnswer).toHaveBeenCalledTimes(1);
+        expect(onAnswer).toHaveBeenCalledWith(false, 'library Mia visited the Yesterday.');
+    });
+
+    test('Backspace removes the last free tile like the Undo button and does nothing once the tray is empty', () => {
+        const { onAnswer } = renderComponent();
+
+        ['1', '1', '1'].forEach(press);
+        expect(screen.getByTestId('sentence-tray-2')).toHaveTextContent('visited');
+
+        press('Backspace');
+        expect(screen.queryByTestId('sentence-tray-2')).not.toBeInTheDocument();
+        expect(tile('visited')).toBeInTheDocument();
+
+        press('Backspace');
+        press('Backspace');
+        press('Backspace');
+        expect(screen.getByRole('group', { name: 'Your sentence' })).toHaveTextContent('Tap a word tile below to start.');
+        expect(screen.getByTestId('sentence-undo')).toBeDisabled();
+
+        press('Enter');
+        expect(onAnswer).not.toHaveBeenCalled();
+    });
+
+    test('Backspace never removes a locked starter tile at support level 2', () => {
+        renderComponent({ supportLevel: 2 });
+
+        press('Backspace');
+
+        expect(screen.getByTestId('sentence-tray-4')).toHaveTextContent('Yesterday');
+        expect(screen.getByTestId('sentence-undo')).toBeDisabled();
+    });
+
+    test('Enter keeps its native meaning on the Undo button and on the tiles: only the Check button or a free focus submits', () => {
+        const { onAnswer } = renderComponent();
+        ['5', '2', '2', '2', '1', '1'].forEach(press);
+
+        fireEvent.click(screen.getByTestId('sentence-undo'));
+        expect(screen.getByTestId('sentence-submit')).toBeDisabled();
+        press('1');
+        expect(screen.getByTestId('sentence-submit')).not.toBeDisabled();
+
+        // Undo focused: Enter belongs to Undo (the browser activates the focused control), not to the shortcut.
+        const undo = screen.getByTestId('sentence-undo');
+        undo.focus();
+        fireEvent.keyDown(undo, { key: 'Enter' });
+        expect(onAnswer).not.toHaveBeenCalled();
+
+        // The enabled Check button itself confirms through the shortcut exactly once.
+        const submit = screen.getByTestId('sentence-submit');
+        submit.focus();
+        fireEvent.keyDown(submit, { key: 'Enter' });
+        expect(onAnswer).toHaveBeenCalledTimes(1);
+        expect(onAnswer).toHaveBeenCalledWith(true, 'Yesterday Mia visited the library.');
+    });
+
+    test('keys address the displayed pool, so a trap tile is placed by its on-screen position like any other word', () => {
+        const trapped: SentenceBuildPayload = { ...payload, distractorTiles: ['visit'] };
+        renderComponent({ payload: trapped });
+
+        const texts = screen.getAllByTestId(/^sentence-tile-/).map((button) => button.textContent);
+        press(String(texts.indexOf('visit') + 1));
+
+        expect(screen.getByRole('button', { name: 'Remove visit' })).toBeInTheDocument();
+        expect(screen.getByTestId('sentence-placed-counter')).toHaveTextContent('1 / 6 words placed');
+    });
+
+    test('keys and Backspace are inert once the sentence is checked (board locked) and the hint disappears', () => {
+        const { onAnswer } = renderComponent();
+        ['5', '2', '2', '2', '1', '1', 'Enter'].forEach(press);
+        expect(onAnswer).toHaveBeenCalledTimes(1);
+
+        expect(screen.queryByTestId('sentence-keyboard-hint')).not.toBeInTheDocument();
+        press('Backspace');
+        press('1');
+        fireEvent.keyDown(window, { key: 'Enter' });
+        expect(onAnswer).toHaveBeenCalledTimes(1);
+    });
+
+    test('shortcuts are inert in the result state (disabled)', () => {
+        const { onAnswer } = renderComponent({ showResult: true });
+
+        expect(screen.queryByTestId('sentence-keyboard-hint')).not.toBeInTheDocument();
+        press('1');
+        press('Backspace');
+        press('Enter');
+
+        expect(onAnswer).not.toHaveBeenCalled();
+        expect(screen.getAllByTestId(/^sentence-tile-/)).toHaveLength(6);
+    });
+
+    test('shortcuts never hijack typing in an input', () => {
+        const onAnswer = jest.fn();
+        render(
+            <div>
+                <input aria-label="Notes" data-testid="notes" />
+                <SentenceBuilderQuestion payload={payload} t={translations.en} supportLevel={1} showResult={false} isCorrect={false} onAnswer={onAnswer} />
+            </div>
+        );
+        const input = screen.getByTestId('notes');
+        input.focus();
+
+        fireEvent.keyDown(input, { key: '1' });
+        fireEvent.keyDown(input, { key: 'Backspace' });
+        fireEvent.keyDown(input, { key: 'Enter' });
+
+        expect(screen.getAllByTestId(/^sentence-tile-/)).toHaveLength(6);
+        expect(onAnswer).not.toHaveBeenCalled();
+        expect(input).toHaveFocus();
+    });
+
+    test('modified keys, key auto-repeat, and keys past the pool size are ignored', () => {
+        renderComponent();
+
+        press('1', { ctrlKey: true });
+        press('1', { metaKey: true });
+        press('1', { repeat: true });
+        press('7');
+        press('r');
+
+        expect(screen.getByRole('group', { name: 'Your sentence' })).toHaveTextContent('Tap a word tile below to start.');
+    });
+
+    test('the hint names the whole pool, traps included, and renders in Chinese for zh learners', () => {
+        renderComponent({ payload: { ...payload, distractorTiles: ['visit'] } });
+        expect(screen.getByTestId('sentence-keyboard-hint')).toHaveTextContent('Keys 1–7 place a tile · Backspace undoes · Enter checks');
+
+        render(
+            <SentenceBuilderQuestion payload={payload} t={translations.zh as unknown as (typeof translations)['en']} supportLevel={1} showResult={false} isCorrect={false} onAnswer={jest.fn()} />
+        );
+        expect(screen.getAllByTestId('sentence-keyboard-hint')[1]).toHaveTextContent('按 1–6 放入词块 · 退格键撤回 · 回车检查');
+    });
+});
+
 describe('buildTilePool', () => {
     const tiles = ['library', 'Mia', 'visited', 'the', 'Yesterday', '.'];
 

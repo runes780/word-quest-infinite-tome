@@ -424,4 +424,140 @@ describe('SpotFixQuestion', () => {
             expect(screen.getByTestId('spot-free-input')).toBeInTheDocument();
         });
     });
+    // --- Keyboard shortcuts (Classroom Ecosystem V4 / R08) ---------------------------------
+    describe('keyboard shortcuts (R08)', () => {
+        // tokens: Yesterday(1) Mia(2) visit(3) the(4) library(5) .(6); the bug `visit` is key 3.
+        // fixOptions: visited(1) visits(2) visit(3).
+        const press = (key: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(window, { key, ...init });
+
+        test('shows the step 1 hint with the real word count, then the fix hint once the bug is caught', () => {
+            renderComponent();
+            expect(screen.getByTestId('spot-keyboard-hint')).toHaveTextContent('Keys 1–6 pick the word');
+
+            press('3');
+
+            expect(screen.getByTestId('spot-fix-options')).toBeInTheDocument();
+            expect(screen.getByTestId('spot-keyboard-hint')).toHaveTextContent('Keys 1–3 choose the fix');
+        });
+
+        test('keys pick the bug word in step 1 and the fix in step 2, reporting the answer exactly like a tap', () => {
+            const { onAnswer } = renderComponent();
+
+            press('3');
+            press('1');
+
+            expect(onAnswer).toHaveBeenCalledTimes(1);
+            expect(onAnswer).toHaveBeenCalledWith(true, 'visited');
+        });
+
+        test('a wrong word in step 1 gives the same warm feedback as a tap and stays in step 1', () => {
+            const { onAnswer } = renderComponent();
+
+            press('2');
+
+            expect(screen.getByTestId('spot-feedback')).toHaveTextContent('That word looks fine! Check the verb or cue word.');
+            expect(screen.getByTestId('spot-token-1').className).toContain('line-through');
+            expect(screen.queryByTestId('spot-fix-options')).not.toBeInTheDocument();
+            expect(onAnswer).not.toHaveBeenCalled();
+        });
+
+        test('a fix crossed out by the Strategy Pouch cannot be chosen by key, exactly as its button is disabled', () => {
+            const { onAnswer } = renderComponent({ eliminatedOptions: ['visits'] });
+
+            press('3');
+            press('2');
+
+            expect(onAnswer).not.toHaveBeenCalled();
+
+            press('1');
+            expect(onAnswer).toHaveBeenCalledWith(true, 'visited');
+        });
+
+        test('keys are inert after the answer is locked and once the result is shown (disabled)', () => {
+            const first = renderComponent();
+            press('3');
+            press('2');
+            expect(first.onAnswer).toHaveBeenCalledTimes(1);
+            // Locked after one answer: more keys never report again.
+            press('1');
+            press('3');
+            expect(first.onAnswer).toHaveBeenCalledTimes(1);
+            first.unmount();
+
+            const shown = renderComponent({ showResult: true });
+            expect(screen.queryByTestId('spot-keyboard-hint')).not.toBeInTheDocument();
+            press('3');
+            press('1');
+            expect(shown.onAnswer).not.toHaveBeenCalled();
+        });
+
+        test('number keys past the count, 0, letters, and modified or auto-repeated keys are ignored', () => {
+            const { onAnswer } = renderComponent();
+
+            press('7');
+            press('0');
+            press('r');
+            press('3', { ctrlKey: true });
+            press('3', { altKey: true });
+            press('3', { repeat: true });
+            expect(screen.queryByTestId('spot-fix-options')).not.toBeInTheDocument();
+
+            press('3');
+            press('4');
+            expect(onAnswer).not.toHaveBeenCalled();
+        });
+
+        test('shortcuts never hijack typing in an input outside the question', () => {
+            const onAnswer = jest.fn();
+            render(
+                <div>
+                    <input aria-label="Notes" data-testid="notes" />
+                    <SpotFixQuestion payload={payload} t={translations.en} supportLevel={1} showResult={false} isCorrect={false} onAnswer={onAnswer} />
+                </div>
+            );
+            const input = screen.getByTestId('notes');
+            input.focus();
+
+            fireEvent.keyDown(input, { key: '3' });
+            fireEvent.keyDown(input, { key: '1' });
+
+            expect(screen.queryByTestId('spot-fix-options')).not.toBeInTheDocument();
+            expect(onAnswer).not.toHaveBeenCalled();
+            expect(input).toHaveFocus();
+        });
+
+        test('L0 free input: the typing box owns the keyboard, so digits never answer and no fix-keys hint is shown', () => {
+            const went: SpotFixPayload = {
+                kind: 'spot-fix',
+                tokens: ['Yesterday', 'Mia', 'goed', 'up', 'the', 'stairs', '.'],
+                bugIndex: 2,
+                correctFix: 'went',
+                fixOptions: ['went', 'goed', 'go', 'goes'],
+                gremlinId: 'clock-thief',
+                allowFreeInput: true
+            };
+            const { onAnswer } = renderComponent({ payload: went, supportLevel: 0 });
+
+            press('3');
+            const input = screen.getByTestId('spot-free-input');
+            expect(input).toHaveFocus();
+            expect(screen.queryByTestId('spot-keyboard-hint')).not.toBeInTheDocument();
+
+            // Typing "goes" would start with these keys; every one of them must reach the box untouched.
+            fireEvent.keyDown(input, { key: '1' });
+            fireEvent.keyDown(input, { key: 'g' });
+            fireEvent.keyDown(input, { key: '4' });
+            expect(onAnswer).not.toHaveBeenCalled();
+            expect(screen.getByTestId('spot-free-input')).toHaveFocus();
+        });
+
+        test('renders both keyboard hints in Chinese for zh learners', () => {
+            render(
+                <SpotFixQuestion payload={payload} t={translations.zh as unknown as (typeof translations)['en']} language="zh" supportLevel={1} showResult={false} isCorrect={false} onAnswer={jest.fn()} />
+            );
+            expect(screen.getByTestId('spot-keyboard-hint')).toHaveTextContent('按 1–6 选出出错的词');
+            press('3');
+            expect(screen.getByTestId('spot-keyboard-hint')).toHaveTextContent('按 1–3 选择修复词');
+        });
+    });
 });

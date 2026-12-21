@@ -1061,7 +1061,7 @@ export function FooterSection() {
   ];
 
   return (
-    <footer className="py-14 px-4 sm:px-6 lg:px-8 border-t border-slate-100 bg-white">
+    <footer data-light-surface="true" className="py-14 px-4 sm:px-6 lg:px-8 border-t border-slate-100 bg-white">
       <div className="max-w-6xl mx-auto">
         <div className="grid grid-cols-2 md:grid-cols-5 gap-2 mb-10">
           {links.map((link) => (

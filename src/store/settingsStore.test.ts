@@ -130,4 +130,125 @@ describe('settings store defaults', () => {
 
         expect(migrated.language).toBe('zh');
     });
+describe('settings store: Reading Comfort mode (R08)', () => {
+    const root = () => document.documentElement;
+
+    afterEach(() => {
+        root().classList.remove('reading-comfort');
+        useSettingsStore.setState({ readingComfortMode: false });
+    });
+
+    test('is off by default and purely presentational: switching it touches nothing else in the store', () => {
+        expect(useSettingsStore.getState().readingComfortMode).toBe(false);
+
+        useSettingsStore.setState({ language: 'zh', theme: 'dark', soundEnabled: false, ttsEnabled: true, learnerFocusMode: true });
+        const before = useSettingsStore.getState();
+
+        useSettingsStore.getState().setReadingComfortMode(true);
+
+        expect(useSettingsStore.getState()).toEqual(expect.objectContaining({
+            readingComfortMode: true,
+            language: before.language,
+            theme: before.theme,
+            soundEnabled: before.soundEnabled,
+            ttsEnabled: before.ttsEnabled,
+            learnerFocusMode: before.learnerFocusMode,
+            apiKey: before.apiKey,
+            model: before.model
+        }));
+
+        useSettingsStore.setState({ language: 'en', theme: 'light', soundEnabled: true, ttsEnabled: false, learnerFocusMode: false });
+    });
+
+    test('applies the reading-comfort class to <html> on toggle, in both directions, and leaves the theme class alone', () => {
+        expect(root().classList.contains('reading-comfort')).toBe(false);
+
+        useSettingsStore.getState().setReadingComfortMode(true);
+        expect(root().classList.contains('reading-comfort')).toBe(true);
+
+        useSettingsStore.getState().setReadingComfortMode(false);
+        expect(root().classList.contains('reading-comfort')).toBe(false);
+    });
+
+    test('coexists with the dark theme class on the same root element', () => {
+        useSettingsStore.getState().setTheme('dark');
+        useSettingsStore.getState().setReadingComfortMode(true);
+
+        expect(root().classList.contains('dark')).toBe(true);
+        expect(root().classList.contains('reading-comfort')).toBe(true);
+
+        useSettingsStore.getState().setTheme('light');
+        expect(root().classList.contains('dark')).toBe(false);
+        expect(root().classList.contains('reading-comfort')).toBe(true);
+    });
+
+    test('only a strict `true` switches it on', () => {
+        useSettingsStore.getState().setReadingComfortMode(true as unknown as boolean);
+        expect(useSettingsStore.getState().readingComfortMode).toBe(true);
+
+        (useSettingsStore.getState().setReadingComfortMode as (value: unknown) => void)('yes');
+        expect(useSettingsStore.getState().readingComfortMode).toBe(false);
+        expect(root().classList.contains('reading-comfort')).toBe(false);
+    });
+
+    test('persists alongside learnerFocusMode, language, and theme', () => {
+        const partialize = useSettingsStore.persist.getOptions().partialize;
+        expect(typeof partialize).toBe('function');
+
+        useSettingsStore.getState().setReadingComfortMode(true);
+        const persisted = partialize?.(useSettingsStore.getState()) as Record<string, unknown>;
+        expect(persisted.readingComfortMode).toBe(true);
+        expect(persisted.learnerFocusMode).toBeDefined();
+        expect(persisted.language).toBeDefined();
+        expect(persisted.theme).toBeDefined();
+        // The open/closed flag of the modal is never persisted.
+        expect(persisted.isSettingsOpen).toBeUndefined();
+    });
+
+    test('migrates settings saved before Reading Comfort existed back to the default typography', () => {
+        const migrate = useSettingsStore.persist.getOptions().migrate;
+
+        const migrated = migrate?.({
+            apiKey: '',
+            apiProvider: 'deepseek',
+            model: 'deepseek-v4-flash',
+            language: 'en',
+            theme: 'light',
+            soundEnabled: true,
+            ttsEnabled: false,
+            learnerFocusMode: true
+        }, 0) as { readingComfortMode: boolean; learnerFocusMode: boolean };
+
+        expect(migrated.readingComfortMode).toBe(false);
+        expect(migrated.learnerFocusMode).toBe(true);
+
+        const restored = migrate?.({
+            apiKey: '', apiProvider: 'deepseek', model: 'deepseek-v4-flash', language: 'en', theme: 'dark',
+            soundEnabled: true, ttsEnabled: false, learnerFocusMode: false, readingComfortMode: true
+        }, 0) as { readingComfortMode: boolean };
+        expect(restored.readingComfortMode).toBe(true);
+    });
+
+    test('applies the saved reading comfort on hydration, exactly like the saved theme', () => {
+        const onRehydrateStorage = useSettingsStore.persist.getOptions().onRehydrateStorage;
+        expect(typeof onRehydrateStorage).toBe('function');
+
+        const afterHydration = onRehydrateStorage!();
+        root().classList.remove('dark', 'reading-comfort');
+        afterHydration({ theme: 'dark', readingComfortMode: true } as never, undefined);
+
+        expect(root().classList.contains('dark')).toBe(true);
+        expect(root().classList.contains('reading-comfort')).toBe(true);
+
+        // A profile that never heard of Reading Comfort hydrates without the class.
+        root().classList.remove('reading-comfort');
+        afterHydration({ theme: 'light', readingComfortMode: undefined } as never, undefined);
+        expect(root().classList.contains('dark')).toBe(false);
+        expect(root().classList.contains('reading-comfort')).toBe(false);
+
+        // No stored state at all (first visit) must not throw and must not switch it on.
+        expect(() => afterHydration(undefined, undefined)).not.toThrow();
+        expect(root().classList.contains('reading-comfort')).toBe(false);
+    });
+});
 });

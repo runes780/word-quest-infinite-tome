@@ -326,6 +326,22 @@ describe('WCAG AA contrast and touch targets', () => {
         expect(offenders).toEqual([]);
     });
 
+    test('the main, nav, and footer are fixed-light islands (data-light-surface) with no dark: utility (R08)', () => {
+        // With the class-based `dark` variant in place, a `dark:` utility would now follow the app theme.
+        // This page is intentionally light in both themes, so its surfaces opt out of that variant.
+        const { container } = renderLanding('en');
+
+        for (const tag of ['main', 'nav', 'footer']) {
+            const surface = container.querySelector(tag);
+            expect(surface).not.toBeNull();
+            expect(surface).toHaveAttribute('data-light-surface', 'true');
+        }
+        expect([...container.querySelectorAll('[class*="dark:"]')]).toEqual([]);
+        // The hardcoded slate palette is what keeps the page AA in both themes; it must stay.
+        expect(container.querySelector('main')?.className).toContain('bg-white');
+        expect(container.querySelector('main')?.className).toContain('text-slate-900');
+    });
+
     test('every link and button is at least 44px tall and shows a focus-visible ring', () => {
         const { container } = renderLanding('en');
         const interactive = Array.from(container.querySelectorAll<HTMLElement>('a, button'));

@@ -66,8 +66,17 @@ function themeTokens(block: string): Record<string, string> {
 }
 
 const css = readFileSync(join(__dirname, 'globals.css'), 'utf-8');
-const lightBlock = css.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1] ?? '';
-const darkBlock = css.match(/\.dark\s*\{([\s\S]*?)\n\}/)?.[1] ?? '';
+// One rule carries the light tokens for the page root AND for every fixed-light island
+// (`[data-light-surface="true"]`, R08); parse that shared block, not just its first selector.
+const LIGHT_TOKEN_BLOCK = /:root,\s*\n\[data-light-surface=["']true["']\]\s*\{([\s\S]*?)\n\}/;
+const DARK_TOKEN_BLOCK = /\n\.dark\s*\{([\s\S]*?)\n\}/;
+const lightMatch = css.match(LIGHT_TOKEN_BLOCK);
+const darkMatch = css.match(DARK_TOKEN_BLOCK);
+if (!lightMatch || !darkMatch) {
+    throw new Error('globals.css must keep the `:root, [data-light-surface="true"] { … }` and `.dark { … }` token blocks');
+}
+const lightBlock = lightMatch[1];
+const darkBlock = darkMatch[1];
 const light = themeTokens(lightBlock);
 const dark = themeTokens(darkBlock);
 
@@ -117,5 +126,17 @@ describe('theme tokens meet WCAG 2.1 AA contrast (4.5:1) in both modes', () => {
         // Guard against the old faint token silently coming back (220 10% 50% measured about 4.2:1 on white).
         expect(parseHsl(light['muted-foreground'])[2]).toBeLessThanOrEqual(40);
         expect(parseHsl(dark['muted-foreground'])[2]).toBeGreaterThanOrEqual(55);
+    });
+
+    test('a fixed-light island keeps AA light tokens while the app is dark (R06: the dark --primary showed through the Guardian Dashboard)', () => {
+        // The light tokens are declared once, for `:root` and for `[data-light-surface="true"]` together,
+        // so a light island resolves exactly the values the tests above already proved for light mode.
+        expect(lightMatch![0].startsWith(':root,')).toBe(true);
+        expect(lightMatch![0]).toContain('[data-light-surface="true"]');
+        // The dark `--primary` (a light violet meant for dark surfaces) is the value that leaked before.
+        expect(dark.primary).not.toBe(light.primary);
+        expect(pairsBelow(light, AA_NORMAL_TEXT)).toEqual([]);
+        // `--primary` text on a white dashboard card: the light indigo clears AA, the dark violet did not.
+        expect(contrastRatio(light.primary, '0 0% 100%')).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
     });
 });

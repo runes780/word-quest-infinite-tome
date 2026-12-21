@@ -1,9 +1,11 @@
 'use client';
 
-import { useId, useState, type ReactNode } from 'react';
+import { useRef, useId, useState, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Check, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { digitKeyToIndex, isActivatableTarget } from '@/lib/keyboardShortcuts';
+import { useMechanicKeyboardShortcuts } from '@/components/useMechanicKeyboardShortcuts';
 import type { translations } from '@/lib/translations';
 import type { EvidenceHighlightPayload } from '@/lib/data/questionInteractions';
 
@@ -28,6 +30,10 @@ interface EvidenceHighlightQuestionProps {
  * `onChoiceSelect` flow. Misses are never penalised; asking to see the clue is
  * honestly recorded as a hint so the evidence engine classifies the attempt as
  * supported.
+ *
+ * Keyboard (R08): `1`..`9` select a sentence (the focus ring marks it) and `Enter` confirms the
+ * selection exactly like a tap, so a Chromebook learner never has to tab through the passage.
+ * Selection alone never evaluates anything; confirming never reveals the clue.
  */
 export function EvidenceHighlightQuestion({
     payload,
@@ -50,6 +56,9 @@ export function EvidenceHighlightQuestion({
     const [found, setFound] = useState<Set<number>>(() => new Set());
     const [missIndex, setMissIndex] = useState<number | null>(null);
     const [revealed, setRevealed] = useState(false);
+    // The sentence picked with a number key and awaiting Enter. Pointer taps never set it.
+    const [keyboardSelected, setKeyboardSelected] = useState<number | null>(null);
+    const segmentRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
     // Reset discovery progress when the host reuses this instance for a different
     // passage. Done during render (the React-documented "previous props" pattern)
@@ -60,6 +69,7 @@ export function EvidenceHighlightQuestion({
         setFound(new Set());
         setMissIndex(null);
         setRevealed(false);
+        setKeyboardSelected(null);
     }
 
     const unlocked = showResult || revealed || found.size > 0;
@@ -67,9 +77,12 @@ export function EvidenceHighlightQuestion({
     const isVerified = (index: number) => (showResult || revealed) ? proofSet.has(index) : found.has(index);
     const isCandidate = (index: number) => !isVerified(index) && (scaffoldSet?.has(index) ?? false);
     const isMiss = (index: number) => missIndex === index && !isVerified(index);
+    // The keyboard can only reach the first nine sentences, like the number row itself.
+    const keyCount = Math.min(payload.passageSegments.length, 9);
 
     const handleSegment = (index: number) => {
         if (showResult) return;
+        setKeyboardSelected(null);
         if (proofSet.has(index)) {
             setMissIndex(null);
             setFound((previous) => new Set(previous).add(index));
@@ -77,6 +90,33 @@ export function EvidenceHighlightQuestion({
             setMissIndex(index);
         }
     };
+
+    const selectSegment = (index: number) => {
+        if (showResult) return;
+        setKeyboardSelected(index);
+        segmentRefs.current[index]?.focus();
+    };
+
+    const confirmSegment = () => {
+        if (keyboardSelected === null) return;
+        handleSegment(keyboardSelected);
+    };
+
+    useMechanicKeyboardShortcuts(!showResult, (event) => {
+        const index = digitKeyToIndex(event.key, keyCount, event);
+        if (index !== null) {
+            event.preventDefault();
+            selectSegment(index);
+            return;
+        }
+        if (event.key !== 'Enter' || keyboardSelected === null) return;
+        // Enter keeps its native meaning on every other control (the reveal button, a choice): only the
+        // selected sentence itself, or a focus on nothing interactive, confirms the selection.
+        const isSelectedSegment = event.target === segmentRefs.current[keyboardSelected];
+        if (!isSelectedSegment && isActivatableTarget(event.target)) return;
+        event.preventDefault();
+        confirmSegment();
+    });
 
     const handleReveal = () => {
         if (showResult || revealed) return;
@@ -103,26 +143,41 @@ export function EvidenceHighlightQuestion({
                     {copy.title}
                 </p>
                 <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{copy.instruction}</p>
+                {!showResult && (
+                    <p
+                        className="mt-1 text-xs leading-relaxed text-muted-foreground"
+                        data-testid="evidence-keyboard-hint"
+                    >
+                        {copy.keyboardHint.replace('{total}', String(keyCount))}
+                    </p>
+                )}
 
                 <div className="mt-3 flex flex-col gap-2" role="group" aria-label={copy.title}>
                     {payload.passageSegments.map((segment, index) => {
                         const verified = isVerified(index);
                         const candidate = isCandidate(index);
                         const miss = isMiss(index);
+                        const keyboardPick = keyboardSelected === index && !verified;
                         return (
                             <button
                                 key={`${passageKey}:${index}`}
                                 type="button"
                                 data-testid={`evidence-segment-${index}`}
+                                data-keyboard-selected={keyboardPick ? 'true' : undefined}
+                                data-reading-comfort="text"
                                 aria-pressed={verified}
                                 disabled={showResult}
                                 onClick={() => handleSegment(index)}
+                                ref={(element) => {
+                                    segmentRefs.current[index] = element;
+                                }}
                                 className={cn(
                                     'flex min-h-[44px] w-full items-start gap-2 rounded-xl border-2 px-3 py-2 text-left text-sm font-medium leading-relaxed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
                                     verified && 'border-emerald-500 bg-emerald-500/10 text-foreground',
                                     candidate && 'border-dashed border-amber-500 bg-amber-500/5',
                                     miss && !verified && 'border-border bg-secondary/70 text-muted-foreground',
-                                    !verified && !candidate && !miss && 'border-border bg-card hover:border-primary hover:bg-primary/5',
+                                    keyboardPick && 'border-primary bg-primary/5 ring-2 ring-primary/40 ring-offset-2 ring-offset-background',
+                                    !verified && !candidate && !miss && !keyboardPick && 'border-border bg-card hover:border-primary hover:bg-primary/5',
                                     showResult && 'cursor-default'
                                 )}
                             >

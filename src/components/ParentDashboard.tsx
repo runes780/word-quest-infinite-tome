@@ -684,11 +684,19 @@ export function ParentDashboard() {
                         {/* WCAG AA (Pedagogy V2 / P08): secondary labels use `text-slate-600` (7.6:1 on white,
                             7.2:1 on slate-50) instead of the old `text-slate-500` (4.5-4.8:1, borderline on tinted
                             panels). This dashboard is a fixed light slate/white surface in BOTH themes (it has no
-                            `dark:` variants), so a `dark:text-slate-300` override would fall to ~1.5:1 here. */}
+                            `dark:` variants), so a `dark:text-slate-300` override would fall to ~1.5:1 here.
+                            `data-light-surface="true"` (R08) makes that a guarantee instead of a convention: no `dark:`
+                            utility inside this subtree can apply while the app is dark, and the theme tokens
+                            (`--primary`, `--foreground`, `--muted-foreground`, `--border`, `--card`, ...) resolve
+                            to the WCAG AA light values here, so a child panel using `text-primary` keeps 7:1 on
+                            white instead of the dark theme's violet (about 4.4:1 on the tinted slate chips, the
+                            R06 finding). */}
                         <motion.div
                             initial={{ scale: 0.98, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
                             exit={{ scale: 0.98, opacity: 0 }}
+                            data-light-surface="true"
+                            data-testid="guardian-dashboard-surface"
                             className="mx-auto flex h-[calc(100vh-1rem)] w-full max-w-[1560px] overflow-hidden rounded-[28px] border border-slate-200 bg-slate-50 text-slate-950 shadow-2xl sm:h-[calc(100vh-2rem)]"
                             onClick={(event) => event.stopPropagation()}
                         >

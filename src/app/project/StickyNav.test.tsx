@@ -48,4 +48,15 @@ describe('StickyNav localization', () => {
     fireEvent.click(zh);
     expect(setLanguage).toHaveBeenCalledWith('zh');
   });
+  test('the nav is a fixed-light island (data-light-surface) and carries no dark: utility (R08)', () => {
+    const { container } = render(
+      <LandingCopyProvider language="en">
+        <StickyNav />
+      </LandingCopyProvider>
+    );
+
+    const nav = container.querySelector('nav');
+    expect(nav).toHaveAttribute('data-light-surface', 'true');
+    expect([...container.querySelectorAll('[class*="dark:"]')]).toEqual([]);
+  });
 });

@@ -6,6 +6,8 @@ import { Ear, Eye, Snail } from 'lucide-react';
 import type { translations } from '@/lib/translations';
 import { detectSpeechLocale, isSpeechSynthesisSupported, speakText, stopSpeech, type TtsPlaybackStatus } from '@/lib/tts';
 import type { ListenFirstPayload } from '@/lib/data/questionInteractions';
+import { digitKeyToIndex } from '@/lib/keyboardShortcuts';
+import { useMechanicKeyboardShortcuts } from '@/components/useMechanicKeyboardShortcuts';
 
 interface ListenFirstQuestionProps {
     payload: ListenFirstPayload;
@@ -21,6 +23,12 @@ interface ListenFirstQuestionProps {
     showResult: boolean;
     /** Ask the parent to mark this attempt as supported (hint used). Never called for a device audio failure. */
     onRequestTextClue: () => void;
+    /**
+     * Number of answer options when the standard input underneath is a choice grid whose buttons each
+     * carry `data-answer-option` and `data-answer-index`. Then `1`..`9` press the matching option (R08).
+     * Omit for a typing or fill-blank input, where the learner's keys belong to their answer.
+     */
+    choiceCount?: number;
     /** The standard answer input (choices, typing, or fill-blank) rendered underneath. */
     children: ReactNode;
 }
@@ -45,6 +53,10 @@ function isAudioFallbackReason(status: TtsPlaybackStatus): status is AudioFallba
  * speech engine, an engine error, or an engine that never starts), the transcript
  * is shown automatically and is NEVER reported as a hint. A hardware or browser
  * failure must not downgrade a learner's evidence to `supported`.
+ *
+ * Keyboard (R08): `R` replays the sentence, `S` plays it slower, and with a choice grid underneath
+ * `1`..`9` press the matching answer option. The keys press the real buttons, so a hidden or
+ * eliminated option stays unselectable for keyboard learners exactly as it is for a tap.
  */
 export function ListenFirstQuestion({
     payload,
@@ -53,6 +65,7 @@ export function ListenFirstQuestion({
     showHint,
     showResult,
     onRequestTextClue,
+    choiceCount,
     children
 }: ListenFirstQuestionProps) {
     const copy = t.battle.interactions.listenFirst;
@@ -69,6 +82,7 @@ export function ListenFirstQuestion({
     const [fallbackReason, setFallbackReason] = useState<AudioFallbackReason | null>(null);
     // The item this instance last committed with; used to detect a host-driven item change after commit.
     const committedPayloadKey = useRef(payloadKey);
+    const answerInputRef = useRef<HTMLDivElement | null>(null);
 
     // Reset when the host reuses this instance for another item (previous-props pattern, no effect).
     const [seenPayloadKey, setSeenPayloadKey] = useState(payloadKey);
@@ -114,6 +128,30 @@ export function ListenFirstQuestion({
         if (!showHint) onRequestTextClue();
     };
 
+    // The keyboard can only reach the first nine options, like the number row itself.
+    const keyCount = choiceCount === undefined ? null : Math.min(choiceCount, 9);
+
+    useMechanicKeyboardShortcuts(!showResult, (event) => {
+        const key = event.key.toLowerCase();
+        if (key === 'r') {
+            event.preventDefault();
+            handleListen();
+            return;
+        }
+        if (key === 's') {
+            event.preventDefault();
+            handlePlaySlower();
+            return;
+        }
+        if (keyCount === null) return;
+        const optionIndex = digitKeyToIndex(event.key, keyCount, event);
+        if (optionIndex === null) return;
+        event.preventDefault();
+        answerInputRef.current
+            ?.querySelector<HTMLButtonElement>(`button[data-answer-option][data-answer-index="${optionIndex}"]`)
+            ?.click();
+    });
+
     return (
         <div
             className="space-y-4"
@@ -128,6 +166,11 @@ export function ListenFirstQuestion({
                     {copy.title}
                 </p>
                 <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{copy.instruction}</p>
+                {!showResult && (
+                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground" data-testid="listen-keyboard-hint">
+                        {(keyCount === null ? copy.keyboardAudioHint : copy.keyboardHint).replace('{total}', String(keyCount ?? ''))}
+                    </p>
+                )}
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                     <button
@@ -201,12 +244,12 @@ export function ListenFirstQuestion({
                         data-testid="listen-transcript"
                     >
                         <p className="text-xs font-black uppercase tracking-wide text-muted-foreground">{copy.textClueLabel}</p>
-                        <p className="mt-1 text-lg font-semibold leading-relaxed text-foreground">{payload.transcriptHint}</p>
+                        <p className="mt-1 text-lg font-semibold leading-relaxed text-foreground" data-reading-comfort="text">{payload.transcriptHint}</p>
                     </motion.div>
                 )}
             </div>
 
-            <div data-testid="listen-answer-input" className="space-y-3">
+            <div data-testid="listen-answer-input" className="space-y-3" ref={answerInputRef}>
                 {children}
             </div>
         </div>

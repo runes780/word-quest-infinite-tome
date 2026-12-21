@@ -25,6 +25,13 @@ interface SettingsState {
      * existing cold-start flow that expects the material composer keeps working.
      */
     learnerFocusMode: boolean;
+    /**
+     * Reading Comfort (舒适阅读模式, Classroom Ecosystem V4 / R08): roomier line, letter, and word
+     * spacing for learners with dyslexia or visual fatigue. Applied as the `reading-comfort` class
+     * on `<html>`. Purely presentational, like `learnerFocusMode`: it never changes evidence,
+     * rewards, FSRS scheduling, or the AI request boundary. Defaults to `false`.
+     */
+    readingComfortMode: boolean;
     isSettingsOpen: boolean;
     setApiKey: (key: string) => void;
     setApiProvider: (provider: AIProvider) => void;
@@ -34,18 +41,27 @@ interface SettingsState {
     setSoundEnabled: (enabled: boolean) => void;
     setTtsEnabled: (enabled: boolean) => void;
     setLearnerFocusMode: (enabled: boolean) => void;
+    setReadingComfortMode: (enabled: boolean) => void;
     setSettingsOpen: (isOpen: boolean) => void;
 }
 
 type PersistedSettingsState = Pick<
     SettingsState,
-    'apiKey' | 'apiProvider' | 'model' | 'language' | 'theme' | 'soundEnabled' | 'ttsEnabled' | 'learnerFocusMode'
+    'apiKey' | 'apiProvider' | 'model' | 'language' | 'theme' | 'soundEnabled' | 'ttsEnabled' | 'learnerFocusMode' | 'readingComfortMode'
 >;
 
 // Apply theme to document
 function applyTheme(theme: Theme) {
     if (typeof document !== 'undefined') {
         document.documentElement.classList.toggle('dark', theme === 'dark');
+    }
+}
+
+// Apply Reading Comfort to the document root (same class contract as the theme, so the CSS in
+// globals.css can rely on `.reading-comfort` exactly like it relies on `.dark`).
+export function applyReadingComfort(enabled: boolean) {
+    if (typeof document !== 'undefined') {
+        document.documentElement.classList.toggle('reading-comfort', enabled === true);
     }
 }
 
@@ -76,6 +92,7 @@ export const useSettingsStore = create<SettingsState>()(
             soundEnabled: true,
             ttsEnabled: false,
             learnerFocusMode: false,
+            readingComfortMode: false,
             isSettingsOpen: false,
             setApiKey: (apiKey) => set({ apiKey }),
             setApiProvider: (apiProvider) => set((state) => ({
@@ -94,6 +111,11 @@ export const useSettingsStore = create<SettingsState>()(
             setSoundEnabled: (soundEnabled) => set({ soundEnabled }),
             setTtsEnabled: (ttsEnabled) => set({ ttsEnabled }),
             setLearnerFocusMode: (learnerFocusMode) => set({ learnerFocusMode: Boolean(learnerFocusMode) }),
+            setReadingComfortMode: (readingComfortMode) => {
+                const enabled = readingComfortMode === true;
+                applyReadingComfort(enabled);
+                set({ readingComfortMode: enabled });
+            },
             setSettingsOpen: (isSettingsOpen) => set({ isSettingsOpen }),
         }),
         {
@@ -114,7 +136,9 @@ export const useSettingsStore = create<SettingsState>()(
                     soundEnabled: state.soundEnabled ?? true,
                     ttsEnabled: state.ttsEnabled ?? false,
                     // Older saved settings predate the focus toggle; they resume on the full studio desk.
-                    learnerFocusMode: state.learnerFocusMode === true
+                    learnerFocusMode: state.learnerFocusMode === true,
+                    // Same for Reading Comfort: an older saved profile keeps the default typography.
+                    readingComfortMode: state.readingComfortMode === true
                 };
             },
             partialize: (state) => ({
@@ -125,13 +149,16 @@ export const useSettingsStore = create<SettingsState>()(
                 theme: state.theme,
                 soundEnabled: state.soundEnabled,
                 ttsEnabled: state.ttsEnabled,
-                learnerFocusMode: state.learnerFocusMode
+                learnerFocusMode: state.learnerFocusMode,
+                readingComfortMode: state.readingComfortMode
             }),
             onRehydrateStorage: () => (state) => {
                 // Apply saved theme on hydration
                 if (state?.theme) {
                     applyTheme(state.theme);
                 }
+                // ... and the saved reading comfort, so the first paint already has the right typography.
+                applyReadingComfort(state?.readingComfortMode === true);
             },
         }
     )

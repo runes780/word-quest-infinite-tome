@@ -8,6 +8,8 @@ import type { translations } from '@/lib/translations';
 import type { SpotFixPayload } from '@/lib/data/questionInteractions';
 import { getGremlin, gremlinName, type UiLanguage } from '@/lib/data/gremlins';
 import { isEliminatedOption } from '@/components/battle/strategyElimination';
+import { digitKeyToIndex } from '@/lib/keyboardShortcuts';
+import { useMechanicKeyboardShortcuts } from '@/components/useMechanicKeyboardShortcuts';
 
 interface SpotFixQuestionProps {
     payload: SpotFixPayload;
@@ -69,6 +71,10 @@ function gremlinDisplayName(gremlinId: string, language: UiLanguage): string {
  *     is actually visible.
  * Result  – the corrected sentence is shown with the fixed token highlighted and
  * the grammar cue underlined.
+ *
+ * Keyboard (R08): `1`..`9` tap the matching word in Step 1 and, when the choices are shown, pick
+ * the matching fix in Step 2. A crossed-out option stays untouchable, exactly as its button is
+ * disabled. In free-input mode the typing box owns the keyboard and digits are never hijacked.
  */
 export function SpotFixQuestion({
     payload,
@@ -144,6 +150,28 @@ export function SpotFixQuestion({
         onRevealOptions?.();
     };
 
+    // The keyboard can only reach the first nine words or options, like the number row itself.
+    const spotKeyCount = Math.min(payload.tokens.length, 9);
+    const fixKeyCount = Math.min(payload.fixOptions.length, 9);
+
+    useMechanicKeyboardShortcuts(!showResult && !answered, (event) => {
+        if (!fixedPhase) {
+            const tokenIndex = digitKeyToIndex(event.key, spotKeyCount, event);
+            if (tokenIndex === null) return;
+            event.preventDefault();
+            handleToken(tokenIndex);
+            return;
+        }
+        // Step 2 in free-input mode is a typing box: the learner's digits belong to their answer.
+        if (showFreeInput) return;
+        const optionIndex = digitKeyToIndex(event.key, fixKeyCount, event);
+        if (optionIndex === null) return;
+        const option = payload.fixOptions[optionIndex];
+        if (isEliminatedOption(option, eliminatedOptions)) return;
+        event.preventDefault();
+        handleFix(option);
+    });
+
     const feedbackText = showResult
         ? isCorrect
             ? copy.correctFix
@@ -179,6 +207,7 @@ export function SpotFixQuestion({
                                     key={`${payloadKey}:${index}`}
                                     type="button"
                                     data-testid={`spot-token-${index}`}
+                                    data-reading-comfort="text"
                                     onClick={() => handleToken(index)}
                                     className={cn(
                                         'inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-xl border-2 px-3 py-2 text-base font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2',
@@ -201,6 +230,12 @@ export function SpotFixQuestion({
                             );
                         })}
                     </div>
+                )}
+
+                {!showResult && !fixedPhase && (
+                    <p className="mt-2 text-xs leading-relaxed text-muted-foreground" data-testid="spot-keyboard-hint">
+                        {copy.keyboardSpotHint.replace('{total}', String(spotKeyCount))}
+                    </p>
                 )}
 
                 {/* Step 2 (free production): type the fix from memory; choices are one honest click away. */}
@@ -273,6 +308,7 @@ export function SpotFixQuestion({
                                         type="button"
                                         data-testid={`spot-option-${option}`}
                                         data-eliminated={eliminated ? 'true' : undefined}
+                                        data-reading-comfort="text"
                                         onClick={() => handleFix(option)}
                                         disabled={answered || eliminated}
                                         className={cn(
@@ -292,6 +328,9 @@ export function SpotFixQuestion({
                                 );
                             })}
                         </div>
+                        <p className="mt-2 text-xs leading-relaxed text-muted-foreground" data-testid="spot-keyboard-hint">
+                            {copy.keyboardFixHint.replace('{total}', String(fixKeyCount))}
+                        </p>
                         {optionsRevealed && (
                             <p className="mt-2 text-xs leading-relaxed text-muted-foreground" data-testid="spot-options-revealed-note">
                                 {copy.revealedNote}

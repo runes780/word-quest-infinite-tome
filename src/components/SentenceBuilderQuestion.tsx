@@ -1,9 +1,11 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Check, Lock, TriangleAlert, Undo2, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { digitKeyToIndex, isActivatableTarget } from '@/lib/keyboardShortcuts';
+import { useMechanicKeyboardShortcuts } from '@/components/useMechanicKeyboardShortcuts';
 import type { translations } from '@/lib/translations';
 import { tileSequencesMatch, type SentenceBuildPayload } from '@/lib/data/questionInteractions';
 
@@ -82,6 +84,10 @@ export function buildTilePool(tiles: readonly string[], distractors: readonly st
  * tile is a native button (keyboard + screen-reader operable, >= 44px).
  * The assembled sequence is compared with `correctOrder` after case and
  * punctuation normalisation and reported through `onTypingAnswer`.
+ *
+ * Keyboard (R08): `1`..`9` place the matching tile still in the pool, `Backspace` removes the last
+ * placed free tile (the Undo button), and `Enter` runs the check once the sentence is complete.
+ * Enter keeps its native meaning on the Undo button and on the tiles themselves.
  */
 export function SentenceBuilderQuestion({
     payload,
@@ -121,6 +127,7 @@ export function SentenceBuilderQuestion({
 
     const [tray, setTray] = useState<TileInstance[]>(initialTray);
     const [submitted, setSubmitted] = useState<string | null>(null);
+    const submitRef = useRef<HTMLButtonElement | null>(null);
 
     // Reset when the host reuses this instance for another sentence (previous-props pattern, no effect).
     const [seenPayloadKey, setSeenPayloadKey] = useState(payloadKey);
@@ -178,6 +185,31 @@ export function SentenceBuilderQuestion({
         onAnswer(correct, sentence);
     };
 
+    // The keyboard can only reach the first nine tiles, like the number row itself.
+    const keyCount = Math.min(poolTiles.length, 9);
+
+    useMechanicKeyboardShortcuts(!locked, (event) => {
+        if (event.key === 'Backspace') {
+            if (tray.length <= lockedCount) return;
+            event.preventDefault();
+            undo();
+            return;
+        }
+        if (event.key === 'Enter') {
+            if (!complete) return;
+            // Enter keeps its native meaning on Undo and on the tiles; the enabled Check button confirms
+            // the same way whether the shortcut or the native click runs it.
+            if (isActivatableTarget(event.target) && event.target !== submitRef.current) return;
+            event.preventDefault();
+            submit();
+            return;
+        }
+        const poolIndex = digitKeyToIndex(event.key, pool.length, event);
+        if (poolIndex === null) return;
+        event.preventDefault();
+        placeTile(pool[poolIndex]);
+    });
+
     return (
         <div className="space-y-4" data-testid="sentence-build" data-reduced-motion={reduceMotion ? 'true' : 'false'}>
             <div className="rounded-2xl border-2 border-sky-500/20 bg-sky-500/5 p-4">
@@ -213,6 +245,7 @@ export function SentenceBuilderQuestion({
                                 key={tile.id}
                                 type="button"
                                 data-testid={`sentence-tray-${tile.id}`}
+                                data-reading-comfort="text"
                                 onClick={() => removeTile(tile)}
                                 disabled={locked || isLocked}
                                 aria-label={isLocked ? `${copy.lockedLabel}: ${tile.text}` : copy.removeTile.replace('{tile}', tile.text)}
@@ -237,6 +270,7 @@ export function SentenceBuilderQuestion({
                             key={tile.id}
                             type="button"
                             data-testid={`sentence-tile-${tile.id}`}
+                            data-reading-comfort="text"
                             onClick={() => placeTile(tile)}
                             disabled={locked || trayFull}
                             className={cn(
@@ -266,6 +300,9 @@ export function SentenceBuilderQuestion({
                             data-testid="sentence-submit"
                             onClick={submit}
                             disabled={!complete}
+                            ref={(element) => {
+                                submitRef.current = element;
+                            }}
                             className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-primary px-5 py-2 text-sm font-black uppercase tracking-wide text-primary-foreground shadow transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-50"
                         >
                             <Check className="h-4 w-4" aria-hidden="true" />
@@ -281,6 +318,12 @@ export function SentenceBuilderQuestion({
                             !complete && <p className="text-xs text-muted-foreground">{copy.submitHint}</p>
                         )}
                     </div>
+                )}
+
+                {!locked && (
+                    <p className="mt-2 text-xs leading-relaxed text-muted-foreground" data-testid="sentence-keyboard-hint">
+                        {copy.keyboardHint.replace('{total}', String(keyCount))}
+                    </p>
                 )}
             </div>
 

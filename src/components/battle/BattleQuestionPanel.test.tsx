@@ -836,6 +836,45 @@ describe('BattleQuestionPanel learning metadata', () => {
             expect(onChoiceSelect).toHaveBeenCalledWith(0);
         });
 
+        test('listen-first choice buttons carry their index and answer from the number keys (R08 keyboard shortcuts)', () => {
+            installSpeechSynthesis();
+            const { onChoiceSelect } = renderPanel({
+                ...bossQuestion,
+                id: 18,
+                isBoss: false,
+                bossStage: undefined,
+                bossTotalStages: undefined,
+                difficulty: 'medium',
+                type: 'grammar',
+                question: 'Listen, then choose the missing preposition.',
+                options: ['at', 'on', 'in', 'under'],
+                correct_index: 0,
+                correctAnswer: 'at',
+                explanation: 'Use at before a clock time.',
+                skillTag: 'preposition_time:at',
+                learningObjectiveId: 'preposition_place_time',
+                questionMode: 'choice',
+                supportLevel: 1,
+                interactionPayload: {
+                    kind: 'listen-first',
+                    spokenText: 'The class starts at nine o’clock.',
+                    transcriptHint: 'The class starts ___ nine o’clock.',
+                    hideTextByDefault: true
+                }
+            });
+
+            // The contract the mechanic's shortcut relies on: every option names its own index.
+            ['at', 'on', 'in', 'under'].forEach((option, index) => {
+                expect(screen.getByRole('button', { name: option })).toHaveAttribute('data-answer-index', String(index));
+                expect(screen.getByRole('button', { name: option })).toHaveAttribute('data-answer-option', 'true');
+            });
+            expect(screen.getByTestId('listen-keyboard-hint')).toHaveTextContent('Keys 1–4 answer');
+
+            fireEvent.keyDown(window, { key: '2' });
+            expect(onChoiceSelect).toHaveBeenCalledTimes(1);
+            expect(onChoiceSelect).toHaveBeenCalledWith(1);
+        });
+
         test('listen-first shows the text without a hint when the device cannot speak (zero-penalty fallback)', () => {
             removeSpeechSynthesis();
             const { onChoiceSelect, onToggleHint } = renderPanel({
