@@ -3,22 +3,23 @@
   "branch": "feat/open-pedagogy-v5",
   "stackedOn": "feat/classroom-ecosystem-v4",
   "baselineCommit": "3a3ba2a",
-  "updatedAt": "2026-12-21T13:52:00+08:00",
+  "updatedAt": "2026-12-21T14:30:00+08:00",
   "tasks": [
     {
       "id": "S01",
       "wave": "W1",
       "title": ".wqpack.json v1 JSON Schema, Spec & Standalone CLI Validator (npm run validate:pack)",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Delegating to GLM-5.4."
+      "status": "done",
+      "commit": "14f0464",
+      "notes": "Shipped Draft 2020-12 schemas/wqpack.v1.schema.json, pure jsonSchemaSubset.ts & packValidatorReport.ts (40 tests), zero-dep scripts/validate-pack.mjs (npm run validate:pack), docs/WQPACK_SPEC.md, and honest README/privacy docs. Built-in 6 chapters pass 0 hard failures & 28/28 Gold-Seal slots; --strict honestly reports 33 advisory distractorFeedback opportunities in Ch 1-4."
     },
     {
       "id": "S02",
       "wave": "W1",
       "title": "Safe CSV & Anki-compatible TSV curriculum interop inside Educator Studio",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     },
     {
       "id": "S03",
