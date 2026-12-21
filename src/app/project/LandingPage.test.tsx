@@ -290,6 +290,47 @@ describe('accurate V3 copy', () => {
         expect(text).toMatch(/并不测量真实学生的学习收益/);
         expect(text).toMatch(/并不声称测得真实学生的学习收益/);
     });
+
+    test('advertises V4/V5 classroom ecosystem, open standard CLI, CSV/Anki interop, and Evaluator Sandbox deep-link in both languages', () => {
+        const en = renderLanding('en');
+        const sandboxLinkEn = screen.getByRole('link', { name: /Try Evaluator Sandbox/ });
+        expect(sandboxLinkEn).toHaveAttribute('href', '/demo?sandbox=open');
+        for (const phrase of [
+            'Offline-first PWA',
+            '#wqpack=',
+            'six anonymous shared-tablet seats',
+            'Educator Sign-Off Queue',
+            'Passage-to-Pack Drafter',
+            'Family Learning Note',
+            'IRB-ready anonymous cohort',
+            'CSV & Anki TSV',
+            'validate:pack',
+            'audit:budgets',
+            'Interactive Synthetic Evaluator Sandbox'
+        ]) {
+            expect(en.text).toContain(phrase);
+        }
+        en.unmount();
+
+        const zh = renderLanding('zh');
+        const sandboxLinkZh = screen.getByRole('link', { name: /体验合成评测沙箱/ });
+        expect(sandboxLinkZh).toHaveAttribute('href', '/demo?sandbox=open');
+        for (const phrase of [
+            '离线优先 PWA',
+            '#wqpack=',
+            '匿名共用平板席位',
+            '逐题教师签核队列',
+            '文本转题草稿助手',
+            '家庭学习单',
+            'IRB 合规匿名队列',
+            'CSV / Anki TSV',
+            'validate:pack',
+            'audit:budgets',
+            '交互式合成评测沙箱'
+        ]) {
+            expect(zh.text).toContain(phrase);
+        }
+    });
 });
 
 // ---------------------------------------------------------------------------

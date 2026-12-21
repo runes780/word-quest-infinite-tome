@@ -36,6 +36,7 @@ import {
   Github,
   ExternalLink,
   FileText,
+  FlaskConical,
   AlertTriangle,
   Mail,
   ArrowRight,
@@ -106,11 +107,15 @@ export function HeroSection() {
 
           {/* Buttons */}
           <ScrollReveal delay={0.4}>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+            <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3">
               <Link href="/demo" className={CTA_PRIMARY}>
                 <Play className="w-4 h-4" aria-hidden="true" />
                 {t.tryDemo}
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
+              <Link href="/demo?sandbox=open" className={CTA_SECONDARY}>
+                <FlaskConical className="w-4 h-4" aria-hidden="true" />
+                {t.trySandbox}
               </Link>
               <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className={CTA_SECONDARY}>
                 <Github className="w-4 h-4" aria-hidden="true" />

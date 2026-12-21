@@ -22,8 +22,33 @@ Run checks before opening a PR:
 ```bash
 npm run lint
 npm test
+npm run test:eval
+npm run test:sim
+npm run simulate:cohort
+npm run validate:pack -- --builtin
+npm run audit:budgets
 npm run build
+npm run test:e2e
 ```
+
+## Authoring & Contributing `.wqpack.json` v1 Community Lesson Packs
+
+Teachers, curriculum authors, and open-source contributors can author reviewed lesson packs with **zero API key and zero backend**:
+
+1. **Read the open standard:** see [docs/WQPACK_SPEC.md](docs/WQPACK_SPEC.md) and the normative JSON Schema Draft 2020-12 at [schemas/wqpack.v1.schema.json](schemas/wqpack.v1.schema.json).
+2. **Author locally (three ways):**
+   - Edit or adapt a chapter inside **Guardian Dashboard → Pack Studio** and export `.wqpack.json`,
+   - Import an RFC-4180 CSV or Anki-compatible TSV deck into Pack Studio (all external rows safely enter as `practice · educator-edited` and never auto-promote to measurement roles or `educator-approved`), or
+   - Author JSON directly using canonical fields and synthetic, original classroom examples.
+3. **Validate before opening a PR:**
+   ```bash
+   npm run validate:pack -- path/to/your-pack.wqpack.json
+   npm run validate:pack -- path/to/your-pack.wqpack.json --strict
+   npm run audit:budgets
+   ```
+   - Zero hard failures (`parseUnitPackJson`, schema validation, blocking sign-off leak checks, and measurement integrity) are mandatory.
+   - Use `--strict` to surface optional advisory checks (such as bilingual `distractorFeedback` coaching for every wrong option) and e-mail/phone privacy warnings.
+   - Never include real student names, school names, teacher contact details, API keys, or copyrighted textbook scans.
 
 ## Propose Issues
 
@@ -50,7 +75,7 @@ For report or screenshot changes, also verify that the exported artifact contain
 
 - Follow the existing TypeScript, React, and Zustand patterns.
 - Prefer small pure helpers for learning-domain calculations.
-- Keep persisted schema changes explicit in `src/db/db.ts`.
+- Keep persisted schema changes explicit in `src/db/schema.ts` (with migration/compatibility tests; `src/db/db.ts` is a thin re-export barrel).
 - Avoid broad refactors unless they directly support the change.
 - Use readable names for learning concepts: event source, skill tag, mastery state, review risk, action evidence.
 

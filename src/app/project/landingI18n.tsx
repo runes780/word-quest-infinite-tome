@@ -40,6 +40,7 @@ export const landingCopy = {
       descriptionEmphasis: 'built by a teacher',
       descriptionEnd: '.',
       tryDemo: 'Try Demo',
+      trySandbox: 'Try Evaluator Sandbox',
       github: 'View on GitHub',
       imageAlt:
         'Concept illustration: a young learner with a wand stands before a glowing open tome in a library, surrounded by floating word cards, a fox companion, and a small dragon',
@@ -299,6 +300,10 @@ export const landingCopy = {
         'Printable Classroom Worksheet with blank Name / Date lines and a Teacher Answer Key that is off by default',
         'Adult Three Questions: counts only — what was done independently, where clues helped, and the next 10-minute step',
         'Anonymous Classroom Receipts and Class Heatmap: a strict 8-key allowlist, percentages hidden below three attempts',
+        'Offline-first PWA, zero-server #wqpack= QR sharing, and six anonymous shared-tablet seats with isolated IndexedDB stores',
+        'Step-by-step Educator Sign-Off Queue and zero-AI Passage-to-Pack Drafter with e-mail/phone privacy blocking',
+        'Four-Week Learning Rhythm, one-page printable Family Learning Note, and IRB-ready anonymous cohort CSV/JSONL export (small-N suppressed below three receipts)',
+        'Open .wqpack.json v1 JSON Schema, safe RFC-4180 CSV & Anki TSV Studio interop, CLI guards (validate:pack, audit:budgets), and the Interactive Synthetic Evaluator Sandbox',
       ],
       receiptLabel: 'A receipt is exactly these 8 keys — never 9:',
       receiptKeys: [
@@ -491,6 +496,7 @@ export const landingCopy = {
       descriptionEmphasis: '由一线教师发起设计',
       descriptionEnd: '。',
       tryDemo: '体验 Demo',
+      trySandbox: '体验合成评测沙箱',
       github: '查看 GitHub',
       imageAlt:
         '概念插画：一位手持魔杖的小学习者站在图书馆里一本发光的打开的魔法书前，周围漂浮着单词卡，旁边有一只小狐狸和一条小龙',
@@ -745,6 +751,10 @@ export const landingCopy = {
         '可打印课堂练习单：姓名、日期留空，教师答案页默认关闭',
         '成人三问：只有计数——独立完成了什么、哪里用到了线索、下一步 10 分钟做什么',
         '匿名班级回执与班级热力图：严格的 8 个字段白名单，作答少于三次时隐藏百分比',
+        '离线优先 PWA、零服务端 #wqpack= 离线二维码分享，以及 6 个严格隔离本地数据库的匿名共用平板席位',
+        '逐题教师签核队列与零 AI 文本转题草稿助手：内置邮箱/手机号隐私拦截，且从不自动跳过人工审核',
+        '四周学习节奏轨迹、一页可打印家庭学习单，以及 IRB 合规匿名队列 CSV/JSONL 导出（少于三份回执自动抑制）',
+        '开放 .wqpack.json v1 规范（JSON Schema）、安全 CSV / Anki TSV 互通、CLI 守卫（validate:pack、audit:budgets）与交互式合成评测沙箱',
       ],
       receiptLabel: '一份回执恰好只有这 8 个字段——绝不会有第 9 个：',
       receiptKeys: [
