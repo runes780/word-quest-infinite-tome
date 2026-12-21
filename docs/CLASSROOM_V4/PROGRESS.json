@@ -3,7 +3,7 @@
   "branch": "feat/classroom-ecosystem-v4",
   "stackedOn": "feat/pedagogy-mastery-v3",
   "baselineCommit": "e6ee203",
-  "updatedAt": "2026-12-21T09:12:00+08:00",
+  "updatedAt": "2026-12-21T09:47:00+08:00",
   "tasks": [
     {
       "id": "R01",
@@ -81,9 +81,9 @@
       "id": "R10",
       "wave": "W4",
       "title": "V4 Playwright E2E flows, privacy audit, docs sync & final 6-command release gate",
-      "status": "in_progress",
+      "status": "paused_quota",
       "commit": null,
-      "notes": "Delegating to GLM-5.4."
+      "notes": "GLM-5.4 hit 5h rate limit (429 code 1308, resets 2026-12-21 12:02:51 +08:00). Preserved working-tree files: tests/browser/classroom-ecosystem-v4.spec.ts + real WCAG/axe fixes in SettingsModal, SeatSwitcher, DashboardWidgets, ParentDashboard (1 remaining WCAG 2.5.3 Launch button aria-label caught by its own new test). Remaining: finish that WCAG 2.5.3 fix, pass all 5 V4 E2E flows + docs sync + 7-command release gate, seal V4 10/10, and begin Stage C V5 (feat/open-pedagogy-v5, S01-S06). Auto-resume scheduled for 2026-12-21T12:05:00+08:00."
     }
   ]
 }
