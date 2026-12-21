@@ -14,15 +14,19 @@ Use this checklist before publishing a GitHub release or claiming a stable miles
 
 Use Node 24 LTS from `.nvmrc`.
 
-Run the full check sequence:
+Run the full check sequence, in this order:
 
 ```bash
 npm run lint
-npm test
+npm test -- --runInBand
 npm run test:eval
+npm run test:sim
+npm run simulate:cohort
 npm run build
 npm run test:e2e
 ```
+
+`npm run simulate:cohort` prints a calibration table from a seeded synthetic simulation (it verifies deterministic invariants and never represents real student learning). `npm run test:e2e` starts the production build on port `3100`, so it needs a fresh `npm run build` first; every Playwright spec scans each screen with axe for serious / critical WCAG 2.1 / 2.2 violations at the full height of the page or panel.
 
 Record the command output summary in the release notes or PR.
 
@@ -65,7 +69,10 @@ Short description of the release.
 ## Tests
 
 - `npm run lint`
-- `npm test`
+- `npm test -- --runInBand`
+- `npm run test:eval`
+- `npm run test:sim`
+- `npm run simulate:cohort`
 - `npm run build`
 - `npm run test:e2e`
 

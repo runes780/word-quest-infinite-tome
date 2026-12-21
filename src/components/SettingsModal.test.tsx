@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { SettingsModal } from './SettingsModal';
 
 const setReadingComfortMode = jest.fn();
@@ -120,5 +120,63 @@ describe('SettingsModal Reading Comfort switch (R08)', () => {
         installStore({ readingComfortMode: undefined, setReadingComfortMode: undefined });
         render(<SettingsModal />);
         expect(screen.getByTestId('toggle-reading-comfort')).toHaveAttribute('aria-checked', 'false');
+    });
+});
+
+describe('SettingsModal accessible names (Classroom Ecosystem V4 / R10)', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        installStore();
+    });
+
+    // Regression, found by the browser spec's full-page axe scan of this dialog (no earlier flow had
+    // ever opened Settings under axe): the model <select> had no accessible name at all — a critical
+    // `select-name` violation — and the API-key input was named only by its `sk-...` placeholder.
+    test('the two native form controls are named by their visible labels, not by a placeholder', () => {
+        render(<SettingsModal />);
+
+        const model = screen.getByRole('combobox');
+        expect(model).toHaveAccessibleName('AI Model');
+        expect(model).toHaveAccessibleDescription('Official DeepSeek models, sent directly to api.deepseek.com.');
+        const label = screen.getByText('AI Model', { selector: 'label' });
+        expect(label).toHaveAttribute('for', model.id);
+
+        const key = screen.getByLabelText('DeepSeek Official API Key');
+        expect(key).toHaveAttribute('type', 'password');
+        expect(key).toHaveAccessibleDescription('Uses the official DeepSeek OpenAI-compatible endpoint.');
+    });
+
+    test('the Chinese desk names the same controls in Chinese', () => {
+        installStore({ language: 'zh' });
+        render(<SettingsModal />);
+
+        expect(screen.getByRole('combobox')).toHaveAccessibleName('AI 模型');
+        expect(screen.getByLabelText('DeepSeek 官方 API Key')).toHaveAttribute('type', 'password');
+        expect(screen.getByRole('group', { name: '主题' })).toBeInTheDocument();
+        expect(screen.getByRole('group', { name: 'API 服务' })).toBeInTheDocument();
+    });
+
+    // The Language, Theme, Narration and API Provider headings head groups of buttons, not a form
+    // control, so they were <label> elements that labelled nothing. Each is now a named group.
+    test('every group of buttons is a labelled group, and no <label> is left without a control', () => {
+        render(<SettingsModal />);
+        const dialog = screen.getByRole('dialog', { name: 'Settings' });
+
+        expect(within(dialog).getByRole('group', { name: 'Language' })).toContainElement(screen.getByRole('button', { name: 'English' }));
+        expect(within(dialog).getByRole('group', { name: 'Theme' })).toContainElement(screen.getByRole('button', { name: 'Dark' }));
+        expect(within(dialog).getByRole('group', { name: 'Narration (TTS)' })).toContainElement(screen.getByRole('button', { name: 'Off' }));
+        expect(within(dialog).getByRole('group', { name: 'API Provider' })).toContainElement(screen.getByRole('button', { name: 'OpenAI' }));
+
+        // The Reading Comfort heading labels its switch through aria-labelledby; every other <label>
+        // in the dialog must point at a real control through `for`, so none is left labelling nothing.
+        const referencedByLabelledby = new Set(
+            Array.from(dialog.querySelectorAll('[aria-labelledby]')).flatMap((node) => (node.getAttribute('aria-labelledby') ?? '').split(/\s+/))
+        );
+        expect(referencedByLabelledby.has(screen.getByText('Reading Comfort', { selector: 'label' }).id)).toBe(true);
+        for (const label of Array.from(dialog.querySelectorAll('label'))) {
+            const forId = label.getAttribute('for');
+            const labelsControl = forId ? document.getElementById(forId) !== null : referencedByLabelledby.has(label.id);
+            if (!labelsControl) throw new Error(`label "${label.textContent}" does not label any control`);
+        }
     });
 });

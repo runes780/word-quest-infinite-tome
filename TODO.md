@@ -1,5 +1,26 @@
 # Word Quest TODO（执行清单）
 
+## 2026-12-21 Classroom Ecosystem V4 — R01–R10 收官（分支 `feat/classroom-ecosystem-v4`）
+
+> 逐任务状态以 [`docs/CLASSROOM_V4/PROGRESS.json`](docs/CLASSROOM_V4/PROGRESS.json) 为准；以下只记录已落地的工程结果，不宣称任何真实学生成效。
+
+- [x] R01 离线优先 PWA：`src/app/manifest.ts`、手绘 SVG 图标、`public/sw.js`（只缓存同源 GET，绝不缓存 `/api/*`、带凭证或含敏感查询串的 URL）、`pwaPolicy.ts`（99 条测试执行真实 worker）、`useOfflineReadiness.ts`、学习桌 `OfflineStatusBadge`
+- [x] R02 零服务器分享链接与离线二维码：`packShareBundle.ts`（`b:` 引用与 `u:` / `z:` raw-DEFLATE 压缩包，经 `parseUnitPackJson` 校验）、纯 TS 的 ISO/IEC 18004 V1–V40 `qrSvg.ts`、`PackSharePanel`、练习单二维码印章、`/demo#wqpack=` 接收端
+- [x] R03 教师签字确认：`educatorSignOff.ts`（内置题全部可签署：R03 时 84 道，R05 扩至 124 道；零 PII、3 阻断 + 2 建议、全题通过才算 `educator-approved`）与 `EducatorSignOffModal.tsx`
+- [x] R04 六个匿名本地席位：`seatProfiles.ts`（零自由文本）、`schema.ts` 透明 Dexie 代理（零 schema 版本升级）、按席位隔离的 `localStorage` 键、`SeatSwitcher`（确认后只重置当前席位）
+- [x] R05 衔接轨第 5、6 章与故事书架轨道筛选（6 章 / 124 题 / 30 页；28 / 28 金印槽位不变；见下节）
+- [x] R06 零密钥“从短文起草”助手：`passagePackDrafter.ts`（4 种题型、防泄露与签字门控、邮箱 / 电话隐私检测、2 条合成样例）与 `PassageDraftPanel.tsx`
+- [x] R07 四周纵向摘要与可打印《家庭学习单》：`longitudinalTrajectory.ts`（4 个滚动 7 天桶、3 次作答小样本下限、独立性趋势、24 小时 / 7 天保持、捣蛋鬼时间线、匿名席位标签允许列表）+ `LongitudinalDigestCard` + `FamilyLearningNoteModal`
+- [x] R08 Tailwind v4 `.dark` 自定义变体修复（固定浅色孤岛）、舒适阅读模式、四种题型的受保护键盘快捷键
+- [x] R09 IRB 就绪的匿名队列导出：`researchCohortExport.ts`（17 列允许列表、两级 `>= 3` 小样本抑制、CSV 公式注入中和、JSONL 来源标记）、`ClassroomSummaryPanel` 的 CSV / JSONL 按钮、`npm run simulate:cohort`（300 次运行 / 0 死锁 / 28 / 28）
+- [x] R10 浏览器规范 `tests/browser/classroom-ecosystem-v4.spec.ts`（5 条流程，390px，零 AI 请求，每屏整页 axe：视口撑到页面 / 面板完整高度，且“已测量但记为 incomplete”的比值视为失败）
+- [x] R10 审计修复（每处配聚焦单元测试）：设置对话框的控件命名（`select-name`）；Seat Switcher 的 `aria-label`（WCAG 2.5.3）；面板 KPI 卡片 / 侧栏 / 推荐行按钮的 `aria-label`（WCAG 2.5.3）；**固定浅色孤岛在深色主题下泄漏**（`[data-light-surface]` 重新声明 Tailwind `--color-*` 别名，`globals.structure.test.ts` 与 `@theme` 逐项对齐）；状态墨色 600 → 700 档（`dashboardToneContrast.test.ts` 用真实调色板重算）；“已通过”胶囊 → `emerald-800`；取消勾选的行不再 `opacity-70`
+- [x] R10 文档同步：`README.md`、`ROADMAP.md`、`TODO.md`、`CHANGELOG.md`、`docs/TEACHER_PILOT_HANDBOOK.md`
+- [x] R10 最终 7 命令门禁：lint 0 / 0；Jest 162 套件 / 2681 测试；`test:eval` 5；`test:sim` 74；`simulate:cohort` PASS；build 0 警告；E2E 25 通过
+- [ ] **人工门禁（不得用自动化替代）**：教师/教研逐题审核内置题目（`system-reviewed` → `educator-approved`）
+- [ ] **人工门禁**：iOS Safari 真机抽查（听音先行、逐句跟读、添加到主屏幕后离线运行）
+- [ ] **外部门禁**：经伦理审批（IRB）、监护人同意与学习者认可的真实学生试点
+
 ## 2026-12-20 Classroom Ecosystem V4 — R05 课程阶梯扩展（分支 `feat/classroom-ecosystem-v4`）
 
 > 逐任务状态以 [`docs/CLASSROOM_V4/PROGRESS.json`](docs/CLASSROOM_V4/PROGRESS.json) 为准；以下只记录已落地的工程结果，不宣称任何真实学生成效。

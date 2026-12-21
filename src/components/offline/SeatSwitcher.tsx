@@ -25,7 +25,10 @@
  * returns to the pill on close; Tab cycles inside; every control is at least 44 px tall;
  * `useReducedMotion()` disables the entrance motion; text uses theme tokens so light and dark stay
  * WCAG AA (`SeatSwitcher.test.tsx` computes the ratios for the custom tones); every text node carries a
- * `lang`; and the dialog is `min-w-0` / `break-words` throughout so nothing overflows at 375 px.
+ * `lang`; the dialog is `min-w-0` / `break-words` throughout so nothing overflows at 375 px; and a
+ * seat button is named by its own visible text (no `aria-label`), so a voice-control user can say
+ * what they see and the name can never drift from it (WCAG 2.5.3 Label in Name; found by the V4
+ * browser spec, serious axe `label-content-name-mismatch`).
  */
 
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react';
@@ -403,7 +406,6 @@ export function SeatSwitcherModal({ language, activeSeatId, onClose, returnFocus
                                             type="button"
                                             data-testid={`select-seat-${seat.id}`}
                                             aria-pressed={isActive ? 'true' : 'false'}
-                                            aria-label={seat.label[language]}
                                             disabled={busy}
                                             onClick={() => void handleSelectSeat(seat.id)}
                                             className={cn(

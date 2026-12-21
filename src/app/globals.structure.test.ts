@@ -14,6 +14,9 @@
  *      WCAG AA light values while the app is dark.
  *   3. Reading Comfort (`.reading-comfort`) is declared cleanly: roomier line, letter, and word spacing,
  *      no web font, no global zoom, and delivered through the theme variables Tailwind really reads.
+ *   4. (R10) A fixed-light island also re-declares the `@theme` aliases (`--color-foreground`, ...).
+ *      Tailwind emits them on `:root` only and they inherit as finished colours, so without the second
+ *      rule every token utility inside the island kept painting dark-theme colours on the light surface.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -114,10 +117,71 @@ describe('globals.css: fixed-light islands keep the light tokens (R08)', () => {
     });
 
     test('the light tokens are declared once only: no second drifting copy of the :root block', () => {
-        const primaryDeclarations = css.match(/--primary:\s*[^;]+;/g) ?? [];
+        // Counted at the start of a declaration, so the island's `--color-primary:` alias below is not mistaken
+        // for a second value of `--primary`.
+        const primaryDeclarations = css.match(/^[ \t]*--primary:\s*[^;]+;/gm) ?? [];
         // light block + dark block: exactly two declarations of --primary in the whole stylesheet.
         expect(primaryDeclarations).toHaveLength(2);
-        expect(css.match(/--muted-foreground:\s*[^;]+;/g)).toHaveLength(2);
+        expect(css.match(/^[ \t]*--muted-foreground:\s*[^;]+;/gm)).toHaveLength(2);
+    });
+});
+
+describe('globals.css: fixed-light islands re-declare the Tailwind aliases too (R10)', () => {
+    // `@theme` emits these aliases on :root only. A custom property resolves its own `var()` references on the
+    // element that declares it and inherits below as a finished value, so `--color-foreground` carries the
+    // ROOT's (dark) answer into the island however `--foreground` is reset there. The R08 dashboard kept its
+    // light ink only where it used palette utilities (`text-slate-600`); every token utility inside the Pack
+    // Studio and the Class Heatmap painted dark-theme colours on the light surface while the app was dark
+    // (both tab headings rendered 1:1). The browser spec's tall-viewport axe scan found it; this keeps the fix.
+    const themeBlock = css.match(/@theme\s*\{([\s\S]*?)\n\}/);
+    // The shared light-token rule (`:root, [data-light-surface="true"] { … }`) also contains the island
+    // selector, so the alias rule is looked for only AFTER that whole rule.
+    const sharedBlock = css.match(/:root,\s*\n\[data-light-surface=["']true["']\]\s*\{([\s\S]*?)\n\}/)!;
+    const afterSharedBlock = css.slice(css.indexOf(sharedBlock[0]) + sharedBlock[0].length);
+    const aliasRule = afterSharedBlock.match(/\n\[data-light-surface=["']true["']\]\s*\{([^}]*?)\n\}/);
+    const aliasBlock = aliasRule ? ([aliasRule[0], aliasRule[1]] as RegExpMatchArray) : null;
+
+    /** `"--color-foreground: hsl(var(--foreground))"` entries of a block whose value reads another variable. */
+    function aliasDeclarations(block: string): Record<string, string> {
+        const entries: Record<string, string> = {};
+        for (const [, name, value] of block.matchAll(/^\s*(--[a-z0-9-]+):\s*([^;]+);/gm)) {
+            if (!value.includes('var(')) continue;
+            entries[name] = value.trim();
+        }
+        return entries;
+    }
+
+    test('every @theme alias that reads a runtime token is re-declared on the island with the same value', () => {
+        expect(themeBlock).not.toBeNull();
+        expect(aliasBlock).not.toBeNull();
+        const themeAliases = aliasDeclarations(themeBlock![1]);
+        const islandAliases = aliasDeclarations(aliasBlock![1]);
+        // The aliases exist at all (a renamed token must not silently drop out of the fix).
+        expect(Object.keys(themeAliases)).toEqual(expect.arrayContaining(['--color-foreground', '--color-background', '--color-primary', '--color-muted-foreground', '--color-border']));
+        // Exactly the same set, exactly the same values: nothing in @theme is left resolving against the root.
+        expect(islandAliases).toEqual(themeAliases);
+    });
+
+    test('the alias rule is its own island-only rule, outside the shared light-token block and after it', () => {
+        // The aliases are not jammed into the shared block (that would hand them to :root a second time).
+        expect(sharedBlock[1]).not.toContain('--color-');
+        expect(aliasRule).not.toBeNull();
+        // Nothing but comments and whitespace sit between the shared block and the alias rule.
+        const between = afterSharedBlock.slice(0, aliasRule!.index);
+        expect(between.replace(/\/\*[\s\S]*?\*\//g, '').trim()).toBe('');
+    });
+
+    test('compiled token utilities go through the alias, which is why resetting the token alone never reached them', async () => {
+        const output = await compileGlobals(['text-foreground', 'bg-background', 'border-border', 'text-muted-foreground']);
+        expect(output).toMatch(/\.text-foreground\s*\{[^}]*color:\s*var\(--color-foreground\)/);
+        expect(output).toMatch(/\.bg-background\s*\{[^}]*background-color:\s*var\(--color-background\)/);
+        expect(output).toMatch(/\.border-border\s*\{[^}]*border-color:\s*var\(--color-border\)/);
+        // Tailwind itself declares the alias for :root only (no island selector), so the island block above is
+        // the only thing that gives the alias a light answer inside a dark app.
+        const rootAlias = output.match(/:root,\s*:host\s*\{[\s\S]*?--color-foreground:\s*hsl\(var\(--foreground\)\);/);
+        expect(rootAlias).not.toBeNull();
+        expect(output).toContain('[data-light-surface="true"] {');
+        expect(output.match(/--color-foreground:\s*hsl\(var\(--foreground\)\);/g)).toHaveLength(2);
     });
 });
 

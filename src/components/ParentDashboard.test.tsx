@@ -1,8 +1,16 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { downloadNodeAsImage, openNodePrintView } from '@/lib/exportReport';
-import { logGuardianDashboardEvent } from '@/db/db';
+import { logGuardianDashboardEvent, upsertStudyActionExecution } from '@/db/db';
 import { ParentDashboard } from './ParentDashboard';
 import { SYNTHETIC_DASHBOARD_LABELS } from '../../tests/fixtures/syntheticLearning';
+
+/**
+ * A navigation or KPI button by its action hint. Since Classroom Ecosystem V4 / R10 these controls are
+ * named by their visible text first, with the action hint appended as screen-reader-only text
+ * (WCAG 2.5.3 Label in Name), so they are found by the tail of their accessible name rather than by
+ * an `aria-label` that used to replace the visible text.
+ */
+const byActionHint = (hint: string) => screen.getByRole('button', { name: (name: string) => name.endsWith(`· ${hint}`) });
 
 const startGame = jest.fn();
 let mockLearningEvents: unknown[] = [];
@@ -440,7 +448,7 @@ describe('ParentDashboard visual information architecture', () => {
         });
 
         expect(screen.getByText('Retained Objectives')).toBeInTheDocument();
-        expect(within(screen.getByLabelText('Open mastery evidence')).getByText('1/1')).toBeInTheDocument();
+        expect(within(byActionHint('Open mastery evidence')).getByText('1/1')).toBeInTheDocument();
         expect(screen.getByText('35/50 XP optional goal')).toBeInTheDocument();
         expect(screen.getByText('9')).toBeInTheDocument();
     });
@@ -464,10 +472,10 @@ describe('ParentDashboard visual information architecture', () => {
             'Open System status',
             'Open Help and support guidance'
         ].forEach((label) => {
-            expect(screen.getByLabelText(label)).toBeInTheDocument();
+            expect(byActionHint(label)).toBeInTheDocument();
         });
 
-        fireEvent.click(screen.getByLabelText('Open Mission follow-through'));
+        fireEvent.click(byActionHint('Open Mission follow-through'));
         expect(scrollTo).toHaveBeenCalled();
         expect(scrollIntoView).not.toHaveBeenCalled();
 
@@ -476,11 +484,11 @@ describe('ParentDashboard visual information architecture', () => {
         expect(scrollTo).toHaveBeenCalled();
 
         scrollTo.mockClear();
-        fireEvent.click(screen.getByLabelText('Open mastery evidence'));
+        fireEvent.click(byActionHint('Open mastery evidence'));
         expect(scrollTo).toHaveBeenCalled();
 
         scrollTo.mockClear();
-        fireEvent.click(screen.getByLabelText('Open learning rhythm evidence'));
+        fireEvent.click(byActionHint('Open learning rhythm evidence'));
         expect(scrollTo).toHaveBeenCalled();
     });
 
@@ -493,25 +501,99 @@ describe('ParentDashboard visual information architecture', () => {
             expect(screen.getByText('Good morning, Guardian!')).toBeInTheDocument();
         });
 
-        expect(screen.getByLabelText('Open Overview insights')).toHaveTextContent('Overview');
-        expect(screen.getByLabelText('Open Learner engagement insights')).toHaveTextContent('Learners');
-        expect(screen.getByLabelText('Open Mission follow-through')).toHaveTextContent('Missions');
-        expect(screen.getByLabelText('Open Knowledge review insights')).toHaveTextContent('Knowledge');
-        expect(screen.getByLabelText('Open Report trends')).toHaveTextContent('Reports');
-        expect(screen.getByLabelText('Open Recommendations')).toHaveTextContent('Recommendations');
-        expect(screen.getByLabelText('Open System status')).toHaveTextContent('Settings');
-        expect(screen.getByLabelText('Open Help and support guidance')).toHaveTextContent('Help & Support');
+        expect(byActionHint('Open Overview insights')).toHaveTextContent('Overview');
+        expect(byActionHint('Open Learner engagement insights')).toHaveTextContent('Learners');
+        expect(byActionHint('Open Mission follow-through')).toHaveTextContent('Missions');
+        expect(byActionHint('Open Knowledge review insights')).toHaveTextContent('Knowledge');
+        expect(byActionHint('Open Report trends')).toHaveTextContent('Reports');
+        expect(byActionHint('Open Recommendations')).toHaveTextContent('Recommendations');
+        expect(byActionHint('Open System status')).toHaveTextContent('Settings');
+        expect(byActionHint('Open Help and support guidance')).toHaveTextContent('Help & Support');
 
         expect(screen.queryByText('Learner Signals')).not.toBeInTheDocument();
         expect(screen.queryByText('Activity')).not.toBeInTheDocument();
         expect(screen.queryByText('System')).not.toBeInTheDocument();
 
-        fireEvent.click(screen.getByLabelText('Open System status'));
+        fireEvent.click(byActionHint('Open System status'));
         expect(scrollTo).toHaveBeenCalled();
 
         scrollTo.mockClear();
-        fireEvent.click(screen.getByLabelText('Open Help and support guidance'));
+        fireEvent.click(byActionHint('Open Help and support guidance'));
         expect(scrollTo).toHaveBeenCalled();
+    });
+
+    // Regression (Classroom Ecosystem V4 / R10, found by this file's label-in-name audit): every
+    // KPI card and sidebar item was a button with `aria-label="<action>"` alone, so its visible text was
+    // not part of its accessible name (serious axe `label-content-name-mismatch`, WCAG 2.5.3). The name
+    // now leads with the visible text and ends with the action.
+    test('KPI cards and sidebar items are named by their visible text, with the action appended (WCAG 2.5.3)', async () => {
+        render(<ParentDashboard />);
+        fireEvent.click(screen.getByLabelText('Open Guardian Dashboard'));
+        await waitFor(() => {
+            expect(screen.getByText('Good morning, Guardian!')).toBeInTheDocument();
+        });
+
+        const masteryCard = byActionHint('Open mastery evidence');
+        expect(masteryCard).not.toHaveAttribute('aria-label');
+        expect(masteryCard).toHaveAccessibleName(/^Retained Objectives .*· Open mastery evidence$/);
+        expect(masteryCard).toHaveTextContent('Retained Objectives');
+        expect(byActionHint('Open mission evidence')).toHaveAccessibleName(/^Missions Completed /);
+        expect(byActionHint('Open question evidence')).toHaveAccessibleName(/^Questions Answered /);
+        expect(byActionHint('Open accuracy evidence')).toHaveAccessibleName(/^Avg\. Accuracy /);
+        expect(byActionHint('Open learning rhythm evidence')).toHaveAccessibleName(/^Active Days /);
+
+        const overviewItem = byActionHint('Open Overview insights');
+        expect(overviewItem).not.toHaveAttribute('aria-label');
+        expect(overviewItem).toHaveAccessibleName('Overview · Open Overview insights');
+        expect(byActionHint('Open Help and support guidance')).toHaveAccessibleName('Help & Support · Open Help and support guidance');
+
+        // No labelled control in the dashboard hides its visible text behind an aria-label any more.
+        for (const control of Array.from(document.querySelectorAll<HTMLElement>('button[aria-label], a[aria-label], [role="button"][aria-label], [role="link"][aria-label]'))) {
+            const visible = (control.textContent ?? '').trim();
+            if (!visible) continue;
+            const label = (control.getAttribute('aria-label') ?? '').toLowerCase();
+            // The same test axe applies: the accessible name must contain the visible text (case-insensitively).
+            if (!label.includes(visible.toLowerCase())) throw new Error(`"${visible.slice(0, 40)}" is hidden behind aria-label "${label}"`);
+        }
+    });
+
+    // Regression (Classroom Ecosystem V4 / R10): each guardian recommendation row holds Start / Launch, Done and
+    // Skip. They were labelled `aria-label="Start Protect Due Memory"` while showing the word "Launch", so the
+    // visible word was missing from the accessible name — the last WCAG 2.5.3 violation the audit above caught
+    // once the KPI cards and sidebar items were fixed. The visible word now leads the name and the
+    // recommendation's title follows as screen-reader-only text.
+    test('recommendation row buttons are named by their visible word, with the recommendation appended (WCAG 2.5.3)', async () => {
+        render(<ParentDashboard />);
+        fireEvent.click(screen.getByLabelText('Open Guardian Dashboard'));
+        await waitFor(() => {
+            expect(screen.getByText('Good morning, Guardian!')).toBeInTheDocument();
+        });
+
+        const launch = screen.getByRole('button', { name: 'Launch · Protect Due Memory' });
+        const done = screen.getByRole('button', { name: 'Done · Protect Due Memory' });
+        const skip = screen.getByRole('button', { name: 'Skip · Protect Due Memory' });
+        const start = screen.getByRole('button', { name: 'Start · Focus on Repeated Cause' });
+        for (const button of [launch, done, skip, start]) expect(button).not.toHaveAttribute('aria-label');
+        // The visible word leads the name, so a voice-control user who says "Launch" or "Skip" hits the button they
+        // see; the appended title keeps the three rows' identically worded buttons apart for a screen reader.
+        expect(launch).toHaveTextContent(/^Launch/);
+        expect(done).toHaveTextContent(/^Done/);
+        expect(skip).toHaveTextContent(/^Skip/);
+        expect(screen.getAllByRole('button', { name: /^Done · / })).toHaveLength(3);
+        expect(screen.getAllByRole('button', { name: /^Skip · / })).toHaveLength(3);
+        expect(screen.getAllByRole('button', { name: /^(Start|Launch) · / })).toHaveLength(2);
+
+        // The renamed buttons still do the same job under the same name.
+        fireEvent.click(launch);
+        expect(startGame).toHaveBeenCalledWith(expect.any(Array), 'SRS Focus: 1 cards', 'srs');
+        fireEvent.click(done);
+        await waitFor(() => {
+            expect(upsertStudyActionExecution).toHaveBeenCalledWith({ actionId: 'srs_focus', status: 'completed', priority: 'urgent', estimatedMinutes: 20 });
+        });
+        fireEvent.click(skip);
+        await waitFor(() => {
+            expect(upsertStudyActionExecution).toHaveBeenCalledWith({ actionId: 'srs_focus', status: 'skipped', priority: 'urgent', estimatedMinutes: 20 });
+        });
     });
 
     test('uses responsive min-width-safe dashboard grids so long evidence text cannot collapse sibling panels', async () => {

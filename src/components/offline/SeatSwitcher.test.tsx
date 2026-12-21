@@ -329,13 +329,48 @@ describe('SeatSwitcherModal: privacy banner and seat grid', () => {
             const seat = within(dialog).getByTestId(`select-seat-${id}`);
             expect(seat).toHaveAttribute('data-testid', `select-seat-${id}`);
             expect(seat).toHaveAttribute('aria-pressed', id === 'seat-default' ? 'true' : 'false');
-            expect(seat).toHaveAccessibleName(label);
+            // The name is the visible text: the active seat's tag is part of what is shown, so it is part of the name.
+            expect(seat).toHaveAccessibleName(id === 'seat-default' ? `${label} Current seat` : label);
             expect(seat).toHaveTextContent(glyph);
             expect(seat).toHaveTextContent(label);
             expect(seat).toHaveTextContent(`Seat ${badge}`);
         }
         expect(within(dialog).getByTestId('active-seat-tag-seat-default')).toHaveTextContent('Current seat');
         expect(within(dialog).queryByTestId('active-seat-tag-seat-owl')).toBeNull();
+    });
+
+    // Regression (Classroom Ecosystem V4 / R10, found by the browser spec's full-page axe scan): every
+    // seat button carried `aria-label="<label>"` while its visible text also showed the glyph and the
+    // `Seat B` badge line, so the visible text was not contained in the accessible name — a serious
+    // `label-content-name-mismatch` (WCAG 2.5.3). A button named by its own content can never drift.
+    test('a seat button is named by its visible text, so a voice-control user can say what they see (WCAG 2.5.3)', async () => {
+        const { dialog } = await openPicker('en');
+        const seats = within(dialog).getAllByTestId(/^select-seat-/);
+        expect(seats).toHaveLength(6);
+        for (const seat of seats) {
+            expect(seat).not.toHaveAttribute('aria-label');
+            const shown = Array.from(seat.querySelectorAll<HTMLElement>(':scope > span:not([aria-hidden="true"])'))
+                .map((node) => (node.textContent ?? '').trim())
+                .filter(Boolean)
+                .join(' ');
+            expect(shown.length).toBeGreaterThan(0);
+            expect(seat).toHaveAccessibleName(shown);
+        }
+        expect(within(dialog).getByTestId('select-seat-seat-default')).toHaveAccessibleName('Default Desk Current seat');
+        expect(within(dialog).getByTestId('select-seat-seat-owl')).toHaveAccessibleName('Owl Seat');
+        expect(within(dialog).getByTestId('select-seat-seat-owl')).not.toHaveAccessibleName(/Seat B|🦉/);
+        // Still one toggle per seat, with its pressed state spoken, and still queryable by name.
+        expect(within(dialog).getByRole('button', { name: 'Owl Seat' })).toHaveAttribute('aria-pressed', 'false');
+        expect(within(dialog).getByRole('button', { name: 'Default Desk Current seat' })).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    test('and in Chinese the seat name follows the visible Chinese text', async () => {
+        const { dialog } = await openPicker('zh');
+        for (const seat of within(dialog).getAllByTestId(/^select-seat-/)) {
+            expect(seat).not.toHaveAttribute('aria-label');
+        }
+        expect(within(dialog).getByTestId('select-seat-seat-default')).toHaveAccessibleName('默认书桌 当前席位');
+        expect(within(dialog).getByTestId('select-seat-seat-owl')).toHaveAccessibleName('猫头鹰席位');
     });
 });
 

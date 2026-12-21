@@ -163,6 +163,20 @@ export function contentReviewStatusLabel(status: string, isZh: boolean) {
 /* Tone classes (Tailwind)                                                                         */
 /* ---------------------------------------------------------------------------------------------- */
 
+/* Status ink is the 700 shade of the Tailwind v4 palette (Classroom Ecosystem V4 / R10). On the light
+   dashboard's surfaces (white, slate-50, slate-100 tiles and the tinted -50 panels) those shades clear
+   WCAG AA for text, 4.5:1. The 600 shades these maps used before were 3.0–3.7:1 there (emerald-600 is
+   3.65:1 and amber-600 3.19:1 on white): the browser spec's tall-viewport axe scan flagged the "Operational"
+   and "Watch" metrics and the trend deltas below the dashboard's fold, where no earlier scan had looked.
+   `dashboardToneContrast.test.ts` recomputes every text and icon pair of these maps from the real palette. */
+const STATUS_INK = {
+    healthy: 'text-emerald-700',
+    critical: 'text-red-700',
+    warning: 'text-amber-700',
+    neutral: 'text-slate-600',
+    muted: 'text-slate-500'
+} as const;
+
 export function statusTextClass(status?: string) {
     return `text-xs ${metricStatusClass(status)}`;
 }
@@ -174,18 +188,32 @@ export function statusPanelClass(status?: string) {
     return 'bg-emerald-50';
 }
 
+/** Icon of the system-status tile. It repeats the status the text beside it spells out, so 3:1 is its floor. */
 export function statusIconClass(status?: string) {
-    if (status === 'critical') return 'text-red-600';
-    if (status === 'warning') return 'text-amber-600';
-    if (status === 'insufficient') return 'text-slate-600';
-    return 'text-emerald-600';
+    if (status === 'critical') return STATUS_INK.critical;
+    if (status === 'warning') return STATUS_INK.warning;
+    if (status === 'insufficient') return STATUS_INK.neutral;
+    return STATUS_INK.healthy;
 }
 
 export function metricStatusClass(status?: string) {
-    if (status === 'met' || status === 'passed' || status === 'healthy' || status === 'operational' || status === 'ok') return 'text-emerald-600';
-    if (status === 'not_met' || status === 'critical') return 'text-red-600';
-    if (status === 'warning') return 'text-amber-600';
-    return 'text-slate-600';
+    if (status === 'met' || status === 'passed' || status === 'healthy' || status === 'operational' || status === 'ok') return STATUS_INK.healthy;
+    if (status === 'not_met' || status === 'critical') return STATUS_INK.critical;
+    if (status === 'warning') return STATUS_INK.warning;
+    return STATUS_INK.neutral;
+}
+
+/** Ink of a `ServiceRow` (the "System status" list): the same status ink as the metric tiles, on white. */
+export function serviceRowToneClasses(status: string): { icon: string; text: string } {
+    if (status === 'healthy' || status === 'operational' || status === 'ok') return { icon: STATUS_INK.healthy, text: STATUS_INK.healthy };
+    if (status === 'insufficient') return { icon: STATUS_INK.muted, text: STATUS_INK.neutral };
+    if (status === 'warning') return { icon: STATUS_INK.warning, text: STATUS_INK.warning };
+    return { icon: STATUS_INK.critical, text: STATUS_INK.critical };
+}
+
+/** Ink of a repeated-cause trend delta (`↓ 1.2pp`, on a slate-50 row): falling is good, rising needs a look. */
+export function trendDeltaToneClass(deltaRate: number) {
+    return deltaRate <= 0 ? STATUS_INK.healthy : STATUS_INK.critical;
 }
 
 export function priorityToneClass(priority: string) {
@@ -208,10 +236,10 @@ export function iconToneClass(tone: Tone) {
 export function progressToneClass(tone: Tone) {
     return {
         blue: { bg: 'bg-blue-50', text: 'text-blue-600', bar: 'bg-blue-600' },
-        green: { bg: 'bg-emerald-50', text: 'text-emerald-600', bar: 'bg-emerald-500' },
-        amber: { bg: 'bg-amber-50', text: 'text-amber-600', bar: 'bg-amber-500' },
+        green: { bg: 'bg-emerald-50', text: 'text-emerald-700', bar: 'bg-emerald-500' },
+        amber: { bg: 'bg-amber-50', text: 'text-amber-700', bar: 'bg-amber-500' },
         purple: { bg: 'bg-violet-50', text: 'text-violet-600', bar: 'bg-violet-500' },
-        red: { bg: 'bg-red-50', text: 'text-red-600', bar: 'bg-red-500' },
+        red: { bg: 'bg-red-50', text: 'text-red-700', bar: 'bg-red-500' },
         slate: { bg: 'bg-slate-100', text: 'text-slate-600', bar: 'bg-slate-500' }
     }[tone];
 }

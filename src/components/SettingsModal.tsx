@@ -3,7 +3,7 @@
 import { useSettingsStore } from '@/store/settingsStore';
 import { Settings, X, RefreshCw, ToggleLeft, ToggleRight, Volume2, VolumeX, Sun, Moon } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useCallback, useState, useEffect } from 'react';
+import { useCallback, useId, useState, useEffect } from 'react';
 import { translations } from '@/lib/translations';
 import { buildModelOptions, RouterModelOption } from '@/lib/ai/modelOptions';
 import { LocalDataBackup } from './LocalDataBackup';
@@ -14,6 +14,21 @@ export function SettingsModal() {
     const [availableModels, setAvailableModels] = useState<RouterModelOption[]>([]);
     const [isLoadingModels, setIsLoadingModels] = useState(false);
     const [showFreeOnly, setShowFreeOnly] = useState(false);
+
+    // Accessible names for every control (Classroom Ecosystem V4 / R10, found by the browser spec's
+    // full-page axe scan: the model <select> had no name at all — a critical `select-name` violation —
+    // the API-key input was named only by its `sk-...` placeholder, and five <label> elements headed
+    // groups of buttons, so they labelled nothing). Each group of buttons is now a `role="group"`
+    // named by its visible heading, and the two native form controls are labelled by their visible text.
+    const languageGroupId = useId();
+    const themeGroupId = useId();
+    const narrationGroupId = useId();
+    const soundGroupId = useId();
+    const providerGroupId = useId();
+    const apiKeyInputId = useId();
+    const apiKeyHintId = useId();
+    const modelSelectId = useId();
+    const modelHintId = useId();
 
     const t = translations[language];
     const isOpenRouter = apiProvider === 'openrouter';
@@ -99,10 +114,10 @@ export function SettingsModal() {
                                 </div>
 
                                 <div data-testid="settings-modal-body" className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
-                                <div>
-                                    <label className="block text-sm font-medium mb-2 text-muted-foreground">
+                                <div role="group" aria-labelledby={languageGroupId}>
+                                    <p id={languageGroupId} className="block text-sm font-medium mb-2 text-muted-foreground">
                                         {t.settings.language}
-                                    </label>
+                                    </p>
                                     <div className="flex gap-2 p-1 bg-secondary/50 rounded-lg border border-input w-fit">
                                         <button
                                             onClick={() => setLanguage('en')}
@@ -119,10 +134,10 @@ export function SettingsModal() {
                                     </div>
                                 </div>
 
-                                <div>
-                                    <label className="block text-sm font-medium mb-2 text-muted-foreground">
+                                <div role="group" aria-labelledby={themeGroupId}>
+                                    <p id={themeGroupId} className="block text-sm font-medium mb-2 text-muted-foreground">
                                         {language === 'zh' ? '主题' : 'Theme'}
-                                    </label>
+                                    </p>
                                     <div className="flex gap-2 p-1 bg-secondary/50 rounded-lg border border-input w-fit">
                                         <button
                                             onClick={() => setTheme('light')}
@@ -182,10 +197,10 @@ export function SettingsModal() {
                                     </p>
                                 </div>
 
-                                <div>
-                                    <label className="block text-sm font-medium mb-2 text-muted-foreground">
+                                <div role="group" aria-labelledby={soundGroupId}>
+                                    <p id={soundGroupId} className="block text-sm font-medium mb-2 text-muted-foreground">
                                         {t.settings.sound}
-                                    </label>
+                                    </p>
                                     <button
                                         onClick={() => setSoundEnabled(!soundEnabled)}
                                         className={`flex items-center gap-2 px-4 py-2 rounded-lg border transition-all ${soundEnabled ? 'bg-primary/20 border-primary text-primary' : 'bg-secondary/50 border-input text-muted-foreground'}`}
@@ -197,10 +212,10 @@ export function SettingsModal() {
                                     </button>
                                 </div>
 
-                                <div>
-                                    <label className="block text-sm font-medium mb-2 text-muted-foreground">
+                                <div role="group" aria-labelledby={narrationGroupId}>
+                                    <p id={narrationGroupId} className="block text-sm font-medium mb-2 text-muted-foreground">
                                         {t.settings.narration}
-                                    </label>
+                                    </p>
                                     <button
                                         onClick={() => setTtsEnabled(!ttsEnabled)}
                                         className={`flex items-center gap-2 px-4 py-2 rounded-lg border transition-all ${ttsEnabled ? 'bg-primary/20 border-primary text-primary' : 'bg-secondary/50 border-input text-muted-foreground'}`}
@@ -212,10 +227,10 @@ export function SettingsModal() {
                                     </button>
                                 </div>
 
-                                <div>
-                                    <label className="block text-sm font-medium mb-2 text-muted-foreground">
+                                <div role="group" aria-labelledby={providerGroupId}>
+                                    <p id={providerGroupId} className="block text-sm font-medium mb-2 text-muted-foreground">
                                         {language === 'zh' ? 'API 服务' : 'API Provider'}
-                                    </label>
+                                    </p>
                                     <div className="flex gap-2 p-1 bg-secondary/50 rounded-lg border border-input w-fit">
                                         <button
                                             onClick={() => setApiProvider('deepseek')}
@@ -239,15 +254,17 @@ export function SettingsModal() {
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium mb-2 text-muted-foreground">
+                                    <label htmlFor={apiKeyInputId} className="block text-sm font-medium mb-2 text-muted-foreground">
                                         {apiKeyLabel}
                                     </label>
                                     <div className="flex gap-2">
                                         <input
+                                            id={apiKeyInputId}
                                             type="password"
                                             value={apiKey}
                                             onChange={(e) => setApiKey(e.target.value)}
                                             placeholder={apiKeyPlaceholder}
+                                            aria-describedby={apiKeyHintId}
                                             className="flex-1 bg-secondary/50 border border-input rounded-lg p-3 text-foreground focus:ring-2 focus:ring-primary outline-none"
                                         />
                                         {isOpenRouter && (
@@ -260,7 +277,7 @@ export function SettingsModal() {
                                             </button>
                                         )}
                                     </div>
-                                    <p className="text-xs text-muted-foreground mt-1">
+                                    <p id={apiKeyHintId} className="text-xs text-muted-foreground mt-1">
                                         {apiProvider === 'deepseek'
                                             ? (language === 'zh'
                                                 ? '使用 DeepSeek 官方 OpenAI 兼容接口。'
@@ -286,7 +303,7 @@ export function SettingsModal() {
 
                                 <div>
                                     <div className="flex justify-between items-center mb-2">
-                                        <label className="block text-sm font-medium text-muted-foreground">
+                                        <label htmlFor={modelSelectId} className="block text-sm font-medium text-muted-foreground">
                                             {t.settings.model}
                                         </label>
                                         {isOpenRouter && (
@@ -305,9 +322,11 @@ export function SettingsModal() {
                                     </div>
                                     <div className="relative">
                                         <select
+                                            id={modelSelectId}
                                             value={model}
                                             onChange={(e) => setModel(e.target.value)}
                                             disabled={isLoadingModels}
+                                            aria-describedby={modelHintId}
                                             className="w-full bg-secondary/50 border border-input rounded-lg p-3 text-foreground focus:ring-2 focus:ring-primary outline-none appearance-none"
                                         >
                                             {displayModels.map((m) => (
@@ -324,7 +343,7 @@ export function SettingsModal() {
                                             )}
                                         </div>
                                     </div>
-                                    <p className="text-xs text-muted-foreground mt-1">
+                                    <p id={modelHintId} className="text-xs text-muted-foreground mt-1">
                                         {apiProvider === 'deepseek'
                                             ? (language === 'zh'
                                                 ? 'DeepSeek 官方模型，直接请求 api.deepseek.com。'

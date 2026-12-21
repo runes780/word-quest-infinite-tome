@@ -117,6 +117,11 @@ describe('EducatorPackStudio', () => {
         const toggledOffCount = GOLDEN_UNIT_PACK_ITEM_COUNT - 1;
         fireEvent.click(within(toggled).getByRole('checkbox'));
         expect(toggled).toHaveAttribute('data-enabled', 'false');
+        // A deselected item is still text an educator reads (Classroom Ecosystem V4 / R10): the row used to carry
+        // `opacity-70`, which dropped its 11px status chips to 2.9–3.4:1 (the browser spec's whole-panel axe scan
+        // after "Clear all"). The neutral tint and the empty checkbox carry the state; nothing dims the text.
+        expect(toggled).not.toHaveClass(/\bopacity-/);
+        expect(toggled).toHaveClass('bg-secondary/30');
         expect(screen.getByText(`Items · ${toggledOffCount} of ${GOLDEN_UNIT_PACK_ITEM_COUNT} items selected`)).toBeInTheDocument();
 
         fireEvent.click(screen.getByTestId('studio-download'));
@@ -1149,6 +1154,11 @@ describe('EducatorPackStudio', () => {
             expect(queueButton()).toHaveTextContent('Sign-Off: 1 / 23 approved');
             expect(pillFor(ITEM_IDS[0])).toHaveAttribute('data-state', 'approved');
             expect(pillFor(ITEM_IDS[0])).toHaveTextContent('Approved');
+            // WCAG AA (Classroom Ecosystem V4 / R10, found by the browser spec's whole-panel axe scan): the approved
+            // pill sits on emerald-500/10 over the row tint, where `text-emerald-700` fell to 4.37:1. The 800 shade
+            // clears 6:1 on every row tint of the studio.
+            expect(pillFor(ITEM_IDS[0])).toHaveClass('text-emerald-800');
+            expect(pillFor(ITEM_IDS[0])).not.toHaveClass('text-emerald-700');
             expect(pillFor(ITEM_IDS[1])).toHaveAttribute('data-state', 'pending');
             expect(statusPill()).toHaveAttribute('data-state', 'partial');
             expect(statusPill()).toHaveTextContent('22 of 23 items still need your review · exports stay below educator-approved');

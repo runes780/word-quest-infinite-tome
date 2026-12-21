@@ -115,6 +115,7 @@ import {
     statusTextClass,
     systemStatusDetail,
     systemStatusLabel,
+    trendDeltaToneClass,
     type RangeOption,
     type Tone
 } from './dashboard/dashboardFormatters';
@@ -161,7 +162,7 @@ interface DashboardNavItem {
     id: DashboardSectionId;
     icon: typeof Home;
     label: string;
-    ariaLabel: string;
+    actionHint: string;
 }
 
 const FALLBACK_REPEATED_GOAL: RepeatedCauseBaselineSummary = {
@@ -278,55 +279,55 @@ export function ParentDashboard() {
             id: 'overview',
             icon: Home,
             label: isZh ? '总览' : 'Overview',
-            ariaLabel: isZh ? '打开总览证据' : 'Open Overview insights'
+            actionHint: isZh ? '打开总览证据' : 'Open Overview insights'
         },
         {
             id: 'acceptance',
             icon: Users,
             label: isZh ? '学习者' : 'Learners',
-            ariaLabel: isZh ? '打开学习者证据' : 'Open Learner engagement insights'
+            actionHint: isZh ? '打开学习者证据' : 'Open Learner engagement insights'
         },
         {
             id: 'plan',
             icon: Layers,
             label: isZh ? '任务执行' : 'Missions',
-            ariaLabel: isZh ? '打开任务执行' : 'Open Mission follow-through'
+            actionHint: isZh ? '打开任务执行' : 'Open Mission follow-through'
         },
         {
             id: 'mastery',
             icon: BookOpen,
             label: isZh ? '知识库' : 'Knowledge',
-            ariaLabel: isZh ? '打开知识复习证据' : 'Open Knowledge review insights'
+            actionHint: isZh ? '打开知识复习证据' : 'Open Knowledge review insights'
         },
         {
             id: 'trend',
             icon: BarChart3,
             label: isZh ? '报告' : 'Reports',
-            ariaLabel: isZh ? '打开报告趋势' : 'Open Report trends'
+            actionHint: isZh ? '打开报告趋势' : 'Open Report trends'
         },
         {
             id: 'recommendations',
             icon: Sparkles,
             label: isZh ? '建议' : 'Recommendations',
-            ariaLabel: isZh ? '打开建议' : 'Open Recommendations'
+            actionHint: isZh ? '打开建议' : 'Open Recommendations'
         },
         {
             id: 'contentReview',
             icon: ShieldCheck,
             label: isZh ? '内容审核' : 'Content Review',
-            ariaLabel: isZh ? '打开 AI 内容审核队列' : 'Open AI content review queue'
+            actionHint: isZh ? '打开 AI 内容审核队列' : 'Open AI content review queue'
         },
         {
             id: 'stability',
             icon: Settings,
             label: isZh ? '设置' : 'Settings',
-            ariaLabel: isZh ? '打开系统状态' : 'Open System status'
+            actionHint: isZh ? '打开系统状态' : 'Open System status'
         },
         {
             id: 'repeatedCause',
             icon: HelpCircle,
             label: isZh ? '帮助' : 'Help & Support',
-            ariaLabel: isZh ? '打开帮助建议' : 'Open Help and support guidance'
+            actionHint: isZh ? '打开帮助建议' : 'Open Help and support guidance'
         }
     ], [isZh]);
 
@@ -717,7 +718,7 @@ export function ParentDashboard() {
                                             key={item.id}
                                             icon={item.icon}
                                             label={item.label}
-                                            ariaLabel={item.ariaLabel}
+                                            actionHint={item.actionHint}
                                             active={activeSection === item.id}
                                             onClick={() => scrollToSection(item.id)}
                                         />
@@ -892,7 +893,7 @@ export function ParentDashboard() {
                                             tone="blue"
                                             icon={LineChart}
                                             ringValue={retainedObjectiveRate}
-                                            ariaLabel={isZh ? '打开掌握度证据' : 'Open mastery evidence'}
+                                            actionHint={isZh ? '打开掌握度证据' : 'Open mastery evidence'}
                                             onClick={() => scrollToSection('mastery')}
                                         />
                                         <KpiCard
@@ -901,7 +902,7 @@ export function ParentDashboard() {
                                             helper={latestMission}
                                             tone="amber"
                                             icon={Trophy}
-                                            ariaLabel={isZh ? '打开任务证据' : 'Open mission evidence'}
+                                            actionHint={isZh ? '打开任务证据' : 'Open mission evidence'}
                                             onClick={() => scrollToSection('plan')}
                                         />
                                         <KpiCard
@@ -910,7 +911,7 @@ export function ParentDashboard() {
                                             helper={isZh ? `正确 ${snapshot?.totals.correct || 0}` : `${snapshot?.totals.correct || 0} correct`}
                                             tone="green"
                                             icon={HelpCircle}
-                                            ariaLabel={isZh ? '打开答题证据' : 'Open question evidence'}
+                                            actionHint={isZh ? '打开答题证据' : 'Open question evidence'}
                                             onClick={() => scrollToSection('events')}
                                         />
                                         <KpiCard
@@ -919,7 +920,7 @@ export function ParentDashboard() {
                                             helper={engagementSnapshot ? statusCopy(engagementSnapshot.dailyChallengeParticipation.status, isZh) : lastActiveLabel}
                                             tone="purple"
                                             icon={Target}
-                                            ariaLabel={isZh ? '打开正确率证据' : 'Open accuracy evidence'}
+                                            actionHint={isZh ? '打开正确率证据' : 'Open accuracy evidence'}
                                             onClick={() => scrollToSection('trend')}
                                         />
                                         <KpiCard
@@ -928,7 +929,7 @@ export function ParentDashboard() {
                                             helper={dailyFlameHelper}
                                             tone="red"
                                             icon={CalendarDays}
-                                            ariaLabel={isZh ? '打开学习节奏证据' : 'Open learning rhythm evidence'}
+                                            actionHint={isZh ? '打开学习节奏证据' : 'Open learning rhythm evidence'}
                                             onClick={() => scrollToSection('recommendations')}
                                         />
                                     </section>
@@ -1098,7 +1099,7 @@ export function ParentDashboard() {
                                                         <div key={trend.windowDays} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs">
                                                             <span>{trend.windowDays}d</span>
                                                             <span>{formatPercent(trend.current.repeatRate)}</span>
-                                                            <span className={trend.deltaRate <= 0 ? 'text-emerald-600' : 'text-red-600'}>
+                                                            <span className={trendDeltaToneClass(trend.deltaRate)}>
                                                                 {trend.deltaRate <= 0 ? '↓' : '↑'} {Math.abs(trend.deltaRate * 100).toFixed(1)}pp
                                                             </span>
                                                         </div>

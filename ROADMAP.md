@@ -357,6 +357,37 @@
 - 设计与不变量：[`docs/PEDAGOGY_JOY_V2/BLUEPRINT.md`](docs/PEDAGOGY_JOY_V2/BLUEPRINT.md)；逐任务进度账本（含提交哈希）：[`docs/PEDAGOGY_JOY_V2/PROGRESS.json`](docs/PEDAGOGY_JOY_V2/PROGRESS.json)。
 - 研究边界不变：以上为经合成数据与自动化验证的工程改动。策略工具是否会沉淀为独立习惯（M2 假设）、双题复核是否发生迁移，均为待教师主导试点验证的研究假设，**不得用自动化测试替代这些结论**。
 
+### 2026-12-21 Classroom Ecosystem V4 — R01–R10 收官（工程完成；待人工/外部门禁）
+
+- 蓝图与逐任务台账：[`docs/CLASSROOM_V4/BLUEPRINT.md`](docs/CLASSROOM_V4/BLUEPRINT.md)、[`docs/CLASSROOM_V4/PROGRESS.json`](docs/CLASSROOM_V4/PROGRESS.json)（含提交哈希）。四个波次共十项（W1：R01–R03；W2：R04–R06；W3：R07–R08；W4：R09–R10），全部在本机、确定性、零 AI 请求下运行。
+- W1：
+  - R01 真正的离线优先 PWA：`src/app/manifest.ts`（*Word Quest: Infinite Tome*，`start_url: /demo`，`display: standalone`）+ 两个手绘 SVG 图标 + `public/sw.js`（预缓存 `/demo`、`/project`、清单、图标与带哈希的应用外壳；只缓存同源 GET 请求，绝不缓存 `/api/*`、带 `Authorization` 的请求、查询串含 key/token/secret 等的 URL，也绝不联系 AI 主机；`pwaPolicy.ts` 99 条测试直接执行真实 worker）。学习桌的 **Classroom Resilience** 徽标（`OfflineStatusBadge`）只报告设备状态：worker 激活后显示 *Offline Ready · Local-first*，断网时显示 *Offline · All 6 chapters & reviews still work*。
+  - R02 零服务器分享链接与离线二维码：`/demo#wqpack=` 携带内置章节引用（`b:<id>`）或压缩包（`u:` / `z:`，零依赖 raw-DEFLATE 编码），均经与文件导入相同的 `parseUnitPackJson` 校验；片段只消费一次且不重载页面；被篡改的链接触发诚实的 `role="alert"`，且不影响后续有效链接。二维码由纯 TypeScript 的 ISO/IEC 18004 编码器（V1–V40，`qrSvg.ts`）直接绘制成 SVG，不依赖任何二维码服务；`PackSharePanel` 与练习单页眉的二维码印章共用。
+  - R03 逐步的教师签字确认队列：`educatorSignOff.ts` 的 3 项阻断检查（`no-stem-leak`、`no-hint-leak`、`measurement-context`）+ 2 项建议检查；**Educator Sign-Off Queue** 一次展示一题；逐题通过 / 撤回，保存编辑即撤销通过；只有每一道已选题目都获得通过，课时包才标记为 `educator-approved`。没有“全部通过”；通过标记是匿名的本地工作流印章，不保存或导出姓名、邮箱、学校或设备信息。
+- W2：
+  - R04 六个匿名本地席位：`seatProfiles.ts` 固定目录（**Default Desk、Owl、Fox、Otter、Robin、Turtle Seat**），没有任何自由文本字段；除默认席位外每个席位拥有自己的 IndexedDB 数据库（`WordQuestDB__<seatId>`）与 `localStorage` 命名空间（`schema.ts` 中的透明 Dexie 代理，**零 schema 版本升级**，默认席位沿用旧库，现有安装、备份与测试零变化）。**Seat Switcher** 一键交接；**Clear This Seat** 经明确确认后只清除当前席位的记录，绝不触碰其它席位与共用的 AI 密钥、语言、主题。
+  - R05 六章两级课程阶梯：第 1–4 章（Foundations，小学高年级）+ 第 5–6 章（Bridge Track，初中衔接）——**124 道已审核题、30 页插图故事、28 / 28 离线金印槽位**（详见下一节）。
+  - R06 确定性的零密钥“从短文起草”助手：Pack Studio 的第三个来源 **Draft from Passage**——粘贴英文短文（或选择两条合成样例之一），点击 **Generate Local Draft (Zero AI)**，规则引擎在本机跨四种题型起草练习题；短文中出现邮箱或电话号码会触发隐私提醒并拒绝起草；每道草稿都是 `practice · educator-edited`，需走同样的签字确认。
+- W3：
+  - R07 四周学习节奏与可打印的《家庭学习单》：`longitudinalTrajectory.ts` 把最近四个滚动周的本地作答读成语义表格（作答数、独立占比、24 小时回声、7 天回声、修复次数），某周作答少于 3 次时隐藏占比，只有在两周可读时才给出诚实的趋势（`rising` / `steady` / `more-support` / `insufficient`），并把失误归入对应的捣蛋鬼时间线。《家庭学习单》把摘要印成一页：只有周级计数，只写匿名席位标签、绝不写姓名，带有明确的“支持性摘要——不是考试分数或正式评估”声明与“绝不包含”清单；打印视图只带走纸张，不带走对话框。
+  - R08 深色主题修复、舒适阅读与键盘快捷键：Tailwind v4 默认没有 `dark` 变体，`@custom-variant dark` 现在跟随 settingsStore 切换的 `.dark` 类而不是操作系统，并在固定浅色孤岛（`[data-light-surface="true"]`：家长/教师面板、`/project` 展示页）内退出。**舒适阅读模式**（设置）只放宽阅读面的字距、词距与行距——仅改变显示，不影响证据、奖励或掌握度。四种题型都支持受保护的键盘快捷键（数字 `1`–`9` 选项 / 语块 / 句子；语块组句 `Backspace` / `Enter`；听音先行 `R` 重播 / `S` 慢速），在文本框内不生效，也绝不覆盖 Ctrl / Cmd / Alt。
+- W4：
+  - R09 IRB 就绪的匿名队列导出与校准 CLI（见上文 R09 与 README 的 R09 小节）。
+  - R10 真实浏览器规范 `tests/browser/classroom-ecosystem-v4.spec.ts`（5 条流程，390px，零 AI 请求）、无障碍审计、文档同步与 7 命令发布门禁。
+- 最终门禁（R10 完成时的树上）：`npm run lint`（0 错误、0 警告）、`npm test -- --runInBand`（162 套件 / 2681 测试）、`npm run test:eval`（5 通过）、`npm run test:sim`（74 通过）、`npm run simulate:cohort`（PASS：6 章 × 50 种子 = 300 次运行全部完成，0 死锁，0 测量门违规，156/156 测量节点解决，28/28 金印槽位）、`npm run build`（0 警告）、`npm run test:e2e`（25 通过，7 个文件，含 5 条 V4 流程）。
+- R10 审计发现并修复的真实问题（每处均配聚焦单元测试）：
+  - 设置对话框：AI 模型 `<select>` 没有可访问名称（关键级 axe `select-name`）、API 密钥输入框只靠占位符命名、五个 `<label>` 什么也没标注。
+  - Seat Switcher：席位按钮用 `aria-label` 遮住了可见文本（WCAG 2.5.3）。
+  - 家长/教师面板：每个 KPI 卡片、侧栏项与推荐行的 Start / Launch / Done / Skip 按钮都只靠 `aria-label` 命名，可见文本被遮住——现在可见文本领先、动作追加为读屏文本。
+  - **固定浅色孤岛在深色主题下泄漏**：Tailwind 只在 `:root` 上输出 `--color-*` 别名，而自定义属性以“已算完的颜色”向下继承，于是 Pack Studio 与 Class Heatmap 里所有基于 token 的工具类都在浅色面板上画出了深色主题的颜色——128 个文本节点低于 AA，两个标签页标题 1:1（不可见）。孤岛现在重新声明这些别名（`globals.structure.test.ts` 将其与 `@theme` 逐项对齐）。
+  - 状态墨色（`emerald-600`、`amber-600` 等）在浅色表面只有 3.0–3.7:1，改为 700 档（`dashboardToneContrast.test.ts` 用真实调色板重新计算每一对文字 / 图标）。“已通过”胶囊实测 4.37:1，改为 `emerald-800`。Pack Studio 取消勾选的行通过 `opacity-70` 把状态芯片压到 2.9–3.4:1，不再变暗。
+  - 门禁本身也被纠正：axe 只对屏上节点判定对比度与 label-in-name，因此规范现在先把视口撑到页面 / 面板的完整高度再扫描，并把“已测量但只记为 incomplete”的比值视为失败。
+- 仍未关闭的人工/外部门禁（不得用自动化测试替代）：
+  - 教师/教研逐题审核内置题目，把 `system-reviewed` 升为 `educator-approved` 后再进课堂。
+  - iOS Safari 真机抽查：听音先行与逐句跟读，以及把应用添加到主屏幕后离线运行（浏览器流程跑在桌面 Chromium 上）。
+  - 经伦理审批（IRB）、监护人同意与学习者认可的真实学生试点；试点前不宣称任何实测学习收益。
+- 研究边界不变：以上为经合成数据与自动化验证的工程改动；家庭便签、队列导出与四周摘要都是支持性证据，不是对学生的最终评判。
+
 ### 2026-12 Classroom Ecosystem V4 — R05 课程阶梯扩展（工程完成；待人工/外部门禁）
 
 - 蓝图与逐任务台账：[`docs/CLASSROOM_V4/BLUEPRINT.md`](docs/CLASSROOM_V4/BLUEPRINT.md)、[`docs/CLASSROOM_V4/PROGRESS.json`](docs/CLASSROOM_V4/PROGRESS.json)。

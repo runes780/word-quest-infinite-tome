@@ -46,6 +46,7 @@ import {
     iconToneClass,
     metricStatusClass,
     priorityToneClass,
+    serviceRowToneClasses,
     serviceStatusCopy,
     statusCopy,
     type Tone,
@@ -267,7 +268,7 @@ export function RecommendationRow({
     return (
         <div className="rounded-2xl border border-slate-100 bg-slate-50 p-3">
             <div className="flex items-start gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-700">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-700" aria-hidden="true">
                     <Target className="h-5 w-5" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -284,29 +285,37 @@ export function RecommendationRow({
                             <p><span className="font-black text-slate-800">{isZh ? '完成后结果' : 'Result after completion'}:</span> {action.resultAfterCompletion}</p>
                         )}
                     </div>
+                    {/* Each button is named by the text it shows, with the recommendation's title appended as
+                        screen-reader-only text. They used to carry `aria-label="Start <title>"` alone, which hid a
+                        visible "Launch" from the accessible name (serious axe `label-content-name-mismatch`,
+                        WCAG 2.5.3; Classroom Ecosystem V4 / R10, caught by the dashboard's label-in-name unit
+                        test — axe never saw it because these rows sit below the panel's fold). */}
                     <div className="mt-3 flex flex-wrap gap-2">
                         {action.ctaLabel && action.onCta && (
                             <button
+                                type="button"
                                 onClick={action.onCta}
-                                aria-label={isZh ? `开始${action.title}` : `Start ${action.title}`}
                                 className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-black text-white hover:bg-blue-700"
                             >
                                 {action.ctaLabel}
+                                <span className="sr-only">{` · ${action.title}`}</span>
                             </button>
                         )}
                         <button
+                            type="button"
                             onClick={() => onSetStatus(action.id, 'completed', action.priority, action.estimatedMinutes)}
-                            aria-label={isZh ? `标记${action.title}完成` : `Mark ${action.title} done`}
                             className={`rounded-lg px-3 py-1.5 text-xs font-black ${status === 'completed' ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}
                         >
                             {isZh ? '完成' : 'Done'}
+                            <span className="sr-only">{` · ${action.title}`}</span>
                         </button>
                         <button
+                            type="button"
                             onClick={() => onSetStatus(action.id, 'skipped', action.priority, action.estimatedMinutes)}
-                            aria-label={isZh ? `跳过${action.title}` : `Skip ${action.title}`}
                             className={`rounded-lg px-3 py-1.5 text-xs font-black ${status === 'skipped' ? 'bg-slate-700 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}
                         >
                             {isZh ? '跳过' : 'Skip'}
+                            <span className="sr-only">{` · ${action.title}`}</span>
                         </button>
                     </div>
                 </div>
@@ -483,23 +492,7 @@ export function StabilityMetric({
 }
 
 export function ServiceRow({ label, status, isZh }: { label: string; status: string; isZh: boolean; }) {
-    const healthy = status === 'healthy' || status === 'operational' || status === 'ok';
-    const collecting = status === 'insufficient';
-    const warning = status === 'warning';
-    const iconClass = healthy
-        ? 'text-emerald-600'
-        : collecting
-            ? 'text-slate-400'
-            : warning
-                ? 'text-amber-500'
-                : 'text-red-500';
-    const textClass = healthy
-        ? 'text-emerald-600'
-        : collecting
-            ? 'text-slate-600'
-            : warning
-                ? 'text-amber-600'
-                : 'text-red-600';
+    const { icon: iconClass, text: textClass } = serviceRowToneClasses(status);
     return (
         <div className="flex items-center justify-between gap-3">
             <span className="inline-flex items-center gap-2 font-semibold text-slate-700">
@@ -589,16 +582,22 @@ export function ContentReviewQueue({
 /* Shell widgets: navigation, KPI cards, panels, empty states                                      */
 /* ---------------------------------------------------------------------------------------------- */
 
+/**
+ * `actionHint` describes what a press does ("Open Overview insights"). It is appended to the name as
+ * screen-reader-only text instead of replacing it through `aria-label`: the visible label must lead
+ * the accessible name (WCAG 2.5.3 Label in Name), so a voice-control user who says "Overview" hits
+ * the control they see (Classroom Ecosystem V4 / R10, found by the dashboard's label-in-name audit).
+ */
 export function SidebarItem({
     icon: Icon,
     label,
-    ariaLabel,
+    actionHint,
     active = false,
     onClick
 }: {
     icon: typeof Home;
     label: string;
-    ariaLabel: string;
+    actionHint: string;
     active?: boolean;
     onClick: () => void;
 }) {
@@ -606,16 +605,23 @@ export function SidebarItem({
         <button
             type="button"
             onClick={onClick}
-            aria-label={ariaLabel}
             aria-current={active ? 'true' : undefined}
             className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold transition-colors ${active ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}
         >
-            <Icon className="h-5 w-5 shrink-0" />
+            <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
             <span className="truncate">{label}</span>
+            <span className="sr-only">{` · ${actionHint}`}</span>
         </button>
     );
 }
 
+/**
+ * A KPI card that opens a section is one button whose accessible name is its own visible text
+ * (title, value, helper) followed by a screen-reader-only `actionHint`. It used to carry
+ * `aria-label="Open mastery evidence"` alone, which hid the visible text from the name — a serious
+ * axe `label-content-name-mismatch` (WCAG 2.5.3) once a card showed real values
+ * (Classroom Ecosystem V4 / R10, found by the dashboard's label-in-name audit).
+ */
 export function KpiCard({
     title,
     value,
@@ -623,7 +629,7 @@ export function KpiCard({
     icon: Icon,
     tone,
     ringValue,
-    ariaLabel,
+    actionHint,
     onClick
 }: {
     title: string;
@@ -632,7 +638,7 @@ export function KpiCard({
     icon: typeof LineChart;
     tone: Tone;
     ringValue?: number;
-    ariaLabel?: string;
+    actionHint?: string;
     onClick?: () => void;
 }) {
     const toneClass = iconToneClass(tone);
@@ -647,7 +653,7 @@ export function KpiCard({
                 <MasteryRing value={ringValue} />
             ) : (
                 <div className={`grid h-14 w-14 shrink-0 place-items-center rounded-2xl ${toneClass.bg} ${toneClass.text}`}>
-                    <Icon className="h-7 w-7" />
+                    <Icon className="h-7 w-7" aria-hidden="true" />
                 </div>
             )}
         </div>
@@ -658,10 +664,10 @@ export function KpiCard({
             <button
                 type="button"
                 onClick={onClick}
-                aria-label={ariaLabel}
                 className="min-h-[124px] min-w-0 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
             >
                 {content}
+                {actionHint && <span className="sr-only">{` · ${actionHint}`}</span>}
             </button>
         );
     }

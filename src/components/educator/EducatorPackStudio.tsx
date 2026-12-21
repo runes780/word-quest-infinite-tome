@@ -621,7 +621,7 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                                 <label
                                     className={cn(
                                         'flex min-w-0 flex-1 cursor-pointer items-start gap-3 rounded-2xl border-2 p-3 transition-colors focus-within:ring-2 focus-within:ring-primary',
-                                        enabled ? 'border-primary/30 bg-primary/5' : 'border-border bg-secondary/30 opacity-70'
+                                        enabled ? 'border-primary/30 bg-primary/5' : 'border-border bg-secondary/30'
                                     )}
                                     data-testid={`studio-item-${entry.item.id}`}
                                     data-enabled={enabled ? 'true' : 'false'}
@@ -642,7 +642,7 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                                                 data-state={approved ? 'approved' : 'pending'}
                                                 className={cn(
                                                     'rounded-full border px-2 py-0.5',
-                                                    approved ? 'border-emerald-600/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'border-border bg-background/70 text-slate-600 dark:text-foreground/80'
+                                                    approved ? 'border-emerald-600/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300' : 'border-border bg-background/70 text-slate-600 dark:text-foreground/80'
                                                 )}
                                             >
                                                 {approved ? signOffCopy.approvedBadge : signOffCopy.needsReviewBadge}
@@ -668,7 +668,7 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                                 <div className="flex shrink-0 flex-col items-stretch gap-1">
                                     {edited && (
                                         <span
-                                            className="rounded-full border border-emerald-600/40 bg-emerald-500/10 px-2 py-0.5 text-center text-[11px] font-black uppercase tracking-wide text-emerald-700 dark:text-emerald-300"
+                                            className="rounded-full border border-emerald-600/40 bg-emerald-500/10 px-2 py-0.5 text-center text-[11px] font-black uppercase tracking-wide text-emerald-800 dark:text-emerald-300"
                                             data-testid={`studio-edited-${entry.item.id}`}
                                         >
                                             {copy.editedBadge}
@@ -719,7 +719,7 @@ export function EducatorPackStudio({ t, language = 'en', onLaunchSession }: Educ
                         data-state={signOffState}
                         className={cn(
                             'rounded-full border px-2 py-0.5 text-[11px] font-black uppercase tracking-wide',
-                            signOffState === 'complete' && 'border-emerald-600/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+                            signOffState === 'complete' && 'border-emerald-600/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300',
                             signOffState === 'partial' && 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200',
                             (signOffState === 'pending' || signOffState === 'empty') && 'border-border bg-background/70 text-slate-600 dark:text-foreground/80'
                         )}
