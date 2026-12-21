@@ -3,7 +3,7 @@
   "branch": "feat/open-pedagogy-v5",
   "stackedOn": "feat/classroom-ecosystem-v4",
   "baselineCommit": "3a3ba2a",
-  "updatedAt": "2026-12-21T22:55:00+08:00",
+  "updatedAt": "2026-12-21T23:02:00+08:00",
   "tasks": [
     {
       "id": "S01",
@@ -33,16 +33,17 @@
       "id": "S04",
       "wave": "W2",
       "title": "Automated Privacy, Standard & Bundle Budget CI Guard (npm run audit:budgets)",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Implementing pure budget/privacy audit engine + scripts/audit-budgets.mjs CLI directly."
+      "status": "done",
+      "commit": "9ac0df8",
+      "notes": "Shipped pure budgetAudit.ts (+ 6 unit tests) and zero-dep Node 24 CLI scripts/audit-budgets.mjs (npm run audit:budgets) auditing external URL allowlist (219 files, 8 approved hosts, 0 violations), strict 8-key classroomReceipt contract, public/sw.js parity, built-in 6-chapter .wqpack.json v1 standard + 28/28 Gold-Seal slots + advisory ceiling <=33, and Next.js static JS chunk budgets. Verified 5/5 PASS + lint 0/0."
     },
     {
       "id": "S05",
       "wave": "W3",
       "title": "Public /project V5 showcase parity & community pack-authoring contributor guide",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Updating /project showcase to full V5 parity + adding/updating CONTRIBUTING.md pack-authoring guide."
     },
     {
       "id": "S06",
