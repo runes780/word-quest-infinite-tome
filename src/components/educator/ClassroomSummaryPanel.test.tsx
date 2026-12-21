@@ -6,6 +6,7 @@ import {
     serializeClassroomReceipt,
     type ClassroomReceipt
 } from '@/lib/data/classroomReceipt';
+import { COHORT_CSV_COLUMNS } from '@/lib/data/researchCohortExport';
 import { db } from '@/db/db';
 
 jest.mock('@/db/db', () => ({
@@ -47,6 +48,14 @@ const receiptB: ClassroomReceipt = buildClassroomReceipt({
         event({ learningObjectiveId: 'past_tense_basic', result: 'wrong', evidenceStrength: 'supported', hintUsed: true, causeTag: 'past tense' }),
         event({ learningObjectiveId: 'present_simple', result: 'wrong', evidenceStrength: 'independent', causeTag: 'plural form' }),
         event({ learningObjectiveId: 'reading_detail', result: 'wrong', evidenceStrength: 'independent', causeTag: 'detail' })
+    ] as never
+});
+/** Third learner: also practised the past tense, so `past_tense_basic` is the one objective three receipts share. */
+const receiptC: ClassroomReceipt = buildClassroomReceipt({
+    now: NOW,
+    events: [
+        event({ learningObjectiveId: 'past_tense_basic' }),
+        event({ learningObjectiveId: 'past_tense_basic', result: 'wrong', evidenceStrength: 'supported', causeTag: 'past tense' })
     ] as never
 });
 
@@ -196,5 +205,138 @@ describe('ClassroomSummaryPanel', () => {
         expect(screen.getByTestId('classroom-gremlin-clock-thief')).toHaveTextContent('时光偷词怪 · 2');
         expect(screen.getByTestId('classroom-focus')).toContainHTML('复习「基础过去时」');
         expect(screen.getByTestId('classroom-print')).toHaveTextContent('打印教学简报');
+    });
+});
+
+// --- Research & Pilot Cohort Export (Classroom Ecosystem V4 / R09) -------------------------
+
+describe('ClassroomSummaryPanel · Research & Pilot Cohort Export', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        (global.URL as { createObjectURL?: unknown }).createObjectURL = undefined;
+    });
+
+    const fileFor = (receipt: ClassroomReceipt, name: string) => new File([serializeClassroomReceipt(receipt)], name, { type: 'application/json' });
+    const region = () => screen.getByTestId('cohort-research-export');
+    const status = () => within(region()).getByTestId('cohort-research-export-status');
+
+    test('keeps the cohort export locked below three receipts with an honest small-N note and never writes anything', async () => {
+        render(<ClassroomSummaryPanel t={translations.en} onBuildLocalReceipt={jest.fn()} />);
+
+        expect(region()).toHaveAttribute('data-export-private', 'true');
+        expect(within(region()).getByRole('heading', { level: 3 })).toHaveTextContent('Research & Pilot Cohort Export (CSV / JSONL)');
+        expect(within(region()).getByTestId('export-cohort-csv')).toBeDisabled();
+        expect(within(region()).getByTestId('export-cohort-jsonl')).toBeDisabled();
+        expect(status()).toHaveTextContent('Locked: at least 3 anonymous receipts are needed before a cohort table can be exported (0 loaded). Fewer than that could identify a small group, so nothing is written.');
+
+        await uploadFiles([fileFor(receiptA, 'a.json')]);
+        await waitFor(() => expect(status()).toHaveTextContent('(1 loaded)'));
+        expect(within(region()).getByTestId('export-cohort-csv')).toBeDisabled();
+
+        await uploadFiles([fileFor(receiptB, 'b.json')]);
+        await waitFor(() => expect(status()).toHaveTextContent('(2 loaded)'));
+        const csvButton = within(region()).getByTestId('export-cohort-csv');
+        expect(csvButton).toBeDisabled();
+        expect(within(region()).getByTestId('export-cohort-jsonl')).toBeDisabled();
+        fireEvent.click(csvButton);
+        expect(screen.queryByTestId('cohort-export-manual')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('cohort-export-message')).not.toBeInTheDocument();
+        // The learner-receipt privacy note the existing query relies on stays unique.
+        expect(screen.getAllByText(/Privacy: receipts contain counts only/)).toHaveLength(1);
+        // The rest of the panel is untouched by the new section.
+        expect(screen.getByTestId('classroom-export-button')).toBeDisabled();
+        expect(screen.getByTestId('classroom-accuracy-past_tense_basic')).toHaveTextContent('25%');
+    });
+
+    test('enables two 44px CSV / JSONL buttons at three receipts with the aggregate-only reminder, and falls back to copyable text without object URLs', async () => {
+        render(<ClassroomSummaryPanel t={translations.en} onBuildLocalReceipt={jest.fn()} />);
+        await uploadFiles([fileFor(receiptA, 'a.json'), fileFor(receiptB, 'b.json'), fileFor(receiptC, 'c.json')]);
+
+        await waitFor(() => expect(status()).toHaveTextContent('3 anonymous receipts loaded. Every exported row counts at least 3 receipts; rows with fewer are withheld automatically (2 so far).'));
+        const csvButton = within(region()).getByTestId('export-cohort-csv');
+        const jsonlButton = within(region()).getByTestId('export-cohort-jsonl');
+        expect(csvButton).not.toBeDisabled();
+        expect(jsonlButton).not.toBeDisabled();
+        [csvButton, jsonlButton].forEach((button) => {
+            expect(button).toHaveClass('min-h-[44px]');
+            expect(button).toHaveAttribute('data-export-private', 'true');
+        });
+        expect(within(region()).getByTestId('cohort-research-export-reminder')).toHaveTextContent('Aggregated objective counts only · no names or individual rows · not a high-stakes grade');
+        expect(within(region()).getByText(/one row per unit pack and objective/)).toBeInTheDocument();
+
+        fireEvent.click(csvButton);
+        const manual = await screen.findByTestId('cohort-export-manual') as HTMLTextAreaElement;
+        // A <textarea> normalises line endings to LF in the copyable fallback; the download itself keeps CRLF.
+        const [header, row] = manual.value.split(/\r?\n/);
+        expect(header).toBe(COHORT_CSV_COLUMNS.join(','));
+        expect(row).toBe('word-quest-cohort-export,1,real-pilot-anonymous,,past_tense_basic,2026-12-02,2026-12-02,3,6,2,3,3,0,0,3,0.1111,true');
+        expect(within(region()).getByText('Copy the cohort export (cohort-export-2026-12-02.csv)')).toBeInTheDocument();
+        for (const token of ['SENTINEL', 'studentName', 'email', 'deviceId', 'Clock-Thief', 'tense_confusion']) {
+            expect(manual.value).not.toContain(token);
+        }
+
+        fireEvent.click(jsonlButton);
+        await waitFor(() => expect((screen.getByTestId('cohort-export-manual') as HTMLTextAreaElement).value).toContain('"exportFormat":"word-quest-cohort-export"'));
+        const jsonl = (screen.getByTestId('cohort-export-manual') as HTMLTextAreaElement).value;
+        expect(jsonl.split('\n').filter(Boolean)).toHaveLength(1);
+        expect(jsonl).toContain('"dataOrigin":"real-pilot-anonymous"');
+        expect(jsonl).toContain('"notHighStakesAssessment":true');
+        expect(within(region()).getByText('Copy the cohort export (cohort-export-2026-12-02.jsonl)')).toBeInTheDocument();
+    });
+
+    test('downloads the cohort CSV and JSONL when object URLs are available and reports exactly what was written', async () => {
+        const createObjectURL = jest.fn(() => 'blob:cohort');
+        Object.defineProperty(global.URL, 'createObjectURL', { configurable: true, value: createObjectURL });
+        Object.defineProperty(global.URL, 'revokeObjectURL', { configurable: true, value: jest.fn() });
+        const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+
+        render(<ClassroomSummaryPanel t={translations.en} onBuildLocalReceipt={jest.fn()} />);
+        await uploadFiles([fileFor(receiptA, 'a.json'), fileFor(receiptB, 'b.json'), fileFor(receiptC, 'c.json')]);
+
+        fireEvent.click(within(region()).getByTestId('export-cohort-csv'));
+        await waitFor(() => expect(screen.getByTestId('cohort-export-message')).toHaveTextContent('Cohort export downloaded: 1 rows (2 withheld). cohort-export-2026-12-02.csv'));
+        fireEvent.click(within(region()).getByTestId('export-cohort-jsonl'));
+        await waitFor(() => expect(screen.getByTestId('cohort-export-message')).toHaveTextContent('Cohort export downloaded: 1 rows (2 withheld). cohort-export-2026-12-02.jsonl'));
+        expect(createObjectURL).toHaveBeenCalledTimes(2);
+        expect(screen.queryByTestId('cohort-export-manual')).not.toBeInTheDocument();
+        // The learner-receipt export is a separate control with its own confirmation and its own counter.
+        expect(screen.getByTestId('classroom-export-button')).toBeDisabled();
+        clickSpy.mockRestore();
+    });
+
+    test('says so plainly when three receipts never overlap into an anonymous row', async () => {
+        const disjoint = ['reading_detail', 'present_simple', 'vocab_context_meaning'].map((objectiveId) => buildClassroomReceipt({
+            now: NOW,
+            events: [event({ learningObjectiveId: objectiveId })]
+        }));
+        render(<ClassroomSummaryPanel t={translations.en} onBuildLocalReceipt={jest.fn()} />);
+        await uploadFiles(disjoint.map((receipt, index) => fileFor(receipt, `d${index}.json`)));
+
+        await waitFor(() => expect(status()).toHaveTextContent('(3 so far)'));
+        fireEvent.click(within(region()).getByTestId('export-cohort-csv'));
+        const alert = await screen.findByTestId('cohort-export-message');
+        expect(alert).toHaveAttribute('role', 'alert');
+        expect(alert).toHaveTextContent('No row reached 3 contributing receipts, so nothing was exported: the receipts loaded do not overlap enough to form an anonymous cohort row.');
+        expect(screen.queryByTestId('cohort-export-manual')).not.toBeInTheDocument();
+    });
+
+    test('renders the Chinese cohort export copy at parity, locked and unlocked', async () => {
+        render(
+            <ClassroomSummaryPanel
+                t={translations.zh as unknown as (typeof translations)['en']}
+                language="zh"
+                onBuildLocalReceipt={jest.fn()}
+            />
+        );
+        expect(within(region()).getByRole('heading', { level: 3 })).toHaveTextContent('研究与试点队列导出（CSV / JSONL）');
+        expect(status()).toHaveTextContent('已锁定：至少需要 3 份匿名回执才能导出队列表（当前已载入 0 份）。少于这个数可能识别出某个小组，因此不会写出任何内容。');
+        expect(within(region()).getByTestId('export-cohort-csv')).toBeDisabled();
+
+        await uploadFiles([fileFor(receiptA, 'a.json'), fileFor(receiptB, 'b.json'), fileFor(receiptC, 'c.json')]);
+        await waitFor(() => expect(status()).toHaveTextContent('已载入 3 份匿名回执。每条导出行至少汇总 3 份回执；不足的行会自动保留不导出（目前 2 行）。'));
+        expect(within(region()).getByTestId('export-cohort-csv')).toHaveTextContent('下载队列 CSV');
+        expect(within(region()).getByTestId('export-cohort-jsonl')).toHaveTextContent('下载队列 JSONL');
+        expect(within(region()).getByTestId('export-cohort-jsonl')).not.toBeDisabled();
+        expect(within(region()).getByTestId('cohort-research-export-reminder')).toHaveTextContent('仅汇总目标计数 · 无姓名、无个人行 · 不是高利害成绩');
     });
 });

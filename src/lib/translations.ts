@@ -694,7 +694,19 @@ export const translations = {
             exportReady: "Receipt exported for {date}.",
             exportEmpty: "Nothing to export yet: finish a few practice questions first.",
             exportPrivateNote: "Privacy: receipts contain counts only.",
-            empty: "No receipts yet. Ask students to open Class Heatmap on their device, tick the confirmation, and export their receipt."
+            empty: "No receipts yet. Ask students to open Class Heatmap on their device, tick the confirmation, and export their receipt.",
+            cohort: {
+                title: "Research & Pilot Cohort Export (CSV / JSONL)",
+                hint: "For an IRB-approved pilot or a research partner: one row per unit pack and objective, aggregated across the anonymous receipts loaded here. Counts only — no names, no individual rows, no question text, dates as day buckets (YYYY-MM-DD) only — and it is not a high-stakes grade.",
+                locked: "Locked: at least {min} anonymous receipts are needed before a cohort table can be exported ({count} loaded). Fewer than that could identify a small group, so nothing is written.",
+                ready: "{count} anonymous receipts loaded. Every exported row counts at least {min} receipts; rows with fewer are withheld automatically ({withheld} so far).",
+                noRows: "No row reached {min} contributing receipts, so nothing was exported: the receipts loaded do not overlap enough to form an anonymous cohort row.",
+                exportCsv: "Download cohort CSV",
+                exportJsonl: "Download cohort JSONL",
+                exported: "Cohort export downloaded: {rows} rows ({withheld} withheld). {file}",
+                copyFallback: "Copy the cohort export ({file})",
+                reminder: "Aggregated objective counts only · no names or individual rows · not a high-stakes grade"
+            }
         },
         adultCard: {
             title: "Adult three questions",
@@ -1447,7 +1459,19 @@ export const translations = {
             exportReady: "已导出 {date} 的回执。",
             exportEmpty: "暂无可导出内容：先完成几道练习题。",
             exportPrivateNote: "隐私：回执只包含计数。",
-            empty: "还没有回执。请学生在自己的设备上打开班级热力图，勾选确认后导出回执。"
+            empty: "还没有回执。请学生在自己的设备上打开班级热力图，勾选确认后导出回执。",
+            cohort: {
+                title: "研究与试点队列导出（CSV / JSONL）",
+                hint: "面向经 IRB 批准的试点或研究合作方：每个单元包与目标一行，按此处载入的匿名回执汇总。只有计数——没有姓名、没有个人行、没有题目文本，日期只有按天的区间（YYYY-MM-DD）——也不是高利害成绩。",
+                locked: "已锁定：至少需要 {min} 份匿名回执才能导出队列表（当前已载入 {count} 份）。少于这个数可能识别出某个小组，因此不会写出任何内容。",
+                ready: "已载入 {count} 份匿名回执。每条导出行至少汇总 {min} 份回执；不足的行会自动保留不导出（目前 {withheld} 行）。",
+                noRows: "没有一行达到 {min} 份贡献回执，因此未导出任何内容：已载入的回执重叠不足，无法构成匿名队列行。",
+                exportCsv: "下载队列 CSV",
+                exportJsonl: "下载队列 JSONL",
+                exported: "队列导出已下载：{rows} 行（保留 {withheld} 行）。{file}",
+                copyFallback: "复制队列导出内容（{file}）",
+                reminder: "仅汇总目标计数 · 无姓名、无个人行 · 不是高利害成绩"
+            }
         },
         adultCard: {
             title: "成人三问",

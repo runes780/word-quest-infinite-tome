@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useRef, useState, type DragEvent } from 'react';
-import { Bug, FileUp, Printer, ShieldCheck, Upload } from 'lucide-react';
+import { Bug, FileJson, FileSpreadsheet, FileUp, FlaskConical, Printer, ShieldCheck, Upload } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { translations } from '@/lib/translations';
 import { db, type LearningEvent } from '@/db/db';
@@ -13,6 +13,7 @@ import {
     serializeClassroomReceipt,
     type ClassroomReceipt
 } from '@/lib/data/classroomReceipt';
+import { COHORT_MIN_RECEIPTS, buildAnonymousCohortExport, cohortExportFileName } from '@/lib/data/researchCohortExport';
 import { getActiveUnitPack } from '@/lib/data/learningRunAdapter';
 import { getGremlin, gremlinName } from '@/lib/data/gremlins';
 import { objectiveTitle } from '@/lib/data/learningObjectives';
@@ -51,9 +52,17 @@ function readFileAsText(file: File): Promise<string> {
     });
 }
 
-function triggerDownload(fileName: string, json: string): boolean {
+const COHORT_EXPORT_MIME: Record<'csv' | 'jsonl', string> = {
+    csv: 'text/csv;charset=utf-8',
+    jsonl: 'application/x-ndjson;charset=utf-8'
+};
+
+/** Research & Pilot Cohort Export (Classroom Ecosystem V4 / R09): outline buttons, ≥44px, AA on the light dashboard surface. */
+const COHORT_BUTTON_CLASS = 'inline-flex min-h-[44px] items-center gap-2 rounded-xl border-2 border-primary bg-background px-4 py-2 text-sm font-bold text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-50';
+
+function triggerDownload(fileName: string, content: string, mimeType: string = 'application/json'): boolean {
     if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function' || typeof document === 'undefined') return false;
-    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
     const anchor = document.createElement('a');
     anchor.href = url;
     anchor.download = fileName;
@@ -82,9 +91,22 @@ export function ClassroomSummaryPanel({ t, language = 'en', onBuildLocalReceipt 
     const [confirmed, setConfirmed] = useState(false);
     const [exportMessage, setExportMessage] = useState<{ kind: 'ready' | 'empty'; text: string } | null>(null);
     const [manualJson, setManualJson] = useState<string | null>(null);
+    const [cohortMessage, setCohortMessage] = useState<{ kind: 'ready' | 'empty'; text: string } | null>(null);
+    const [cohortManual, setCohortManual] = useState<{ fileName: string; content: string } | null>(null);
 
     const aggregate = useMemo(() => aggregateClassroomReceipts(receipts), [receipts]);
     const focus = useMemo(() => formatLessonFocus(aggregate, language), [aggregate, language]);
+    /** Pure allowlisted cohort table (IRB-ready CSV / JSONL). Small-N suppression lives in the builder, never in the UI. */
+    const cohortExport = useMemo(() => buildAnonymousCohortExport(receipts), [receipts]);
+    const cohortUnlocked = receipts.length >= COHORT_MIN_RECEIPTS;
+    const cohortStatus = cohortUnlocked
+        ? copy.cohort.ready
+            .replace('{count}', String(receipts.length))
+            .replace('{min}', String(COHORT_MIN_RECEIPTS))
+            .replace('{withheld}', String(cohortExport.withheldRowCount))
+        : copy.cohort.locked
+            .replace('{min}', String(COHORT_MIN_RECEIPTS))
+            .replace('{count}', String(receipts.length));
 
     const ingestFiles = async (files: FileList | File[]) => {
         const list = Array.from(files);
@@ -129,6 +151,27 @@ export function ClassroomSummaryPanel({ t, language = 'en', onBuildLocalReceipt 
         const downloaded = triggerDownload(fileName, json);
         setManualJson(downloaded ? null : json);
         if (downloaded) setExportMessage({ kind: 'ready', text: copy.exportReady.replace('{date}', receipt.dateBucket) });
+    };
+
+    const handleCohortExport = (kind: 'csv' | 'jsonl') => {
+        const fileName = cohortExportFileName(cohortExport, kind);
+        if (!cohortExport.eligible || cohortExport.rows.length === 0) {
+            setCohortManual(null);
+            setCohortMessage({ kind: 'empty', text: copy.cohort.noRows.replace('{min}', String(COHORT_MIN_RECEIPTS)) });
+            return;
+        }
+        const content = kind === 'csv' ? cohortExport.csv : cohortExport.jsonl;
+        const downloaded = triggerDownload(fileName, content, COHORT_EXPORT_MIME[kind]);
+        setCohortManual(downloaded ? null : { fileName, content });
+        if (downloaded) {
+            setCohortMessage({
+                kind: 'ready',
+                text: copy.cohort.exported
+                    .replace('{rows}', String(cohortExport.rows.length))
+                    .replace('{withheld}', String(cohortExport.withheldRowCount))
+                    .replace('{file}', fileName)
+            });
+        }
     };
 
     return (
@@ -280,6 +323,76 @@ export function ClassroomSummaryPanel({ t, language = 'en', onBuildLocalReceipt 
                     </button>
                 </>
             )}
+
+            <section
+                role="region"
+                aria-labelledby="cohort-research-export-heading"
+                className="min-w-0 rounded-2xl border border-border bg-secondary/20 p-4"
+                data-export-private="true"
+                data-testid="cohort-research-export"
+            >
+                <h3 id="cohort-research-export-heading" className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-foreground">
+                    <FlaskConical className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {copy.cohort.title}
+                </h3>
+                <p className="mt-1 break-words text-sm leading-relaxed text-slate-600">{copy.cohort.hint}</p>
+                <p
+                    role="status"
+                    className="mt-2 text-sm font-semibold text-foreground"
+                    data-testid="cohort-research-export-status"
+                >
+                    {cohortStatus}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                        type="button"
+                        onClick={() => handleCohortExport('csv')}
+                        disabled={!cohortUnlocked}
+                        data-export-private="true"
+                        data-testid="export-cohort-csv"
+                        className={COHORT_BUTTON_CLASS}
+                    >
+                        <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
+                        {copy.cohort.exportCsv}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => handleCohortExport('jsonl')}
+                        disabled={!cohortUnlocked}
+                        data-export-private="true"
+                        data-testid="export-cohort-jsonl"
+                        className={COHORT_BUTTON_CLASS}
+                    >
+                        <FileJson className="h-4 w-4" aria-hidden="true" />
+                        {copy.cohort.exportJsonl}
+                    </button>
+                </div>
+                <p className="mt-2 flex items-start gap-1 text-xs leading-relaxed text-slate-600" data-testid="cohort-research-export-reminder">
+                    <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{copy.cohort.reminder}</span>
+                </p>
+                {cohortMessage && (
+                    <p
+                        role={cohortMessage.kind === 'empty' ? 'alert' : 'status'}
+                        className={cn('mt-2 break-words text-sm font-semibold', cohortMessage.kind === 'empty' ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300')}
+                        data-testid="cohort-export-message"
+                    >
+                        {cohortMessage.text}
+                    </p>
+                )}
+                {cohortManual && (
+                    <label className="mt-2 block text-xs font-black uppercase tracking-wide text-slate-600">
+                        {copy.cohort.copyFallback.replace('{file}', cohortManual.fileName)}
+                        <textarea
+                            readOnly
+                            value={cohortManual.content}
+                            rows={6}
+                            className="mt-1 w-full min-w-0 rounded-xl border border-border bg-background p-2 font-mono text-[11px] text-foreground"
+                            data-testid="cohort-export-manual"
+                        />
+                    </label>
+                )}
+            </section>
 
             <div className="rounded-2xl border border-border bg-secondary/20 p-4" data-export-private="true" data-testid="classroom-export">
                 <h3 className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-foreground">
