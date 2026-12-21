@@ -3,7 +3,7 @@
   "branch": "feat/open-pedagogy-v5",
   "stackedOn": "feat/classroom-ecosystem-v4",
   "baselineCommit": "3a3ba2a",
-  "updatedAt": "2026-12-21T14:43:00+08:00",
+  "updatedAt": "2026-12-21T18:05:00+08:00",
   "tasks": [
     {
       "id": "S01",
@@ -17,16 +17,17 @@
       "id": "S02",
       "wave": "W1",
       "title": "Safe CSV & Anki-compatible TSV curriculum interop inside Educator Studio",
-      "status": "in_progress",
-      "commit": null,
-      "notes": "Paused by GLM-5.4 5h quota (429 code 1308, resets 2026-12-21 17:05:36+08:00). Clean working tree; one-shot wakeup scheduled for 2026-12-21T17:08:00+08:00 to resume S02 -> S06."
+      "status": "done",
+      "commit": "656b1af",
+      "notes": "Shipped pure packInterop.ts (RFC-4180 CSV + Anki 2.1+ TSV export/import, OWASP formula neutralization, zero-PII blocking, strict anti-promotion to practice/educator-edited, 42 tests), PackInteropPanel.tsx (13 tests) wired into EducatorPackStudio.tsx (62 tests), EN/ZH translations, and WQPACK_SPEC.md §15. Full Jest 165 suites / 2,785 tests, lint 0/0, build 0 warnings."
     },
     {
       "id": "S03",
       "wave": "W2",
       "title": "60-second Interactive Synthetic Evaluator Sandbox (3 isolated personas)",
-      "status": "pending",
-      "commit": null
+      "status": "in_progress",
+      "commit": null,
+      "notes": "Delegating to GLM-5.4."
     },
     {
       "id": "S04",
