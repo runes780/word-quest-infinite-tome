@@ -1,10 +1,17 @@
 'use client';
 
-import { useMemo, useRef, useState, type DragEvent } from 'react';
-import { Bug, FileJson, FileSpreadsheet, FileUp, FlaskConical, Printer, ShieldCheck, Upload } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { Bug, FileJson, FileSpreadsheet, FileUp, FlaskConical, Printer, RotateCcw, ShieldCheck, Upload } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { translations } from '@/lib/translations';
-import { db, type LearningEvent } from '@/db/db';
+import { SEAT_CHANGED_EVENT, db, type LearningEvent } from '@/db/db';
+import {
+    SANDBOX_STATE_CHANGED_EVENT,
+    SYNTHETIC_DEMO_STAMP_EN,
+    SYNTHETIC_DEMO_STAMP_ZH,
+    clearSandboxSyntheticReceipts,
+    getSandboxSyntheticReceipts
+} from '@/lib/data/evaluatorSandbox';
 import {
     aggregateClassroomReceipts,
     buildClassroomReceipt,
@@ -85,7 +92,8 @@ function accuracyTone(accuracy: number | null): string {
 export function ClassroomSummaryPanel({ t, language = 'en', onBuildLocalReceipt = buildLocalClassroomReceipt }: ClassroomSummaryPanelProps) {
     const copy = t.classroom;
     const fileInputRef = useRef<HTMLInputElement | null>(null);
-    const [receipts, setReceipts] = useState<ClassroomReceipt[]>([]);
+    const [receipts, setReceipts] = useState<ClassroomReceipt[]>(() => getSandboxSyntheticReceipts());
+    const [syntheticSandboxLoaded, setSyntheticSandboxLoaded] = useState<boolean>(() => getSandboxSyntheticReceipts().length > 0);
     const [fileReports, setFileReports] = useState<LoadedFile[]>([]);
     const [dragOver, setDragOver] = useState(false);
     const [confirmed, setConfirmed] = useState(false);
@@ -94,10 +102,35 @@ export function ClassroomSummaryPanel({ t, language = 'en', onBuildLocalReceipt 
     const [cohortMessage, setCohortMessage] = useState<{ kind: 'ready' | 'empty'; text: string } | null>(null);
     const [cohortManual, setCohortManual] = useState<{ fileName: string; content: string } | null>(null);
 
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const syncSandboxReceipts = () => {
+            const next = getSandboxSyntheticReceipts();
+            if (next.length > 0) {
+                setReceipts(next);
+                setSyntheticSandboxLoaded(true);
+            } else {
+                setSyntheticSandboxLoaded((wasSynthetic) => {
+                    if (wasSynthetic) setReceipts([]);
+                    return false;
+                });
+            }
+        };
+        window.addEventListener(SANDBOX_STATE_CHANGED_EVENT, syncSandboxReceipts);
+        window.addEventListener(SEAT_CHANGED_EVENT, syncSandboxReceipts);
+        return () => {
+            window.removeEventListener(SANDBOX_STATE_CHANGED_EVENT, syncSandboxReceipts);
+            window.removeEventListener(SEAT_CHANGED_EVENT, syncSandboxReceipts);
+        };
+    }, []);
+
     const aggregate = useMemo(() => aggregateClassroomReceipts(receipts), [receipts]);
     const focus = useMemo(() => formatLessonFocus(aggregate, language), [aggregate, language]);
     /** Pure allowlisted cohort table (IRB-ready CSV / JSONL). Small-N suppression lives in the builder, never in the UI. */
-    const cohortExport = useMemo(() => buildAnonymousCohortExport(receipts), [receipts]);
+    const cohortExport = useMemo(
+        () => buildAnonymousCohortExport(receipts, { dataOrigin: syntheticSandboxLoaded ? 'synthetic-simulation' : 'real-pilot-anonymous' }),
+        [receipts, syntheticSandboxLoaded]
+    );
     const cohortUnlocked = receipts.length >= COHORT_MIN_RECEIPTS;
     const cohortStatus = cohortUnlocked
         ? copy.cohort.ready
@@ -174,12 +207,49 @@ export function ClassroomSummaryPanel({ t, language = 'en', onBuildLocalReceipt 
         }
     };
 
+    const handleClearSynthetic = () => {
+        clearSandboxSyntheticReceipts();
+        setReceipts([]);
+        setSyntheticSandboxLoaded(false);
+        setCohortMessage(null);
+        setCohortManual(null);
+    };
+
     return (
         <section className="space-y-4" aria-labelledby="classroom-summary-heading" data-testid="classroom-summary">
             <div>
                 <h2 id="classroom-summary-heading" className="text-xl font-black text-foreground">{copy.title}</h2>
                 <p className="mt-1 text-sm leading-relaxed text-slate-600">{copy.subtitle}</p>
             </div>
+
+            {syntheticSandboxLoaded && (
+                <div
+                    role="status"
+                    data-testid="classroom-synthetic-banner"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-amber-700/40 bg-amber-50 p-3.5 text-amber-950"
+                >
+                    <div className="min-w-0 flex-1">
+                        <p className="inline-flex items-center gap-1.5 text-xs font-black tracking-wide uppercase">
+                            <FlaskConical className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span>{language === 'zh' ? SYNTHETIC_DEMO_STAMP_ZH : SYNTHETIC_DEMO_STAMP_EN}</span>
+                        </p>
+                        <p className="mt-1 text-xs leading-relaxed text-amber-900">
+                            {language === 'zh'
+                                ? '当前显示的 12 份回执来自评测沙箱的合成示例；队列导出将强制标记 dataOrigin=synthetic-simulation。'
+                                : 'These 12 receipts come from the Evaluator Sandbox. Cohort exports are stamped dataOrigin=synthetic-simulation.'}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={handleClearSynthetic}
+                        data-testid="classroom-clear-synthetic"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-amber-800/40 bg-white px-3.5 py-2 text-xs font-bold text-amber-950 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                    >
+                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{language === 'zh' ? '清除合成回执' : 'Clear Synthetic Receipts'}</span>
+                    </button>
+                </div>
+            )}
 
             <div
                 role="group"

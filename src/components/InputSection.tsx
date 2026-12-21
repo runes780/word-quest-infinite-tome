@@ -48,6 +48,11 @@ import { MaterialComposerPanel } from './input/MaterialComposerPanel';
 import { MemoryEchoCard } from './input/MemoryEchoCard';
 import { OfflineStatusBadge } from './offline/OfflineStatusBadge';
 import { SeatSwitcher } from './offline/SeatSwitcher';
+import {
+    EvaluatorSandboxBanner,
+    EvaluatorSandboxModal,
+    EvaluatorSandboxTrigger
+} from './sandbox/EvaluatorSandboxModal';
 
 // Store blessing effect for the current run (passed to game state)
 let currentBlessingEffect: BlessingEffect | null = null;
@@ -62,6 +67,8 @@ export function InputSection() {
     const [pendingQuestions, setPendingQuestions] = useState<{ monsters: Monster[]; context: string } | null>(null);
     const [showDailyChallenge, setShowDailyChallenge] = useState(false);
     const [showSRSDashboard, setShowSRSDashboard] = useState(false);
+    const [showEvaluatorSandbox, setShowEvaluatorSandbox] = useState(false);
+    const sandboxTriggerRef = useRef<HTMLButtonElement | null>(null);
     const [practicePlan, setPracticePlan] = useState<PracticePlan | null>(null);
     const [dailyFlameStatus, setDailyFlameStatus] = useState<DailyFlameStatus | null>(null);
     const [isPlanLoading, setIsPlanLoading] = useState(false);
@@ -132,6 +139,21 @@ export function InputSection() {
             window.removeEventListener('wordquest:learning-evidence-updated', handleEvidenceUpdate);
         };
     }, [refreshPracticePlan]);
+
+    // Deep-link `/demo?sandbox=open` (Open Pedagogy V5 / S03): opens the 60-second Evaluator Sandbox
+    // once and clears the query parameter without reloading, so refreshes stay calm.
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('sandbox') !== 'open') return;
+        setShowEvaluatorSandbox(true);
+        params.delete('sandbox');
+        const nextQuery = params.toString();
+        const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash}`;
+        if (typeof window.history?.replaceState === 'function') {
+            window.history.replaceState(null, '', nextUrl);
+        }
+    }, []);
 
     // Memory Echo (Pedagogy V3 / Q01 + Q03): the launch already holds reviewed, zero-support
     // `delayed-probe` monsters and a privacy-safe banner context, so it starts exactly like the
@@ -454,6 +476,11 @@ export function InputSection() {
                  * no evidence or AI boundary changes, and the default stays OFF so every existing
                  * cold-start flow that expects the material composer keeps working.
                  */}
+                <EvaluatorSandboxBanner
+                    language={language}
+                    onOpenSandbox={() => setShowEvaluatorSandbox(true)}
+                />
+
                 <LearnerFocusToggle
                     enabled={learnerFocusMode}
                     onToggle={() => setLearnerFocusMode(!learnerFocusMode)}
@@ -552,8 +579,20 @@ export function InputSection() {
                 <div className="mt-4 flex min-w-0 flex-wrap items-center justify-center gap-2" data-testid="offline-status-row">
                     <OfflineStatusBadge language={language} />
                     <SeatSwitcher language={language} />
+                    <EvaluatorSandboxTrigger
+                        language={language}
+                        onOpen={() => setShowEvaluatorSandbox(true)}
+                        buttonRef={sandboxTriggerRef}
+                    />
                 </div>
             </div>
+
+            <EvaluatorSandboxModal
+                open={showEvaluatorSandbox}
+                language={language}
+                onClose={() => setShowEvaluatorSandbox(false)}
+                returnFocusTo={sandboxTriggerRef}
+            />
 
             {showCodex && codex && (
                 <StoryCodexModal

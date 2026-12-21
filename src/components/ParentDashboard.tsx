@@ -92,6 +92,8 @@ import { EducatorPackStudio } from './educator/EducatorPackStudio';
 import { ClassroomSummaryPanel } from './educator/ClassroomSummaryPanel';
 import { getControlledPracticeItems } from '@/lib/data/controlledContentPack';
 import { getActiveSeatId, getSeatProfile } from '@/lib/offline/seatProfiles';
+import { SEAT_CHANGED_EVENT } from '@/db/db';
+import { SANDBOX_OPEN_DASHBOARD_EVENT } from '@/lib/data/evaluatorSandbox';
 import {
     aiLatencyDetail,
     aiLatencyValue,
@@ -228,7 +230,27 @@ export function ParentDashboard() {
     // same recent local events on mount. One shared in-flight loader keeps that to a single IndexedDB read per open.
     const sharedLoadLearningEvents = useMemo(() => shareInFlight(loadRecentLearningEvents), []);
     // Anonymous seat label only (fixed catalog, never a name) for the printable Family Learning Note.
-    const seatLabel = useMemo(() => getSeatProfile(getActiveSeatId()).label[language], [language]);
+    const [activeSeatId, setActiveSeatId] = useState(() => getActiveSeatId());
+    const seatLabel = useMemo(() => getSeatProfile(activeSeatId).label[language], [activeSeatId, language]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+        const onSeatChanged = () => setActiveSeatId(getActiveSeatId());
+        const onOpenDashboard = (event: Event) => {
+            const tab = (event as CustomEvent<{ tab?: unknown }>).detail?.tab;
+            if (tab === 'overview' || tab === 'studio' || tab === 'classroom') {
+                setEducatorTab(tab);
+            }
+            setActiveSeatId(getActiveSeatId());
+            setIsOpen(true);
+        };
+        window.addEventListener(SEAT_CHANGED_EVENT, onSeatChanged);
+        window.addEventListener(SANDBOX_OPEN_DASHBOARD_EVENT, onOpenDashboard);
+        return () => {
+            window.removeEventListener(SEAT_CHANGED_EVENT, onSeatChanged);
+            window.removeEventListener(SANDBOX_OPEN_DASHBOARD_EVENT, onOpenDashboard);
+        };
+    }, []);
 
     const handleLaunchAdultStep = useCallback((step: NextStepRecommendation) => {
         if (!step.objectiveId) return;

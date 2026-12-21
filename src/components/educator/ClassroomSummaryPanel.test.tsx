@@ -7,9 +7,19 @@ import {
     type ClassroomReceipt
 } from '@/lib/data/classroomReceipt';
 import { COHORT_CSV_COLUMNS } from '@/lib/data/researchCohortExport';
+import {
+    SANDBOX_RECEIPTS_STORAGE_KEY,
+    SANDBOX_SEAT_ID,
+    SANDBOX_STATE_STORAGE_KEY,
+    SYNTHETIC_DEMO_STAMP_EN,
+    buildSandboxDataset,
+    clearActiveSandboxState
+} from '@/lib/data/evaluatorSandbox';
+import { DEFAULT_SEAT_ID, setActiveSeatId } from '@/lib/offline/seatProfiles';
 import { db } from '@/db/db';
 
 jest.mock('@/db/db', () => ({
+    SEAT_CHANGED_EVENT: 'wordquest:seat-changed',
     db: {
         learningEvents: { toArray: jest.fn(async () => [] as unknown[]) }
     }
@@ -338,5 +348,43 @@ describe('ClassroomSummaryPanel · Research & Pilot Cohort Export', () => {
         expect(within(region()).getByTestId('export-cohort-jsonl')).toHaveTextContent('下载队列 JSONL');
         expect(within(region()).getByTestId('export-cohort-jsonl')).not.toBeDisabled();
         expect(within(region()).getByTestId('cohort-research-export-reminder')).toHaveTextContent('仅汇总目标计数 · 无姓名、无个人行 · 不是高利害成绩');
+    });
+
+    test('auto-loads Evaluator Sandbox 12 synthetic receipts with SYNTHETIC DEMO DATA stamp and dataOrigin=synthetic-simulation', async () => {
+        const dataset = buildSandboxDataset('classroom-12-cohort', NOW);
+        setActiveSeatId(SANDBOX_SEAT_ID);
+        window.localStorage.setItem(SANDBOX_STATE_STORAGE_KEY, JSON.stringify({
+            active: true,
+            synthetic: true,
+            personaId: 'classroom-12-cohort',
+            seatId: SANDBOX_SEAT_ID,
+            activatedAt: NOW
+        }));
+        window.localStorage.setItem(SANDBOX_RECEIPTS_STORAGE_KEY, JSON.stringify(dataset.classroomReceipts));
+
+        let rendered: ReturnType<typeof render> | null = null;
+        try {
+            rendered = render(<ClassroomSummaryPanel t={translations.en} onBuildLocalReceipt={jest.fn()} />);
+
+            const banner = screen.getByTestId('classroom-synthetic-banner');
+            expect(banner).toHaveTextContent(SYNTHETIC_DEMO_STAMP_EN);
+            expect(screen.getByTestId('classroom-loaded')).toHaveTextContent('12');
+
+            const csvButton = within(region()).getByTestId('export-cohort-csv');
+            expect(csvButton).not.toBeDisabled();
+            fireEvent.click(csvButton);
+
+            const manual = await screen.findByTestId('cohort-export-manual') as HTMLTextAreaElement;
+            expect(manual.value).toContain(',synthetic-simulation,');
+            expect(manual.value).not.toContain(',real-pilot-anonymous,');
+
+            fireEvent.click(screen.getByTestId('classroom-clear-synthetic'));
+            expect(screen.queryByTestId('classroom-synthetic-banner')).not.toBeInTheDocument();
+            expect(screen.getByTestId('classroom-empty')).toBeInTheDocument();
+        } finally {
+            rendered?.unmount();
+            clearActiveSandboxState();
+            setActiveSeatId(DEFAULT_SEAT_ID);
+        }
     });
 });
