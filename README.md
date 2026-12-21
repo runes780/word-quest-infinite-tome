@@ -77,6 +77,17 @@ Wave 1 (`P01`–`P09`, branch `feat/pedagogy-joy-v2`) deepens the studio without
 
 **Honest research boundary.** Wave 1 is design and engineering verified by unit tests and Playwright flows on synthetic packs. It does not claim measured real-student gains: whether strategy tools fade into independent habits (M2) and whether twin checks transfer are research hypotheses for the educator-led pilot, not results.
 
+## Open Pedagogy Standards V5 · Complete (S01–S06): Open `.wqpack.json` v1 Standard, Safe Interop, Evaluator Sandbox & CI Budgets (`feat/open-pedagogy-v5`)
+
+[Open Pedagogy Standards V5](docs/OPEN_PEDAGOGY_V5/BLUEPRINT.md) opens the curriculum standard and verification tooling for external teachers, curriculum authors, IRB reviewers, and OSS contributors — with zero new npm dependencies, zero Dexie schema bumps, zero AI requests, and zero real student data. Engineering is complete for `S01`–`S06` (`docs/OPEN_PEDAGOGY_V5/PROGRESS.json`).
+
+- **Open `.wqpack.json` v1 JSON Schema, Spec & Standalone CLI (`S01`).** Draft 2020-12 [`schemas/wqpack.v1.schema.json`](schemas/wqpack.v1.schema.json), [`docs/WQPACK_SPEC.md`](docs/WQPACK_SPEC.md), pure validator engine (`packValidatorReport.ts`, `jsonSchemaSubset.ts`), and zero-dependency Node 24 CLI `npm run validate:pack` (`--builtin`, external file paths, `--json`, `--strict`) validating schema conformance, `parseUnitPackJson`, all five educator sign-off audits, e-mail/phone privacy checks, and 28/28 Gold-Seal slot coverage locally.
+- **Safe RFC-4180 CSV & Anki-Compatible TSV Curriculum Interop (`S02`).** `packInterop.ts` + `PackInteropPanel.tsx` inside Educator Pack Studio export curriculum items to RFC-4180 CSV or Anki 2.1.54+ plain-text TSV (`#separator:tab`, `#html:false`) with OWASP formula neutralization, and import external CSV/TSV decks strictly as `practice · educator-edited` (structural anti-promotion: external rows can never auto-earn measurement roles or `educator-approved`), blocking any import containing an e-mail or phone number.
+- **Interactive Synthetic Evaluator Sandbox (`S03`).** `evaluatorSandbox.ts` + `EvaluatorSandboxModal.tsx` (accessible from the desk footer or `/demo?sandbox=open`) offers three deterministic, 100%-synthetic personas (*Day 1 Fresh Desk*, *Day 8 Memory Echoes, Gold Seals & 4-Week Digest*, *Classroom 12-Receipt Heatmap & IRB Cohort Export*) isolated strictly to `seat-turtle` so `Default Desk` (`seat-default`) is never touched, stamped `SYNTHETIC DEMO DATA — ZERO REAL STUDENT RECORDS`, and forcing `dataOrigin: 'synthetic-simulation'` on sandbox cohort exports.
+- **Automated Privacy, Standard & Bundle Budget CI Guard (`S04`).** `budgetAudit.ts` + `npm run audit:budgets` (`--json`, `--require-build`) enforces: (1) zero unapproved external URLs/trackers across non-test `src/` and `public/` text files, (2) strictly 8 top-level keys on `classroomReceipt` with hostile 9th-key rejection, (3) `public/sw.js` parity with `pwaPolicy.ts`, (4) all 6 built-in chapters passing `.wqpack.json` v1 with 0 hard failures, 28/28 Gold-Seal slots, and advisory warning non-regression ceiling (`<= 33`), and (5) Next.js static JS chunk budgets.
+- **Public `/project` V5 Showcase Parity & Community Pack-Authoring Guide (`S05`).** `/project` carries full V4/V5 facts in EN & ZH with a direct `/demo?sandbox=open` CTA; [`CONTRIBUTING.md`](CONTRIBUTING.md) documents community `.wqpack.json` pack authoring and the 9-command gate.
+- **V5 Browser Lock-In & 9-Command Grand Release Gate (`S06`).** `tests/browser/open-pedagogy-v5.spec.ts` covers Evaluator Sandbox personas + light/dark axe, CSV/Anki Studio interop + PII refusal, and `/project` V5 parity + deep-link at 390px with zero AI traffic.
+
 ## Classroom Ecosystem V4 · Complete (R01–R10): An Offline-First, Zero-Server Classroom Kit (`feat/classroom-ecosystem-v4`)
 
 [Classroom Ecosystem V4](docs/CLASSROOM_V4/BLUEPRINT.md) turns the pilot kit into something a shared classroom tablet can really run: it installs as an app, works offline, shares lesson packs without a server, keeps every learner on a shared device apart, and gives an educator a four-week view and an ethics-board-ready export. The blueprint and the task ledger (`R01`–`R10`, four waves) live in `docs/CLASSROOM_V4/`. Everything below is local, deterministic, built from synthetic content, and runs with zero AI requests; no measured real-student gains are claimed. Engineering is complete for `R01`–`R10`.
@@ -278,6 +289,7 @@ npm run test:eval
 npm run test:sim
 npm run simulate:cohort
 npm run validate:pack -- --builtin
+npm run audit:budgets -- --require-build
 npm run build
 npm run test:e2e
 ```

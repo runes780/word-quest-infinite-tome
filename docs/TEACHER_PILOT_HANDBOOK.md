@@ -1,7 +1,11 @@
 # Teacher Pilot Quickstart Handbook · 教师试点快速上手手册
 
-**Word Quest: Infinite Tome — Classroom Ecosystem V4** · a two-week, zero-cloud, zero-API-key classroom pilot · primary English, Grades 4–6 (Chapters 1–4), with a Bridge Track for lower-secondary learners (Chapters 5–6) · about a 20-minute read
-**Word Quest: Infinite Tome——“课堂生态 V4”** · 两周、零云端、零 API 密钥的课堂试点 · 小学 4–6 年级英语（第 1–4 章），另设初中衔接轨道（第 5–6 章） · 阅读约 20 分钟
+**Word Quest: Infinite Tome — Classroom Ecosystem V4 & Open Pedagogy Standards V5** · a two-week, zero-cloud, zero-API-key classroom pilot · primary English, Grades 4–6 (Chapters 1–4), with a Bridge Track for lower-secondary learners (Chapters 5–6) · about a 20-minute read
+**Word Quest: Infinite Tome——“课堂生态 V4 & 开放教学标准 V5”** · 两周、零云端、零 API 密钥的课堂试点 · 小学 4–6 年级英语（第 1–4 章），另设初中衔接轨道（第 5–6 章） · 阅读约 20 分钟
+
+> **60-Second Evaluator Preview · 60 秒评测沙箱预览**
+> - **EN** — Want to preview a 4-week Learning Rhythm digest, due Memory Echoes, Gold Seals, and a 12-receipt Class Heatmap before your pilot? Open `/demo?sandbox=open` (or click **60s Evaluator Sandbox** at the bottom of the desk). Every persona runs on the isolated **Turtle Seat** with 100% synthetic data stamped `SYNTHETIC DEMO DATA — ZERO REAL STUDENT RECORDS` and never touches `Default Desk`. External teachers can also exchange practice drafts via safe CSV / Anki TSV inside Pack Studio and validate custom `.wqpack.json` files with `npm run validate:pack`.
+> - **中文** — 想在试点前快速预览四周学习轨迹、记忆回声、金章和 12 份回执的班级热图？访问 `/demo?sandbox=open`（或点击书桌底部的 **60 秒评测沙箱**）。所有演示角色仅运行在隔离的**海龟席位**上，使用 100% 合成数据并标有「模拟演示数据」，绝不改动默认书桌。教师还可在造包工坊安全导入/导出 CSV 与 Anki TSV，并用 `npm run validate:pack` 校验自定义 `.wqpack.json` 课程包。
 
 > **Read this first · 先读这里**
 >

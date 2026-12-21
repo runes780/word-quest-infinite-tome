@@ -1,5 +1,19 @@
 # Word Quest TODO（执行清单）
 
+## 2026-12-21 Open Pedagogy Standards V5 — S01–S06 收官（分支 `feat/open-pedagogy-v5`）
+
+> 逐任务状态以 [`docs/OPEN_PEDAGOGY_V5/PROGRESS.json`](docs/OPEN_PEDAGOGY_V5/PROGRESS.json) 为准；以下只记录已落地的工程与合成数据验证结果，不宣称任何真实学生成效。
+
+- [x] S01 开放 `.wqpack.json` v1 标准与 CLI 校验器：`schemas/wqpack.v1.schema.json`（Draft 2020-12）、`docs/WQPACK_SPEC.md`、`jsonSchemaSubset.ts`、`packValidatorReport.ts`（40 测试）、`scripts/validate-pack.mjs`（`npm run validate:pack -- --builtin`：6/6 有效、0 硬错误、28/28 金印槽；`--strict` 如实报告前 4 章 33 条可选 `distractorFeedback` 建议项）
+- [x] S02 安全 CSV & Anki TSV 课程互通：`packInterop.ts`（RFC-4180 CSV + Anki 2.1.54+ TSV 导出/导入、OWASP 公式注入中和、零 PII 邮箱/手机号拦截、结构化防越权固定降级为 `practice · educator-edited`，42 测试）与 `PackInteropPanel.tsx`（接入 `EducatorPackStudio.tsx`）+ `WQPACK_SPEC.md` §15
+- [x] S03 交互式合成评测沙箱：`evaluatorSandbox.ts` + `EvaluatorSandboxModal.tsx`（3 个零 PII 确定性合成角色严格隔离在 `seat-turtle`，绝不触碰 `seat-default`，全程 `SYNTHETIC DEMO DATA` 水印，班级热图合成回执强制 `dataOrigin: 'synthetic-simulation'`，支持 `/demo?sandbox=open` 一键直达）
+- [x] S04 自动化隐私、标准与打包体积 CI 守卫：`budgetAudit.ts` + `scripts/audit-budgets.mjs`（`npm run audit:budgets`，5/5 审计项：零未批准外链/追踪器、严格 8 键回执白名单、`public/sw.js` 策略一致、内置 6 章 `.wqpack.json` v1 标准 + 28/28 槽位 + 建议项不退化上限、Next.js 静态 JS 体积预算）
+- [x] S05 `/project` 公开页 V5 全面同步（中英双语 + `/demo?sandbox=open` CTA + 固定浅色 AA 合规，18/18 测试）与 `CONTRIBUTING.md` 社区 `.wqpack.json` 出题指南
+- [x] S06 V5 真实浏览器规范 `tests/browser/open-pedagogy-v5.spec.ts`（390px、零 AI、Light + Dark 全页 axe）、全量文档同步与 9 命令终极发布门禁全绿
+- [ ] **人工门禁（不得用自动化替代）**：教师/教研逐题审核内置题目（`system-reviewed` → `educator-approved`）
+- [ ] **人工门禁**：iOS Safari 真机抽查（听音先行、逐句跟读、离线 PWA 安装运行）
+- [ ] **外部门禁**：经伦理审批（IRB）、监护人同意与学习者认可的真实学生试点
+
 ## 2026-12-21 Classroom Ecosystem V4 — R01–R10 收官（分支 `feat/classroom-ecosystem-v4`）
 
 > 逐任务状态以 [`docs/CLASSROOM_V4/PROGRESS.json`](docs/CLASSROOM_V4/PROGRESS.json) 为准；以下只记录已落地的工程结果，不宣称任何真实学生成效。

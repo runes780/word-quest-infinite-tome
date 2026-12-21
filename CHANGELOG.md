@@ -2,6 +2,19 @@
 
 All notable public-facing changes are tracked here. The project is early-stage; releases may still be marked alpha until the maintainer declares a stable school or production deployment path.
 
+## Unreleased - 2026-12-21 — Open Pedagogy Standards V5 (S01–S06) (`feat/open-pedagogy-v5`, stacked on `feat/classroom-ecosystem-v4`)
+
+The per-task ledger is `docs/OPEN_PEDAGOGY_V5/PROGRESS.json`; the blueprint is `docs/OPEN_PEDAGOGY_V5/BLUEPRINT.md`. Zero new npm dependencies, zero Dexie schema bumps, zero AI requests, and zero real student data; the 8-key classroom receipt allowlist and honest research boundaries remain unchanged.
+
+### Added
+
+- **Open `.wqpack.json` v1 JSON Schema, Specification & Standalone CLI (`S01`).** Draft 2020-12 `schemas/wqpack.v1.schema.json`, `docs/WQPACK_SPEC.md`, pure `jsonSchemaSubset.ts` + `packValidatorReport.ts` (40 unit tests), and zero-dependency Node 24 CLI `scripts/validate-pack.mjs` (`npm run validate:pack -- --builtin`, external file paths, `--json`, `--strict`).
+- **Safe RFC-4180 CSV & Anki-Compatible TSV Curriculum Interop (`S02`).** `src/lib/data/packInterop.ts` (42 tests) and `src/components/educator/PackInteropPanel.tsx` inside `EducatorPackStudio.tsx` supporting bidirectional RFC-4180 CSV and Anki 2.1.54+ plain-text TSV (`#separator:tab`, `#html:false`) with OWASP formula neutralization, e-mail/phone privacy refusal, and structural anti-promotion forcing every imported row to `practice · educator-edited`.
+- **Interactive Synthetic Evaluator Sandbox (`S03`).** `src/lib/data/evaluatorSandbox.ts` and `src/components/sandbox/EvaluatorSandboxModal.tsx` providing 3 zero-PII deterministic evaluator personas (*Day 1 Fresh Desk*, *Day 8 Memory Echoes, Gold Seals & 4-Week Digest*, *Classroom 12-Receipt Heatmap & IRB Cohort Export*) isolated strictly to `seat-turtle` (`Default Desk` untouched), stamped `SYNTHETIC DEMO DATA — ZERO REAL STUDENT RECORDS`, enforcing `dataOrigin: 'synthetic-simulation'` in `ClassroomSummaryPanel`, and supporting `/demo?sandbox=open`.
+- **Automated Privacy, Standard & Bundle Budget CI Guard (`S04`).** `src/lib/data/budgetAudit.ts` and `scripts/audit-budgets.mjs` (`npm run audit:budgets`) verifying zero unapproved external URLs across `src/` & `public/`, strict 8-key `classroomReceipt` allowlist, `public/sw.js` parity, built-in 6-chapter `.wqpack.json` v1 standard + 28/28 Gold-Seal slots + advisory ceiling `<= 33`, and Next.js static JS chunk ceilings.
+- **Public `/project` V5 Showcase Parity & Pack Authoring Contributor Guide (`S05`).** Updated `src/app/project/landingI18n.tsx`, `sections.tsx`, and `LandingPage.test.tsx` (EN/ZH parity + `/demo?sandbox=open` CTA) and expanded `CONTRIBUTING.md` with `.wqpack.json` v1 community pack authoring instructions and the 9-command gate.
+- **Open Pedagogy V5 Real-Browser Spec (`S06`).** `tests/browser/open-pedagogy-v5.spec.ts` validating Evaluator Sandbox personas + light/dark axe, CSV/Anki Studio interop + PII block, and `/project` V5 parity + deep-link at 390px with zero AI requests.
+
 ## Unreleased - 2026-12-21 — Classroom Ecosystem V4, Waves 1–4 (R01–R10) (`feat/classroom-ecosystem-v4`, stacked on `feat/pedagogy-mastery-v3`)
 
 The per-task ledger is `docs/CLASSROOM_V4/PROGRESS.json`; the blueprint is `docs/CLASSROOM_V4/BLUEPRINT.md`. Nothing here changes an evidence contract, what is sent to an AI provider (nothing is: every flow runs with zero AI requests), or the eight-key classroom receipt allowlist. The Dexie schema version is unchanged (the shared-tablet seats add databases, not a migration). No real-student outcome is claimed, and the dashboard's counts remain support evidence, never a judgement of a learner. Engineering is complete for `R01`–`R10`; the open gates are human or external (educator approval `system-reviewed` → `educator-approved`, an iOS Safari hardware spot-check including offline install, an IRB / guardian-approved pilot).
