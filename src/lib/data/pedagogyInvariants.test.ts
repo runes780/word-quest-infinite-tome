@@ -437,7 +437,7 @@ describe('Pedagogy & Safety Constitution · A. Curriculum & Anti-Leakage', () =>
             if (repaired && lookupDistractorFeedback(repaired, item.correctAnswer, 'en') !== null) violations.push(`${item.id}: coaching keyed by the answer survived`);
             if (!parsed.warnings.some((warning) => warning.includes(item.id))) violations.push(`${item.id}: the drop was not reported as a warning`);
         }));
-        expect(tampered).toBe(91);
+        expect(tampered).toBe(124);
         expectNoViolations(violations);
     });
 
@@ -2389,7 +2389,7 @@ describe('Pedagogy & Safety Constitution · ledger (the matrix is exhaustive)', 
             transfers: 15,
             measurementItems: 39,
             grammarFormItems: 76,
-            coachedItems: 91,
+            coachedItems: 124,
             storyPages: 30,
             strategies: 4,
             languages: 2,

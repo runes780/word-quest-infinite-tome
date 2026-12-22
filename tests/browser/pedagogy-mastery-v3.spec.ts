@@ -674,7 +674,8 @@ test('Flow 3 · Gremlin Casebook: mistakes filed under their Misconception Greml
     await expect(trapCard.getByTestId('casebook-trap-cue')).toContainText('never takes -ed');
     await expect(trapCard.getByTestId('casebook-explanation')).toHaveCount(0);
     const fogClueCard = page.locator('[data-testid^="casebook-card-"]').filter({ hasText: 'clockwork owl' });
-    await expect(fogClueCard.getByTestId('casebook-explanation')).toContainText('The first sentence directly states');
+    await expect(fogClueCard.getByTestId('casebook-trap-cue')).toContainText('A bookshelf sounds like a library place');
+    await expect(fogClueCard.getByTestId('casebook-explanation')).toHaveCount(0);
     // No junk placeholders anywhere: every option shown was the learner's own or the authored key.
     await expect(dialog).not.toContainText(/\bOption \d+\b/);
     await expect(page.getByTestId('casebook-practice-unavailable')).toHaveCount(0);

@@ -16,7 +16,8 @@ const byId = (id: string): UnitPackItem => GOLDEN_UNIT_PACK.items.find((item) =>
 const SPOT_FIX = byId('past-visited-spot-fix');
 const PROBE = GOLDEN_UNIT_PACK.items.find((item) => item.assessmentRole === 'delayed-probe')!;
 const READING = GOLDEN_UNIT_PACK.items.find((item) => item.learningObjectiveId === 'reading_inference')!;
-const UNCOACHED = GOLDEN_UNIT_PACK.items.find((item) => !item.distractorFeedback && item.assessmentRole === 'practice')!;
+/** Synthetic uncoached copy of a real practice item so the queue's advisory-never-blocks rule stays pinned even now that all 124 built-in items are coached. */
+const UNCOACHED: UnitPackItem = { ...byId('past-played-spot-fix'), distractorFeedback: undefined };
 
 /** Three real Golden Pack items in studio order: a coached Spot & Fix, a Memory Echo, and an uncoached mechanic item. */
 const QUEUE: SignOffQueueEntry[] = [SPOT_FIX, PROBE, UNCOACHED].map((item) => ({ key: `starter-golden-${item.id}`, item }));

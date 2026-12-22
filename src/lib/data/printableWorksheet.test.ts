@@ -65,9 +65,8 @@ describe('createStudioItemDraft', () => {
     });
 
     test('blanks the hint and coaching for an item that has none, and maps an unreviewed status to the pack-reviewed fallback', () => {
-        const plain = GOLDEN_UNIT_PACK.items.find((item) => !item.distractorFeedback);
-        expect(plain).toBeDefined();
-        const draft = createStudioItemDraft({ ...plain!, hint: undefined, reviewerStatus: 'unreviewed' });
+        const plain = { ...SPOT_FIX, distractorFeedback: undefined, hint: undefined, reviewerStatus: 'unreviewed' as const };
+        const draft = createStudioItemDraft(plain);
         expect(draft.hint).toBe('');
         expect(draft.reviewerStatus).toBe('system-reviewed');
         Object.values(draft.distractorTips).forEach((coaching) => expect(coaching).toEqual({ tip: '', tipZh: '' }));
@@ -317,8 +316,10 @@ describe('buildPrintableWorksheet', () => {
             gremlinId: 'clock-thief',
             topTrapTip: SPOT_FIX.distractorFeedback?.visits.tip
         });
-        const plain = GOLDEN_UNIT_PACK.items.find((item) => !item.distractorFeedback && !item.gremlinId && item.interactionPayload?.kind !== 'spot-fix')!;
-        expect(worksheet.answerKey.find((entry) => entry.id === plain.id)).toEqual({ number: expect.any(Number), id: plain.id, correctAnswer: plain.correctAnswer, explanation: plain.explanation });
+        const probeBase = GOLDEN_UNIT_PACK.items.find((item) => !item.gremlinId && item.interactionPayload?.kind !== 'spot-fix')!;
+        const plain = { ...probeBase, distractorFeedback: undefined };
+        const plainSheet = buildPrintableWorksheet({ title: 'Plain check', items: [plain] });
+        expect(plainSheet.answerKey[0]).toEqual({ number: 1, id: plain.id, correctAnswer: plain.correctAnswer, explanation: plain.explanation });
         const build = GOLDEN_UNIT_PACK.items.find((item) => item.interactionPayload?.kind === 'sentence-build')!;
         expect(worksheet.answerKey.find((entry) => entry.id === build.id)?.gremlinId).toBe('clock-thief');
     });

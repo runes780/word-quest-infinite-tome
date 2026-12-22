@@ -181,22 +181,22 @@ export function MissionReport() {
 
                 <div className="relative z-10">
                     <motion.div
-                        initial={{ y: -20 }}
+                        initial={{ y: -12 }}
                         animate={{ y: 0 }}
-                        className="mb-6 flex justify-center"
+                        className="mb-5 flex justify-center"
                     >
                         {isVictory ? (
-                            <div className="p-6 bg-yellow-500/20 rounded-full">
-                                <Trophy className="w-20 h-20 text-yellow-500 animate-bounce" />
+                            <div className="rounded-full border border-amber-500/35 bg-amber-500/15 p-5 shadow-soft">
+                                <Trophy className="h-14 w-14 text-amber-700 dark:text-amber-300" aria-hidden="true" />
                             </div>
                         ) : (
-                            <div className="p-6 bg-destructive/20 rounded-full">
-                                <XCircle className="w-20 h-20 text-destructive" />
+                            <div className="rounded-full border border-amber-500/35 bg-amber-500/15 p-5 shadow-soft">
+                                <XCircle className="h-14 w-14 text-amber-800 dark:text-amber-300" aria-hidden="true" />
                             </div>
                         )}
                     </motion.div>
 
-                    <h2 className="text-4xl font-black mb-2 bg-clip-text text-transparent bg-gradient-to-r from-primary to-purple-400">
+                    <h2 className="font-display mb-2 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
                         {isVictory ? t.report.missionAccomplished : t.report.missionFailed}
                     </h2>
 

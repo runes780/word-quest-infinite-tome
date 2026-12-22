@@ -28,7 +28,7 @@ import type { JsonSchema } from '@/lib/jsonSchemaSubset';
  *   3. `public/sw.js` parity with `src/lib/offline/pwaPolicy.ts` (cache version, prefix, precache list,
  *      zero external URLs, `/api/` & `authorization` & cross-origin blocking).
  *   4. Open `.wqpack.json` v1 built-in starter library standard (6 chapters, 0 hard failures, 28/28
- *      Gold-Seal slots, advisory sign-off warning non-regression ceiling <= 33).
+ *      Gold-Seal slots, advisory sign-off warning non-regression ceiling === 0 across all 124 items).
  *   5. Client static JS bundle budget (`.next/static/chunks/*.js` total & single-chunk ceilings).
  */
 
@@ -37,8 +37,8 @@ export const BUDGET_AUDIT_VERSION = 1 as const;
 
 export const EXPECTED_BUILTIN_PACK_COUNT = 6;
 export const EXPECTED_MEASUREMENT_SLOTS = 28;
-/** Non-regression ceiling: Foundations Ch 1-4 currently carry 33 optional advisory distractorFeedback items; Bridge Ch 5-6 carry 0. */
-export const MAX_ADVISORY_SIGN_OFF_CEILING = 33;
+/** Non-regression ceiling: all 6 built-in chapters (124 items) now carry complete bilingual distractor coaching (0 advisories). */
+export const MAX_ADVISORY_SIGN_OFF_CEILING = 0;
 
 export const DEFAULT_BUNDLE_BUDGETS = Object.freeze({
     maxTotalStaticJsBytes: 3_600_000,

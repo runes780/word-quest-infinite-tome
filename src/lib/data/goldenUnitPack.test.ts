@@ -313,7 +313,7 @@ describe('golden upper-primary unit pack', () => {
         const allEntries = coachedItems.flatMap((item) => Object.entries(item.distractorFeedback as Record<string, { tip: string; tipZh?: string; causeTag?: string }>).map(([option, entry]) => ({ item, option, entry })));
 
         test('every coaching key is a real wrong option of its item, never the correct answer, with no bogus or duplicate keys', () => {
-            expect(coachedItems.length).toBeGreaterThanOrEqual(8);
+            expect(coachedItems.length).toBe(GOLDEN_UNIT_PACK.items.length);
             coachedItems.forEach((item) => {
                 const map = item.distractorFeedback as Record<string, unknown>;
                 Object.keys(map).forEach((option) => {
@@ -327,15 +327,13 @@ describe('golden upper-primary unit pack', () => {
                 // Re-sanitizing an already sanitized map is a fixed point with nothing to warn about.
                 expect(sanitizeDistractorFeedback(map, item.options, item.correctAnswer)).toEqual({ value: map, warnings: [] });
             });
-            // Nothing leaked in on items that carry no coaching.
-            GOLDEN_UNIT_PACK.items.filter((item) => !COACHED_ITEM_IDS.includes(item.id)).forEach((item) => {
-                expect(item.distractorFeedback).toBeUndefined();
-            });
         });
 
-        test('the eight blueprint trap items coach every wrong option in both languages', () => {
+        test('every Golden Pack item (including the eight blueprint traps) coaches every wrong option in both languages', () => {
             COACHED_ITEM_IDS.forEach((id) => {
-                const item = goldenItem(id);
+                expect(coachedItems.some((item) => item.id === id)).toBe(true);
+            });
+            GOLDEN_UNIT_PACK.items.forEach((item) => {
                 const wrongOptions = item.options.filter((option) => option !== item.correctAnswer);
                 expect(Object.keys(item.distractorFeedback as object).sort()).toEqual([...wrongOptions].sort());
                 wrongOptions.forEach((option) => {
@@ -344,11 +342,11 @@ describe('golden upper-primary unit pack', () => {
                 });
                 expect(lookupDistractorFeedback(item.distractorFeedback, item.correctAnswer, 'en')).toBeNull();
             });
-            expect(coachedItems.map((item) => item.id).sort()).toEqual([...COACHED_ITEM_IDS].sort());
+            expect(coachedItems.map((item) => item.id).sort()).toEqual(GOLDEN_UNIT_PACK.items.map((item) => item.id).sort());
         });
 
         test('every tip is concise, encouraging, single-line, bilingual, and tagged with a canonical cause', () => {
-            expect(allEntries.length).toBe(COACHED_ITEM_IDS.length * 3);
+            expect(allEntries.length).toBe(GOLDEN_UNIT_PACK.items.length * 3);
             allEntries.forEach(({ option, entry }) => {
                 expect(entry.tip.trim()).toBe(entry.tip);
                 expect(entry.tip.length).toBeGreaterThan(20);
@@ -357,8 +355,10 @@ describe('golden upper-primary unit pack', () => {
                 expect(entry.tipZh?.length).toBeGreaterThan(4);
                 expect(entry.tipZh!.length).toBeLessThanOrEqual(MAX_DISTRACTOR_TIP_CHARS);
                 expect(`${entry.tip} ${entry.tipZh}`).not.toMatch(/[\u0000-\u001F\u007F]/);
-                // Names the chosen option as a word so the learner knows which trap is being explained.
-                expect(entry.tip).toMatch(new RegExp(`\\b${option.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i'));
+                // Single-word options are named explicitly so the learner knows which trap is being explained.
+                if (!/\s/.test(option)) {
+                    expect(entry.tip).toMatch(new RegExp(`\\b${option.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i'));
+                }
                 // No PII-shaped content: no addresses, phone-like digit runs, or sentinel strings.
                 expect(`${entry.tip} ${entry.tipZh}`).not.toMatch(/@|\d{5,}|SENTINEL|sk-/);
                 expect(CANONICAL_CAUSE_TAGS.has(entry.causeTag as string)).toBe(true);

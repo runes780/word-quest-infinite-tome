@@ -664,27 +664,19 @@ describe('validateBuiltinStarterLibrary', () => {
         expect(28 - library.libraryCoverage.missingSlots.length).toBe(28);
     });
 
-    test('advisories: both Bridge chapters pass every advisory, and the Foundations chapters miss only bilingual coaching (pinned content gap, not a validator bug)', () => {
-        // Known truth, also pinned by educatorSignOff.test.ts: Chapters 1–4 do not coach every
-        // wrong option bilingually (Sentence Builders, Listen First and Evidence Highlight items
-        // carry no `distractorFeedback`). The counts below are deliberate so that adding coaching
-        // updates them consciously; they must never grow.
+    test('advisories: all six built-in chapters (Foundations and Bridge) pass every advisory with 0 warnings, including --strict', () => {
         const library = validateBuiltinStarterLibrary({ schema: SCHEMA });
         const advisoryCounts = library.reports.map((report) => report.advisorySignOffWarnings.length);
-        expect(advisoryCounts).toEqual([15, 8, 8, 2, 0, 0]);
-        library.reports.forEach((report) => {
-            expect(report.advisorySignOffWarnings.every((issue) => issue.checkId === 'distractor-coaching')).toBe(true);
-        });
+        expect(advisoryCounts).toEqual([0, 0, 0, 0, 0, 0]);
         BRIDGE_UNIT_PACKS.forEach((meta) => {
             expect(library.reports.find((report) => report.sourceLabel === `builtin/${meta.pack.packId}`)?.advisorySignOffWarnings).toEqual([]);
         });
         FOUNDATIONS_UNIT_PACKS.forEach((meta) => {
-            expect(library.reports.find((report) => report.sourceLabel === `builtin/${meta.pack.packId}`)?.advisorySignOffWarnings.length).toBeGreaterThan(0);
+            expect(library.reports.find((report) => report.sourceLabel === `builtin/${meta.pack.packId}`)?.advisorySignOffWarnings).toEqual([]);
         });
-        // Hence: the library is valid, and strict mode fails on exactly those 33 advisories.
         expect(summarizePackValidation(library.reports).passed).toBe(true);
         const strict = summarizePackValidation(library.reports, { strict: true });
-        expect(strict).toEqual({ passed: false, valid: true, hardFailureCount: 0, warningCount: 33, strict: true });
+        expect(strict).toEqual({ passed: true, valid: true, hardFailureCount: 0, warningCount: 0, strict: true });
     });
 
     test('works without a schema (schemaChecked false) and is deterministic across calls', () => {
@@ -714,16 +706,15 @@ describe('formatPackValidationMarkdown', () => {
         expect(markdown).toContain('# Pack Validation Report');
         expect(markdown).toContain('- packs: 6 · valid: 6 · invalid: 0');
         expect(markdown).toContain('- hard failures: loader errors 0 · schema 0 · quarantined items 0 · blocking sign-off 0');
-        expect(markdown).toContain('- warnings: advisory sign-off 33 · privacy 0 · loader fallback 0');
+        expect(markdown).toContain('- warnings: advisory sign-off 0 · privacy 0 · loader fallback 0');
         expect(markdown).toContain('- combined measurement slots: 28 / 28 (complete) across 6 pack(s)');
         expect(markdown).toContain('- result: PASS');
         expect(markdown).toContain('## ✓ PASS · builtin/golden-lost-clockwork-library');
         expect(markdown).toContain('- items: 23 · reviewer: system-reviewed · measurement slots: 13 / 28');
-        expect(markdown).toContain('- advisory sign-off (15)');
-        expect(markdown).toContain('`past-played-spot-fix` distractor-coaching — ');
+        expect(markdown).not.toContain('- advisory sign-off');
         LEARNING_OBJECTIVES.forEach((objective) => expect(markdown).toContain(`\`${objective.objectiveId}\``));
         expect(markdown).toContain('| **Totals** | 85 | 13 | 11 | 15 | — |');
-        expect(formatPackValidationMarkdown(library.reports, library.libraryCoverage, { strict: true })).toContain('- result: FAIL — 33 warning(s) under --strict');
+        expect(formatPackValidationMarkdown(library.reports, library.libraryCoverage, { strict: true })).toContain('- result: PASS (--strict)');
         expect(formatPackValidationMarkdown(library.reports, library.libraryCoverage)).not.toContain('FAIL');
     });
 
@@ -849,7 +840,7 @@ describe('validate:pack CLI', () => {
         expect(output.passed).toBe(true);
         expect(output.valid).toBe(true);
         expect(output.hardFailureCount).toBe(0);
-        expect(output.warningCount).toBe(33);
+        expect(output.warningCount).toBe(0);
         expect(output.packCount).toBe(6);
         const library = validateBuiltinStarterLibrary({ schema: SCHEMA });
         expect(output.reports).toEqual(library.reports);
@@ -858,12 +849,12 @@ describe('validate:pack CLI', () => {
         expect(runCli(['--builtin', '--json']).stdout).toBe(run.stdout);
     }, CLI_TIMEOUT_MS);
 
-    test('--builtin --strict --json exits 1 because Chapters 1–4 carry advisory coaching gaps (valid stays true)', () => {
+    test('--builtin --strict --json exits 0 with zero warnings across all 6 built-in chapters', () => {
         const run = runCli(['--builtin', '--strict', '--json']);
-        expect(run.status).toBe(1);
-        expect(run.stderr).toContain('validate:pack FAILED: 33 warning(s) under --strict');
+        expect(run.status).toBe(0);
+        expect(run.stderr).toBe('');
         const output = JSON.parse(run.stdout) as { strict: boolean; passed: boolean; valid: boolean; warningCount: number };
-        expect(output).toEqual(expect.objectContaining({ strict: true, passed: false, valid: true, warningCount: 33 }));
+        expect(output).toEqual(expect.objectContaining({ strict: true, passed: true, valid: true, warningCount: 0 }));
     }, CLI_TIMEOUT_MS);
 
     test('validates external files: a clean pack passes (also --strict), an answer-leaking pack exits 1, an advisory-only pack fails only under --strict', () => {

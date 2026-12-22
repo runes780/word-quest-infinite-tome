@@ -2,6 +2,20 @@
 
 All notable public-facing changes are tracked here. The project is early-stage; releases may still be marked alpha until the maintainer declares a stable school or production deployment path.
 
+## Unreleased - 2026-12-22 — Infinite Tome UX Unification & 100% Bilingual Curriculum Coaching (`feat/open-pedagogy-v5`)
+
+Zero new npm dependencies, zero Dexie schema bumps, zero AI requests, and zero real student data; the 8-key classroom receipt allowlist and honest research boundaries remain unchanged.
+
+### Added
+
+- **Illuminated `StorybookStage` for Unit Packs & Evidence Expeditions.** `src/components/battle/StorybookStage.tsx` replaces the legacy RPG `BattleScene` during zero-penalty Storybook Pack sessions and Evidence Expeditions, pairing live chapter inline-SVG art (fogged while thinking, warm-illuminated on solve) with Lumi and the active Misconception Gremlin.
+- **100% Bilingual Diagnostic Distractor Coaching Across All 6 Chapters (124 / 124 items).** Added 99 leak-free EN/ZH `distractorFeedback` entries across the 33 remaining items in Foundations Chapters 1–4 (`goldenUnitPack.ts`, `starterUnitPacks.ts`, `lanternMarketPack.ts`). `npm run validate:pack -- --builtin --strict` now passes with **0 hard failures and 0 advisory warnings**, and `MAX_ADVISORY_SIGN_OFF_CEILING` in `src/lib/data/budgetAudit.ts` is tightened from `33` to `0`.
+
+### Changed
+
+- **Infinite Tome Shell & Midnight Study Dark Theme.** Replaced cyberpunk header/footer relics in `PlayableApp.tsx` with a warm `Newsreader` Infinite Tome shell (compacting during active sessions) and upgraded `.dark` tokens in `globals.css` from neon violet to WCAG AA/AAA Midnight Study Moonlight Indigo & Warm Amber. Harmonized `MissionReport.tsx`, `ListenFirstQuestion.tsx`, `BattleScene.tsx`, `EvidenceHighlightQuestion.tsx`, `SentenceBuilderQuestion.tsx`, `InputSection.tsx`, `LearnerFocusToggle.tsx`, and `PracticePlanPanel.tsx`.
+- **Reading-First Question Panel & Collapsible `StrategyPouch`.** Reordered `BattleQuestionPanel.tsx` so the English task precedes optional metacognitive tools, collapsed `StrategyPouch.tsx` by default behind a 44px disclosure button (auto-expanding on active tool use, resetting per question), and reorganized the feedback drawer into a 3-zone reflection layout.
+
 ## Unreleased - 2026-12-21 — Open Pedagogy Standards V5 (S01–S06) (`feat/open-pedagogy-v5`, stacked on `feat/classroom-ecosystem-v4`)
 
 The per-task ledger is `docs/OPEN_PEDAGOGY_V5/PROGRESS.json`; the blueprint is `docs/OPEN_PEDAGOGY_V5/BLUEPRINT.md`. Zero new npm dependencies, zero Dexie schema bumps, zero AI requests, and zero real student data; the 8-key classroom receipt allowlist and honest research boundaries remain unchanged.

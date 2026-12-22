@@ -160,7 +160,12 @@ const OBSERVATORY_ITEMS: StarterItem[] = [
         contextId: 'observatory_present_opens_context_1',
         equivalenceGroup: 'equiv_present_routine_opens_s',
         gremlinId: 'echo-skip',
-        interactionPayload: { kind: 'listen-first', spokenText: 'At dawn, the glasshouse opens its silver doors.', transcriptHint: 'At dawn, the glasshouse ___ (open) its silver doors.', hideTextByDefault: true }
+        interactionPayload: { kind: 'listen-first', spokenText: 'At dawn, the glasshouse opens its silver doors.', transcriptHint: 'At dawn, the glasshouse ___ (open) its silver doors.', hideTextByDefault: true },
+        distractorFeedback: {
+            open: { causeTag: 'spelling_or_form', tip: 'Open is the base form for I/you/we/they. The glasshouse is one thing in a daily routine, so the verb needs an -s.', tipZh: 'open 是搭配 I/you/we/they 的原形。The glasshouse 是单数且每天如此，动词要加 -s。' },
+            opened: { causeTag: 'tense_confusion', tip: 'Opened is the past tense. At dawn describes a routine that repeats every morning, so it stays in the present.', tipZh: 'opened 是过去式。At dawn 描述每天清晨重复的习惯，所以用一般现在时。' },
+            opening: { causeTag: 'spelling_or_form', tip: 'Opening needs a helper verb like is opening. Without is, use the simple present third-person form.', tipZh: 'opening 需要帮手动词（如 is opening）。句中没有 is，要用一般现在时第三人称单数形式。' }
+        }
     },
     {
         // Sentence Builder with the Signpost's two traps (`in`, `on`) mixed into the clock-time pool.
@@ -180,7 +185,12 @@ const OBSERVATORY_ITEMS: StarterItem[] = [
         contextId: 'observatory_prep_at_context_1',
         equivalenceGroup: 'equiv_at_clock_time',
         gremlinId: 'signpost',
-        interactionPayload: { kind: 'sentence-build', tiles: ['o’clock', 'opens', 'The', 'at', 'glasshouse', 'six', '.'], correctOrder: ['The', 'glasshouse', 'opens', 'at', 'six', 'o’clock', '.'], distractorTiles: ['in', 'on'] }
+        interactionPayload: { kind: 'sentence-build', tiles: ['o’clock', 'opens', 'The', 'at', 'glasshouse', 'six', '.'], correctOrder: ['The', 'glasshouse', 'opens', 'at', 'six', 'o’clock', '.'], distractorTiles: ['in', 'on'] },
+        distractorFeedback: {
+            'The glasshouse opens in six o’clock.': { causeTag: 'preposition', tip: 'In is for longer periods such as months or seasons. An exact clock time uses at.', tipZh: 'in 用于月份或季节等较长时间段。具体的钟点前面要用 at。' },
+            'The glasshouse opens on six o’clock.': { causeTag: 'preposition', tip: 'On is for days and dates (on Friday). Exact clock times take at instead of on.', tipZh: 'on 用于星期和日期（on Friday）。具体钟点要用 at，不用 on。' },
+            'The glasshouse open at six o’clock.': { causeTag: 'spelling_or_form', tip: 'The glasshouse is one thing in a daily routine, so the verb open is missing its third-person -s.', tipZh: 'The glasshouse 是单数且每天如此，动词 open 少了第三人称单数 -s。' }
+        }
     },
     {
         // Regular past tense coverage: the Clock-Thief steals the -ed from plant.
@@ -225,7 +235,12 @@ const OBSERVATORY_ITEMS: StarterItem[] = [
         contextId: 'observatory_detail_fern_context_1',
         equivalenceGroup: 'equiv_find_stated_place',
         gremlinId: 'fog-clue',
-        interactionPayload: { kind: 'evidence-highlight', passageSegments: ['Nora lifted the fern leaves one by one.', 'Under the fern lay a small glass key.', 'It gleamed in the moonlight.'], evidenceIndices: [1], scaffoldCandidateIndices: [0, 1, 2] }
+        interactionPayload: { kind: 'evidence-highlight', passageSegments: ['Nora lifted the fern leaves one by one.', 'Under the fern lay a small glass key.', 'It gleamed in the moonlight.'], evidenceIndices: [1], scaffoldCandidateIndices: [0, 1, 2] },
+        distractorFeedback: {
+            'in the watering can': { causeTag: 'reading_detail', tip: 'A watering can fits a garden, but this passage never mentions one. Check the opening words of sentence two.', tipZh: '洒水壶听起来像花园里的物品，但短文里并没有提到它。看第二句开头的位置词。' },
+            'on the star chart': { causeTag: 'reading_detail', tip: 'No star chart appears in these three sentences. Re-read sentence two where the glass key is named.', tipZh: '这三句话里没有提到星图。重读提到玻璃钥匙的第二句。' },
+            'beside the lantern': { causeTag: 'reading_detail', tip: 'The lantern is not in this passage; only moonlight is mentioned. Check sentence two for the exact hiding place.', tipZh: '这段短文没有提到灯笼，只提到了月光。看第二句写出的确切位置。' }
+        }
     },
     {
         // Vocabulary in context: the Word-Swap muddles `dew`; the wet paths are the clue.
@@ -245,7 +260,12 @@ const OBSERVATORY_ITEMS: StarterItem[] = [
         contextId: 'observatory_vocab_dew_context_1',
         equivalenceGroup: 'equiv_dew_water_drops',
         gremlinId: 'word-swap',
-        interactionPayload: { kind: 'listen-first', spokenText: 'Cold dew covered every leaf at dawn, and the paths were wet.', transcriptHint: 'Cold dew covered every leaf at dawn, and the paths were wet. Here dew means ___.', hideTextByDefault: true }
+        interactionPayload: { kind: 'listen-first', spokenText: 'Cold dew covered every leaf at dawn, and the paths were wet.', transcriptHint: 'Cold dew covered every leaf at dawn, and the paths were wet. Here dew means ___.', hideTextByDefault: true },
+        distractorFeedback: {
+            'a kind of flower': { causeTag: 'vocab_meaning', tip: 'A flower would not make the paths wet. Notice the two clues: "cold" and "the paths were wet".', tipZh: '花不会把小路弄湿。注意两条线索：“cold”和“the paths were wet”。' },
+            'a warm light': { causeTag: 'vocab_meaning', tip: 'The sentence says the dew was cold and left the paths wet, so it cannot be warm light.', tipZh: '句子说它是冰凉的，还把小路弄湿了，所以不可能是温暖的光。' },
+            'a strong wind': { causeTag: 'vocab_meaning', tip: 'Wind blows leaves around; it does not cover every leaf and make paths wet at dawn.', tipZh: '风会吹动树叶，而不会覆盖每片叶子并把清晨的小路弄湿。' }
+        }
     },
     {
         // Sentence Builder for `in` + month: the day and clock-time prepositions are the traps.
@@ -265,7 +285,12 @@ const OBSERVATORY_ITEMS: StarterItem[] = [
         contextId: 'observatory_prep_in_context_1',
         equivalenceGroup: 'equiv_in_month',
         gremlinId: 'signpost',
-        interactionPayload: { kind: 'sentence-build', tiles: ['June', 'open', 'The', 'in', 'moon-blooms', '.'], correctOrder: ['The', 'moon-blooms', 'open', 'in', 'June', '.'], distractorTiles: ['on', 'at'] }
+        interactionPayload: { kind: 'sentence-build', tiles: ['June', 'open', 'The', 'in', 'moon-blooms', '.'], correctOrder: ['The', 'moon-blooms', 'open', 'in', 'June', '.'], distractorTiles: ['on', 'at'] },
+        distractorFeedback: {
+            'The moon-blooms open on June.': { causeTag: 'preposition', tip: 'On is for single days and dates (on June 5th). A whole month takes in.', tipZh: 'on 用于具体的某一天或日期（on June 5th）。整月前面要用 in。' },
+            'The moon-blooms open at June.': { causeTag: 'preposition', tip: 'At is for exact clock times (at six o’clock). A month is a longer period, so it takes in.', tipZh: 'at 用于具体钟点（at six o’clock）。月份是较长的时间段，要用 in。' },
+            'The moon-blooms in June open.': { causeTag: 'spelling_or_form', tip: 'Keep the subject and verb together first, then place the month phrase (in June) at the end.', tipZh: '先让主语和动词连在一起，再把月份短语（in June）放在句尾。' }
+        }
     },
     {
         // Place preposition `under`: the only place preposition in the pack, beside three time ones.
@@ -412,7 +437,12 @@ const OBSERVATORY_ITEMS: StarterItem[] = [
         contextId: 'observatory_present_waters_context_2',
         equivalenceGroup: 'equiv_present_routine_waters_s',
         gremlinId: 'echo-skip',
-        interactionPayload: { kind: 'sentence-build', tiles: ['moon-blooms', 'Nora', 'waters', 'the', 'Every', 'evening', '.'], correctOrder: ['Every', 'evening', 'Nora', 'waters', 'the', 'moon-blooms', '.'], distractorTiles: ['water'] }
+        interactionPayload: { kind: 'sentence-build', tiles: ['moon-blooms', 'Nora', 'waters', 'the', 'Every', 'evening', '.'], correctOrder: ['Every', 'evening', 'Nora', 'waters', 'the', 'moon-blooms', '.'], distractorTiles: ['water'] },
+        distractorFeedback: {
+            'Nora every evening waters the moon-blooms.': { causeTag: 'spelling_or_form', tip: 'Put Every evening at the start, then keep Nora and the verb right next to each other.', tipZh: '把 Every evening 放在句首，让 Nora 和动词紧挨着。' },
+            'Every evening waters Nora the moon-blooms.': { causeTag: 'spelling_or_form', tip: 'After the time phrase, put the subject (Nora) before the verb in an English statement.', tipZh: '英文陈述句里，时间短语后面要先写主语（Nora），再写动词。' },
+            'Every evening Nora water the moon-blooms.': { causeTag: 'spelling_or_form', tip: 'Nora is one person in a daily routine, so the bare verb water is missing its third-person -s.', tipZh: 'Nora 是一个人且每天如此，原形 water 少了第三人称单数 -s。' }
+        }
     },
 
     // --- Reviewed probes and transfer (4) -----------------------------------------------------
@@ -488,7 +518,12 @@ const OBSERVATORY_ITEMS: StarterItem[] = [
         itemFamilyId: 'family_reading_detail_label',
         contextId: 'observatory_detail_label_context_1',
         equivalenceGroup: 'equiv_find_stated_detail',
-        gremlinId: 'fog-clue'
+        gremlinId: 'fog-clue',
+        distractorFeedback: {
+            'MOON BLOOM': { causeTag: 'reading_detail', tip: 'Moon-blooms appear elsewhere in the chapter, but check the exact capital letters printed on the white label here.', tipZh: '月光花在本章其他地方出现过，但要看这里白色标签上实际写的大写字样。' },
+            'STAR CHART': { causeTag: 'reading_detail', tip: 'Star charts are not mentioned in these two sentences. Look right after "One white label said".', tipZh: '这两句话里没有提到星图。看清“One white label said”后面的原词。' },
+            'SILVER DEW': { causeTag: 'reading_detail', tip: 'Silver is the colour of the ink, not the first word on the label. Re-read sentence two carefully.', tipZh: 'silver 是墨水的颜色，不是标签上的文字。仔细重读第二句。' }
+        }
     },
     {
         // Inference transfer: thick mist and a packed lantern for the walk home.
@@ -510,7 +545,12 @@ const OBSERVATORY_ITEMS: StarterItem[] = [
         itemFamilyId: 'family_inference_mist_lantern',
         contextId: 'observatory_infer_mist_context_1',
         equivalenceGroup: 'equiv_mist_lantern_walk',
-        gremlinId: 'fog-clue'
+        gremlinId: 'fog-clue',
+        distractorFeedback: {
+            'Sam is afraid of the glasshouse.': { causeTag: 'inference_gap', tip: 'Nothing mentions fear of the glasshouse. Connect the thick mist and the lantern Sam packed for the walk home.', tipZh: '短文没有提到害怕温室。把浓雾和 Sam 为回家路上准备的灯笼连起来想。' },
+            'Sam lost his boots.': { causeTag: 'inference_gap', tip: 'Sam just put on his boots, so he certainly has them. Look at why he packed a lantern in thick mist.', tipZh: 'Sam 刚刚穿上了靴子，并没有弄丢。想想他在浓雾里为什么要带灯笼。' },
+            'The mist only comes at noon.': { causeTag: 'inference_gap', tip: 'The passage never says what time the mist arrives. Focus on the clue of thick mist plus a lantern.', tipZh: '短文没有说雾是什么时候来的。关注浓雾和灯笼这两条线索。' }
+        }
     }
 ];
 
@@ -610,7 +650,12 @@ const HARBOR_ITEMS: StarterItem[] = [
         contextId: 'harbor_vocab_faded_context_1',
         equivalenceGroup: 'equiv_faded_hard_to_see',
         gremlinId: 'word-swap',
-        interactionPayload: { kind: 'listen-first', spokenText: 'The old map was faded, so Kai held it close to the lamp to read the lines.', transcriptHint: 'The old map was faded, so Kai held it close to the lamp to read the lines. Here faded means ___.', hideTextByDefault: true }
+        interactionPayload: { kind: 'listen-first', spokenText: 'The old map was faded, so Kai held it close to the lamp to read the lines.', transcriptHint: 'The old map was faded, so Kai held it close to the lamp to read the lines. Here faded means ___.', hideTextByDefault: true },
+        distractorFeedback: {
+            'folded into a small square': { causeTag: 'vocab_meaning', tip: 'If a map is folded up, you unfold it — holding it near a lamp would not help. The lamp clue points to faint lines.', tipZh: '如果地图叠起来了，应该展开而不是凑近灯。凑近灯的线索说明线条发淡、看不清。' },
+            'covered in sand': { causeTag: 'vocab_meaning', tip: 'Sand would be brushed off, not solved by holding the map near a lamp. Follow the lamp clue.', tipZh: '沾了沙子应该抖掉，而不是凑近灯光。跟着“凑近灯”这条线索判断词义。' },
+            'drawn in red ink': { causeTag: 'vocab_meaning', tip: 'Bright red ink is easy to spot, whereas Kai needed the lamp close by just to read the lines.', tipZh: '鲜红的墨水很容易看清，而 Kai 必须把地图凑近灯才能看清线条。' }
+        }
     },
     {
         // Irregular past #2 as a Sentence Builder: the overgeneralized `taked` sits in the pool as a trap.
@@ -630,7 +675,12 @@ const HARBOR_ITEMS: StarterItem[] = [
         contextId: 'harbor_past_took_context_1',
         equivalenceGroup: 'equiv_past_irregular_take_took',
         gremlinId: 'clock-thief',
-        interactionPayload: { kind: 'sentence-build', tiles: ['lighthouse', 'Lin', 'took', 'the', 'Last', 'night', 'to', 'the', 'ferry', '.'], correctOrder: ['Last', 'night', 'Lin', 'took', 'the', 'ferry', 'to', 'the', 'lighthouse', '.'], distractorTiles: ['taked'] }
+        interactionPayload: { kind: 'sentence-build', tiles: ['lighthouse', 'Lin', 'took', 'the', 'Last', 'night', 'to', 'the', 'ferry', '.'], correctOrder: ['Last', 'night', 'Lin', 'took', 'the', 'ferry', 'to', 'the', 'lighthouse', '.'], distractorTiles: ['taked'] },
+        distractorFeedback: {
+            'Lin last night took the ferry to the lighthouse.': { causeTag: 'spelling_or_form', tip: 'Put Last night at the very start so the subject (Lin) and verb stay right together.', tipZh: '把 Last night 放在句首，让主语（Lin）和动词紧挨在一起。' },
+            'Last night took Lin the ferry to the lighthouse.': { causeTag: 'spelling_or_form', tip: 'After the time phrase, English puts the subject (Lin) before the verb in a statement.', tipZh: '英文陈述句里，时间短语后面要先放主语（Lin），再放动词。' },
+            'Last night Lin taked the ferry to the lighthouse.': { causeTag: 'distractor_trap', tip: 'Taked slaps -ed onto a shape-shifter! Take never takes -ed; use its irregular past form instead.', tipZh: 'taked 把 -ed 套在了会变形的动词上！take 从不加 -ed，要用不规则过去式。' }
+        }
     },
     {
         // Preposition coverage: clock time `at`, with the Signpost's `on` as the bug.
@@ -675,7 +725,12 @@ const HARBOR_ITEMS: StarterItem[] = [
         contextId: 'harbor_detail_compass_context_1',
         equivalenceGroup: 'equiv_find_stated_place',
         gremlinId: 'fog-clue',
-        interactionPayload: { kind: 'evidence-highlight', passageSegments: ['Kai lifted the old tin.', 'Inside it lay the brass compass.', 'Its needle pointed toward the lighthouse.'], evidenceIndices: [1], scaffoldCandidateIndices: [0, 1, 2] }
+        interactionPayload: { kind: 'evidence-highlight', passageSegments: ['Kai lifted the old tin.', 'Inside it lay the brass compass.', 'Its needle pointed toward the lighthouse.'], evidenceIndices: [1], scaffoldCandidateIndices: [0, 1, 2] },
+        distractorFeedback: {
+            'beside the lamp': { causeTag: 'reading_detail', tip: 'No lamp appears in these three sentences. Check what "it" refers to in sentence two.', tipZh: '这三句话里没有提到灯。看看第二句里的 it 指代什么。' },
+            'on the ferry': { causeTag: 'reading_detail', tip: 'The ferry is not mentioned here. Re-read sentences one and two together.', tipZh: '这段话里没有提到渡船。把第一句和第二句连起来读。' },
+            'in the lighthouse': { causeTag: 'reading_detail', tip: 'The compass needle pointed toward the lighthouse, but the compass itself was not inside it. Check sentence two.', tipZh: '指针指向灯塔，但指南针本身并不在灯塔里。看第二句。' }
+        }
     },
     {
         // Present-simple coverage: a harbor routine, heard before it is read.
@@ -695,7 +750,12 @@ const HARBOR_ITEMS: StarterItem[] = [
         contextId: 'harbor_present_checks_context_1',
         equivalenceGroup: 'equiv_present_routine_checks_s',
         gremlinId: 'echo-skip',
-        interactionPayload: { kind: 'listen-first', spokenText: 'Every morning, Lin checks the tide table.', transcriptHint: 'Every morning, Lin ___ (check) the tide table.', hideTextByDefault: true }
+        interactionPayload: { kind: 'listen-first', spokenText: 'Every morning, Lin checks the tide table.', transcriptHint: 'Every morning, Lin ___ (check) the tide table.', hideTextByDefault: true },
+        distractorFeedback: {
+            check: { causeTag: 'spelling_or_form', tip: 'Check is the base form for I/you/we/they. Lin is one person in a daily routine, so the verb needs an -s.', tipZh: 'check 用于 I/you/we/they。Lin 是一个人且每天如此，动词要加 -s。' },
+            checked: { causeTag: 'tense_confusion', tip: 'Checked is the past tense. Every morning marks a repeating daily habit, which stays in the present.', tipZh: 'checked 是过去式。Every morning 标明每天重复的习惯，应该用一般现在时。' },
+            checking: { causeTag: 'spelling_or_form', tip: 'Checking needs a helper verb like is checking. Without is, use the simple present third-person form.', tipZh: 'checking 需要帮手动词（如 is checking）。句中没有 is，要用一般现在时第三人称单数形式。' }
+        }
     },
     {
         // Irregular past #3 as a Sentence Builder: `gaved` is the trap beside the real `gave`.
@@ -715,7 +775,12 @@ const HARBOR_ITEMS: StarterItem[] = [
         contextId: 'harbor_past_gave_context_1',
         equivalenceGroup: 'equiv_past_irregular_give_gave',
         gremlinId: 'clock-thief',
-        interactionPayload: { kind: 'sentence-build', tiles: ['compass', 'a', 'Kai', 'gave', 'sailor', 'brass', 'The', 'old', '.'], correctOrder: ['The', 'old', 'sailor', 'gave', 'Kai', 'a', 'brass', 'compass', '.'], distractorTiles: ['gaved'] }
+        interactionPayload: { kind: 'sentence-build', tiles: ['compass', 'a', 'Kai', 'gave', 'sailor', 'brass', 'The', 'old', '.'], correctOrder: ['The', 'old', 'sailor', 'gave', 'Kai', 'a', 'brass', 'compass', '.'], distractorTiles: ['gaved'] },
+        distractorFeedback: {
+            'The old sailor gaved Kai a brass compass.': { causeTag: 'distractor_trap', tip: 'Gaved adds -ed to a shape-shifter! Give never takes -ed; use its irregular past form instead.', tipZh: 'gaved 给变形动词加了 -ed！give 从不加 -ed，要用不规则过去式。' },
+            'The old sailor give Kai a brass compass.': { causeTag: 'tense_confusion', tip: 'Give is the bare base form and does not agree with a singular past event. Use the irregular past form.', tipZh: 'give 是动词原形，不符合过去发生的事情。请用不规则过去式。' },
+            'Gave the old sailor Kai a brass compass.': { causeTag: 'spelling_or_form', tip: 'In an English statement, put the subject (The old sailor) before the verb.', tipZh: '英文陈述句里，要把主语（The old sailor）放在动词前面。' }
+        }
     },
     {
         // Irregular past #3 as a Spot & Fix: the Clock-Thief's `gaved` is the disguised token.
@@ -862,7 +927,12 @@ const HARBOR_ITEMS: StarterItem[] = [
         contextId: 'harbor_past_found_context_2',
         equivalenceGroup: 'equiv_past_irregular_find_found',
         gremlinId: 'clock-thief',
-        interactionPayload: { kind: 'sentence-build', tiles: ['dock', 'Kai', 'found', 'under', 'Yesterday', 'brass', 'compass', 'a', 'the', '.'], correctOrder: ['Yesterday', 'Kai', 'found', 'a', 'brass', 'compass', 'under', 'the', 'dock', '.'], distractorTiles: ['finded'] }
+        interactionPayload: { kind: 'sentence-build', tiles: ['dock', 'Kai', 'found', 'under', 'Yesterday', 'brass', 'compass', 'a', 'the', '.'], correctOrder: ['Yesterday', 'Kai', 'found', 'a', 'brass', 'compass', 'under', 'the', 'dock', '.'], distractorTiles: ['finded'] },
+        distractorFeedback: {
+            'Kai yesterday found a brass compass under the dock.': { causeTag: 'spelling_or_form', tip: 'Put Yesterday at the very start so the subject (Kai) and verb stay right together.', tipZh: '把 Yesterday 放在句首，让主语（Kai）和动词紧挨在一起。' },
+            'Yesterday Kai finded a brass compass under the dock.': { causeTag: 'distractor_trap', tip: 'Finded slaps -ed onto a shape-shifter! Find never takes -ed; use its irregular past form instead.', tipZh: 'finded 把 -ed 套在了变形动词上！find 从不加 -ed，要用不规则过去式。' },
+            'Yesterday found Kai a brass compass under the dock.': { causeTag: 'spelling_or_form', tip: 'After Yesterday, put the subject (Kai) before the verb in an English statement.', tipZh: '英文陈述句里，Yesterday 后面要先写主语（Kai），再写动词。' }
+        }
     },
 
     // --- Reviewed probes and transfer (4) -----------------------------------------------------
@@ -913,7 +983,12 @@ const HARBOR_ITEMS: StarterItem[] = [
         itemFamilyId: 'family_pronoun_subject_she',
         contextId: 'harbor_pronoun_she_context_2',
         equivalenceGroup: 'equiv_she_named_person',
-        gremlinId: 'mirror-trick'
+        gremlinId: 'mirror-trick',
+        distractorFeedback: {
+            'the old sailor': { causeTag: 'pronoun_reference', tip: 'The old sailor smiled in sentence one, while She picks up the nearer person who was smiled at.', tipZh: '老水手在第一句中微笑，而 She 承接紧邻的、被微笑看向的那个人。' },
+            'the brass compass': { causeTag: 'pronoun_reference', tip: 'The brass compass is the object being held (called it later in the sentence), not a person.', tipZh: '黄铜指南针是被举起的物品（后文用 it 指代），不是人。' },
+            'the lamp light': { causeTag: 'pronoun_reference', tip: 'Lamp light cannot hold a compass. She replaces the name of a person.', tipZh: '灯光不可能举起指南针。She 代替的是人名。' }
+        }
     },
     {
         // Irregular-past transfer: `gave` in a fresh weekend context (family + equivalence group shared
@@ -963,7 +1038,12 @@ const HARBOR_ITEMS: StarterItem[] = [
         itemFamilyId: 'family_inference_folded_map',
         contextId: 'harbor_infer_map_context_1',
         equivalenceGroup: 'equiv_folded_map_tied_pocket',
-        gremlinId: 'fog-clue'
+        gremlinId: 'fog-clue',
+        distractorFeedback: {
+            'She is finished with maps forever.': { causeTag: 'inference_gap', tip: 'Folding the map carefully and tying the pocket shut shows she values it, not that she is done with it.', tipZh: '小心地折好地图并系紧口袋说明她很珍视它，并不是再也不要地图了。' },
+            'The map is too heavy.': { causeTag: 'inference_gap', tip: 'A folded paper map fits easily in a pocket, so weight is not the reason she tied the pocket shut.', tipZh: '折好的纸质地图能轻松放进口袋，所以系绳子不是因为太重。' },
+            'She wants to give the map away.': { causeTag: 'inference_gap', tip: 'Tying a pocket shut with string keeps something safe with you, not ready to hand away.', tipZh: '用绳子把口袋系紧是为了妥善保管在自己身上，而不是要送人。' }
+        }
     }
 ];
 

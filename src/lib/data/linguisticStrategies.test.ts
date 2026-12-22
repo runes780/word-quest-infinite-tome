@@ -575,10 +575,11 @@ describe('eliminate-trap coaching selection', () => {
     });
 
     test('falls back to a clear bilingual reason that never names the answer when nothing is authored', () => {
-        const played = golden('past-played-spot-fix');
+        const played = { ...golden('past-played-spot-fix'), distractorFeedback: undefined };
+        const uncoachedInfer = { ...golden('infer-rain-transfer'), distractorFeedback: undefined };
         expect(applyLinguisticStrategy('eliminate-trap', played, 'en')).toEqual(expect.objectContaining({ eliminatedOption: 'play', eliminatedIndex: 1, reason: 'Check the clue words carefully — "play" does not match this sentence\'s clue.' }));
         expect(applyLinguisticStrategy('eliminate-trap', played, 'zh')).toEqual(expect.objectContaining({ eliminatedOption: 'play', eliminatedIndex: 1, reason: '再核对一下句子线索，“play”和这里的线索对不上。' }));
-        expect(applyLinguisticStrategy('eliminate-trap', golden('infer-rain-transfer'), 'en')).toEqual(expect.objectContaining({
+        expect(applyLinguisticStrategy('eliminate-trap', uncoachedInfer, 'en')).toEqual(expect.objectContaining({
             eliminatedOption: 'It is lunchtime.',
             eliminatedIndex: 1,
             reason: 'Check the clue words carefully — "It is lunchtime." does not match this sentence\'s clue.'

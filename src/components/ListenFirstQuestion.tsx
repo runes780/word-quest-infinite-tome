@@ -160,8 +160,8 @@ export function ListenFirstQuestion({
             data-audio-available={audioAvailable ? 'true' : 'false'}
             data-playback-status={playbackStatus}
         >
-            <div className="rounded-2xl border-2 border-violet-500/20 bg-violet-500/5 p-4">
-                <p className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-violet-700 dark:text-violet-300">
+            <div className="rounded-2xl border-2 border-primary/20 bg-primary/5 p-4">
+                <p className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-primary">
                     <Ear className="h-4 w-4 shrink-0" aria-hidden="true" />
                     {copy.title}
                 </p>
@@ -179,7 +179,7 @@ export function ListenFirstQuestion({
                         data-playing={isSpeaking ? 'true' : 'false'}
                         onClick={handleListen}
                         disabled={showResult}
-                        className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-violet-600 px-6 py-2 text-base font-black uppercase tracking-wide text-white shadow transition-colors hover:bg-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-60 dark:bg-violet-500 dark:hover:bg-violet-400"
+                        className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-primary px-6 py-2 text-base font-black uppercase tracking-wide text-primary-foreground shadow transition-colors hover:bg-primary/90 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-60"
                     >
                         <Ear className="h-5 w-5" aria-hidden="true" />
                         {copy.listen}
@@ -202,7 +202,7 @@ export function ListenFirstQuestion({
                         data-testid="listen-play-slower"
                         onClick={handlePlaySlower}
                         disabled={showResult}
-                        className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border-2 border-violet-500/50 bg-background/60 px-4 py-2 text-sm font-bold text-violet-700 transition-colors hover:bg-violet-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-60 dark:text-violet-300"
+                        className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border-2 border-primary/40 bg-background/70 px-4 py-2 text-sm font-bold text-primary transition-colors hover:bg-primary/10 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-60"
                     >
                         <Snail className="h-4 w-4" aria-hidden="true" />
                         {copy.playSlower}
@@ -240,7 +240,7 @@ export function ListenFirstQuestion({
                         id={clueId}
                         initial={reduceMotion ? false : { opacity: 0 }}
                         animate={{ opacity: 1 }}
-                        className="mt-3 rounded-xl border border-violet-500/30 bg-background/70 px-4 py-3"
+                        className="mt-3 rounded-xl border border-primary/25 bg-background/75 px-4 py-3 shadow-card"
                         data-testid="listen-transcript"
                     >
                         <p className="text-xs font-black uppercase tracking-wide text-muted-foreground">{copy.textClueLabel}</p>

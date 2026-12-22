@@ -134,7 +134,12 @@ const LANTERN_MARKET_ITEMS: StarterItem[] = [
         contextId: 'lantern_present_lights_context_2',
         equivalenceGroup: 'equiv_present_routine_lights_s',
         gremlinId: 'echo-skip',
-        interactionPayload: { kind: 'sentence-build', tiles: ['arch', 'Hana', 'lights', 'the', 'Every', 'evening', 'on', 'the', 'first', 'lantern', '.'], correctOrder: ['Every', 'evening', 'Hana', 'lights', 'the', 'first', 'lantern', 'on', 'the', 'arch', '.'], distractorTiles: ['light'] }
+        interactionPayload: { kind: 'sentence-build', tiles: ['arch', 'Hana', 'lights', 'the', 'Every', 'evening', 'on', 'the', 'first', 'lantern', '.'], correctOrder: ['Every', 'evening', 'Hana', 'lights', 'the', 'first', 'lantern', 'on', 'the', 'arch', '.'], distractorTiles: ['light'] },
+        distractorFeedback: {
+            'Every evening Hana light the first lantern on the arch.': { causeTag: 'spelling_or_form', tip: 'Hana is one person in an evening routine, so the bare verb light is missing its third-person -s.', tipZh: 'Hana 是一个人且这是每天傍晚的习惯，原形 light 少了第三人称单数 -s。' },
+            'Hana every evening lights the first lantern on the arch.': { causeTag: 'spelling_or_form', tip: 'Keep the subject and verb together: put Every evening at the start, then Hana and the verb.', tipZh: '让主语和动词连在一起：把 Every evening 放在句首，再接 Hana 和动词。' },
+            'Every evening lights Hana the first lantern on the arch.': { causeTag: 'spelling_or_form', tip: 'After the time phrase, put the subject (Hana) before the verb in an English statement.', tipZh: '英文陈述句里，时间短语后面要先放主语（Hana），再放动词。' }
+        }
     },
     {
         // Irregular past #2 as a Spot & Fix: `writed` is the disguised token, `wrote` the fix.
@@ -179,7 +184,12 @@ const LANTERN_MARKET_ITEMS: StarterItem[] = [
         contextId: 'lantern_prep_between_context_2',
         equivalenceGroup: 'equiv_between_place',
         gremlinId: 'signpost',
-        interactionPayload: { kind: 'sentence-build', tiles: ['gates', 'opens', 'The', 'between', 'Lantern', 'old', 'two', 'Market', 'the', '.'], correctOrder: ['The', 'Lantern', 'Market', 'opens', 'between', 'the', 'two', 'old', 'gates', '.'], distractorTiles: ['in', 'on'] }
+        interactionPayload: { kind: 'sentence-build', tiles: ['gates', 'opens', 'The', 'between', 'Lantern', 'old', 'two', 'Market', 'the', '.'], correctOrder: ['The', 'Lantern', 'Market', 'opens', 'between', 'the', 'two', 'old', 'gates', '.'], distractorTiles: ['in', 'on'] },
+        distractorFeedback: {
+            'The Lantern Market opens on the two old gates.': { causeTag: 'preposition', tip: 'On means resting on top of a surface. A market set in the middle of two gates uses between.', tipZh: 'on 表示在表面之上。集市开在两扇大门中间，要用 between。' },
+            'The Lantern Market opens in the two old gates.': { causeTag: 'preposition', tip: 'In means enclosed inside something. When one gate sits on each side, use between.', tipZh: 'in 表示在某个空间内部。左右各有一扇门、在两者中间时要用 between。' },
+            'The Lantern Market opens under the two old gates.': { causeTag: 'preposition', tip: 'Under means directly below something. The clue "two old gates" asks for the middle space: between.', tipZh: 'under 表示在正下方。线索“two old gates”指向两者中间的空间，要用 between。' }
+        }
     },
     {
         // Irregular past #3 as a Listen First retrieval: hear `bought` before reading it.

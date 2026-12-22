@@ -112,7 +112,12 @@ const ITEMS: GoldenItem[] = [
         contextId: 'golden_past_played_context_1',
         equivalenceGroup: 'equiv_past_regular_played_ed',
         gremlinId: 'clock-thief',
-        interactionPayload: { kind: 'spot-fix', tokens: ['Last', 'Sunday', 'Leo', 'play', 'chess', 'with', 'Ava', '.'], bugIndex: 3, correctFix: 'played', fixOptions: ['played', 'play', 'plays', 'playing'], clueIndex: 1, gremlinId: 'clock-thief' }
+        interactionPayload: { kind: 'spot-fix', tokens: ['Last', 'Sunday', 'Leo', 'play', 'chess', 'with', 'Ava', '.'], bugIndex: 3, correctFix: 'played', fixOptions: ['played', 'play', 'plays', 'playing'], clueIndex: 1, gremlinId: 'clock-thief' },
+        distractorFeedback: {
+            play: { causeTag: 'tense_confusion', tip: 'Play is the base form, used after to or with I/you/we/they. Last Sunday is a past-time clue, so the verb needs -ed.', tipZh: 'play 是动词原形，用在 to 之后或 I/you/we/they 后面。Last Sunday 是过去时间线索，动词要加 -ed。' },
+            plays: { causeTag: 'tense_confusion', tip: 'Plays is the present habit form (Leo plays every Sunday). Last Sunday points to a finished game, so plays cannot fit.', tipZh: 'plays 是表示日常习惯的现在时（Leo plays every Sunday）。Last Sunday 指向已经结束的对局，所以 plays 不合适。' },
+            playing: { causeTag: 'tense_confusion', tip: 'Playing needs a helper verb such as is playing. Last Sunday means the game already finished, so the -ed past form fits.', tipZh: 'playing 需要帮手动词（如 is playing）。Last Sunday 表示对局已经结束，所以要用 -ed 过去式。' }
+        }
     },
     {
         // Irregular past #1: the Clock-Thief disguises `go` as `goed` instead of stealing an -ed.
@@ -283,7 +288,12 @@ const ITEMS: GoldenItem[] = [
         contextId: 'golden_pronoun_she_context_1',
         equivalenceGroup: 'equiv_she_named_person',
         gremlinId: 'mirror-trick',
-        interactionPayload: { kind: 'evidence-highlight', passageSegments: ['Mia found a brass key under the desk.', 'She polished it with a cloth.', 'Then the key began to glow.'], evidenceIndices: [0, 1], scaffoldCandidateIndices: [0, 1, 2] }
+        interactionPayload: { kind: 'evidence-highlight', passageSegments: ['Mia found a brass key under the desk.', 'She polished it with a cloth.', 'Then the key began to glow.'], evidenceIndices: [0, 1], scaffoldCandidateIndices: [0, 1, 2] },
+        distractorFeedback: {
+            'the brass key': { causeTag: 'pronoun_reference', tip: 'The brass key is a thing (called it in the same sentence). She replaces the name of a person.', tipZh: '黄铜钥匙是物品（句中用 it 指代）。She 代替的是人名。' },
+            'the desk': { causeTag: 'pronoun_reference', tip: 'The desk is a piece of furniture, not a person who can polish a key. Look back for the person in sentence one.', tipZh: '书桌是家具，不是能擦亮钥匙的人。回到第一句找做动作的人。' },
+            'the cloth': { causeTag: 'pronoun_reference', tip: 'The cloth is the tool used for polishing. She refers to the person holding that cloth.', tipZh: '布是用来擦拭的工具。She 指的是拿着布的那个人。' }
+        }
     },
     {
         id: 'detail-owl-evidence',
@@ -302,7 +312,12 @@ const ITEMS: GoldenItem[] = [
         contextId: 'golden_detail_owl_context_1',
         equivalenceGroup: 'equiv_find_stated_place',
         gremlinId: 'fog-clue',
-        interactionPayload: { kind: 'evidence-highlight', passageSegments: ['The clockwork owl perched on a brass branch.', 'Its eyes were two small gears.', 'At noon it hooted three times.'], evidenceIndices: [0], scaffoldCandidateIndices: [0, 2] }
+        interactionPayload: { kind: 'evidence-highlight', passageSegments: ['The clockwork owl perched on a brass branch.', 'Its eyes were two small gears.', 'At noon it hooted three times.'], evidenceIndices: [0], scaffoldCandidateIndices: [0, 2] },
+        distractorFeedback: {
+            'on a bookshelf': { causeTag: 'reading_detail', tip: 'A bookshelf sounds like a library place, but this passage never mentions one. Check the exact words after perched.', tipZh: '书架听起来像图书馆里的地方，但这段话并没有提到书架。看清 perched 后面的原词。' },
+            'by a window': { causeTag: 'reading_detail', tip: 'No window appears in the three sentences. Look back at sentence one for where the owl perched.', tipZh: '这三句话里没有提到窗户。回到第一句看猫头鹰栖息在哪里。' },
+            'under a ladder': { causeTag: 'reading_detail', tip: 'The passage mentions no ladder. Re-read sentence one to spot the exact perch.', tipZh: '短文里没有提到梯子。重读第一句，找出它确切的落脚处。' }
+        }
     },
     {
         id: 'infer-passage-evidence',
@@ -321,7 +336,12 @@ const ITEMS: GoldenItem[] = [
         contextId: 'golden_infer_passage_context_1',
         equivalenceGroup: 'equiv_key_shelf_passage',
         gremlinId: 'fog-clue',
-        interactionPayload: { kind: 'evidence-highlight', passageSegments: ['Leo turned the brass key.', 'The shelf slid aside with a clunk.', 'A narrow stair led down into the dark.'], evidenceIndices: [1, 2], scaffoldCandidateIndices: [0, 1, 2] }
+        interactionPayload: { kind: 'evidence-highlight', passageSegments: ['Leo turned the brass key.', 'The shelf slid aside with a clunk.', 'A narrow stair led down into the dark.'], evidenceIndices: [1, 2], scaffoldCandidateIndices: [0, 1, 2] },
+        distractorFeedback: {
+            'The library closed early.': { causeTag: 'inference_gap', tip: 'Nothing in the passage mentions closing time. Connect the sliding shelf and the narrow stair going down.', tipZh: '短文没有提到闭馆时间。把移开的书架和向下的窄楼梯连起来想。' },
+            'Leo lost the brass key.': { causeTag: 'inference_gap', tip: 'Leo just turned the key and triggered the shelf, so he did not lose it. Look at what appeared behind the shelf.', tipZh: 'Leo 刚刚转动了钥匙并触发了书架，并没有弄丢钥匙。看看书架后面露出了什么。' },
+            'It started to rain.': { causeTag: 'inference_gap', tip: 'There is no weather clue here. Focus on the moving shelf and the dark stair behind it.', tipZh: '这里没有任何天气线索。把注意力放在移动的书架和后面的楼梯上。' }
+        }
     },
 
     // --- Listen First (3) ----------------------------------------------------
@@ -342,7 +362,12 @@ const ITEMS: GoldenItem[] = [
         contextId: 'golden_vocab_polished_context_1',
         equivalenceGroup: 'equiv_polished_shine',
         gremlinId: 'word-swap',
-        interactionPayload: { kind: 'listen-first', spokenText: 'Mia polished the brass key until it shone.', transcriptHint: 'Mia polished the brass key until it shone. Here polished means ___.', hideTextByDefault: true }
+        interactionPayload: { kind: 'listen-first', spokenText: 'Mia polished the brass key until it shone.', transcriptHint: 'Mia polished the brass key until it shone. Here polished means ___.', hideTextByDefault: true },
+        distractorFeedback: {
+            'painted red': { causeTag: 'vocab_meaning', tip: 'Painting changes colour, not brightness. The clue "until it shone" tells us Mia made the brass bright and clean.', tipZh: '涂漆改变颜色，而不是光亮。线索“until it shone”说明 Mia 把黄铜弄得洁净发亮。' },
+            'broke into pieces': { causeTag: 'vocab_meaning', tip: 'Breaking a key would not make it shine. Follow the clue "until it shone" to find the gentle cleaning action.', tipZh: '把钥匙弄碎不会让它发亮。跟着“until it shone”这条线索找清洁动作。' },
+            'hid under a desk': { causeTag: 'vocab_meaning', tip: 'Hiding a key puts it out of sight, the opposite of making it shine. Re-read the clue at the end of the sentence.', tipZh: '藏起来会让钥匙看不见，与发亮正好相反。再读句尾的线索。' }
+        }
     },
     {
         id: 'past-visited-listen',
@@ -361,7 +386,12 @@ const ITEMS: GoldenItem[] = [
         contextId: 'golden_past_visited_context_2',
         equivalenceGroup: 'equiv_past_regular_ed',
         gremlinId: 'clock-thief',
-        interactionPayload: { kind: 'listen-first', spokenText: 'Yesterday, Ava visited the map room.', transcriptHint: 'Yesterday, Ava ___ (visit) the map room.', hideTextByDefault: true }
+        interactionPayload: { kind: 'listen-first', spokenText: 'Yesterday, Ava visited the map room.', transcriptHint: 'Yesterday, Ava ___ (visit) the map room.', hideTextByDefault: true },
+        distractorFeedback: {
+            visits: { causeTag: 'tense_confusion', tip: 'Visits is the present habit form (Ava visits every day). Yesterday points to a finished visit in the past.', tipZh: 'visits 是表示日常习惯的现在时（Ava visits every day）。Yesterday 指向过去已完成的一次造访。' },
+            visit: { causeTag: 'tense_confusion', tip: 'Visit is the base form. Because Yesterday marks past time, a regular verb needs its -ed ending.', tipZh: 'visit 是动词原形。Yesterday 标明了过去时间，规则动词需要加上 -ed。' },
+            visiting: { causeTag: 'tense_confusion', tip: 'Visiting needs a helper verb like is visiting for an action in progress. Yesterday marks a finished past event.', tipZh: 'visiting 需要帮手动词（如 is visiting）来表示正在进行。Yesterday 表示已经结束的过去事件。' }
+        }
     },
     {
         id: 'present-walks-listen',
@@ -380,7 +410,12 @@ const ITEMS: GoldenItem[] = [
         contextId: 'golden_present_walks_context_2',
         equivalenceGroup: 'equiv_present_routine_s',
         gremlinId: 'echo-skip',
-        interactionPayload: { kind: 'listen-first', spokenText: 'Every evening, Leo walks past the fountain.', transcriptHint: 'Every evening, Leo ___ (walk) past the fountain.', hideTextByDefault: true }
+        interactionPayload: { kind: 'listen-first', spokenText: 'Every evening, Leo walks past the fountain.', transcriptHint: 'Every evening, Leo ___ (walk) past the fountain.', hideTextByDefault: true },
+        distractorFeedback: {
+            walk: { causeTag: 'spelling_or_form', tip: 'Walk is the base form for I/you/we/they. Leo is one person in a daily routine, so the verb needs an -s.', tipZh: 'walk 是搭配 I/you/we/they 的原形。Leo 是一个人且每天如此，动词需要加 -s。' },
+            walked: { causeTag: 'tense_confusion', tip: 'Walked is the past tense. Every evening describes a repeating habit, which stays in the present.', tipZh: 'walked 是过去式。Every evening 描述反复发生的习惯，应该用一般现在时。' },
+            walking: { causeTag: 'spelling_or_form', tip: 'Walking needs a helper verb such as is walking. Without is, use the simple present third-person form.', tipZh: 'walking 需要帮手动词（如 is walking）。句中没有 is，要用一般现在时第三人称单数形式。' }
+        }
     },
 
     // --- Sentence Builder (3) ------------------------------------------------
@@ -404,7 +439,12 @@ const ITEMS: GoldenItem[] = [
         // P10 distractor tile: at support level <= 1 the base form `visit` sits in the pool as a tense
         // trap the learner must leave out (the Clock-Thief's own disguise); at level 2 it is hidden and
         // the `Yesterday` starter is locked instead. `tiles` itself stays a permutation of `correctOrder`.
-        interactionPayload: { kind: 'sentence-build', tiles: ['library', 'Mia', 'visited', 'the', 'Yesterday', '.'], correctOrder: ['Yesterday', 'Mia', 'visited', 'the', 'library', '.'], lockedPrefixCount: 1, distractorTiles: ['visit'] }
+        interactionPayload: { kind: 'sentence-build', tiles: ['library', 'Mia', 'visited', 'the', 'Yesterday', '.'], correctOrder: ['Yesterday', 'Mia', 'visited', 'the', 'library', '.'], lockedPrefixCount: 1, distractorTiles: ['visit'] },
+        distractorFeedback: {
+            'Mia Yesterday visited the library.': { causeTag: 'spelling_or_form', tip: 'Time words like Yesterday belong at the very start or end of the sentence, not squeezed between the person and the verb.', tipZh: 'Yesterday 这样的时间词放在句首或句尾，不要夹在人物和动词中间。' },
+            'Yesterday visited Mia the library.': { causeTag: 'spelling_or_form', tip: 'In an English statement, put the subject (who did it) before the verb right after the time word.', tipZh: '英文陈述句里，时间词后面要先放主语（谁做的），再放动词。' },
+            'The library visited Yesterday Mia.': { causeTag: 'spelling_or_form', tip: 'A building cannot visit a person! Put the time word first, then the person doing the action.', tipZh: '图书馆不会去拜访人！把时间词放在最前面，再放发出动作的人物。' }
+        }
     },
     {
         id: 'present-walks-build',
@@ -423,7 +463,12 @@ const ITEMS: GoldenItem[] = [
         contextId: 'golden_present_walks_context_3',
         equivalenceGroup: 'equiv_present_routine_s',
         gremlinId: 'echo-skip',
-        interactionPayload: { kind: 'sentence-build', tiles: ['the', 'Every', 'Mia', 'morning', 'walks', 'to', 'library', '.'], correctOrder: ['Every', 'morning', 'Mia', 'walks', 'to', 'the', 'library', '.'] }
+        interactionPayload: { kind: 'sentence-build', tiles: ['the', 'Every', 'Mia', 'morning', 'walks', 'to', 'library', '.'], correctOrder: ['Every', 'morning', 'Mia', 'walks', 'to', 'the', 'library', '.'] },
+        distractorFeedback: {
+            'Mia every morning walks to the library.': { causeTag: 'spelling_or_form', tip: 'Keep the subject and verb together: place Every morning at the start, then the subject and verb right after.', tipZh: '让主语和动词紧挨着：把 Every morning 放在句首，后面紧跟主语和动词。' },
+            'Every morning walks Mia to the library.': { causeTag: 'spelling_or_form', tip: 'After the time phrase, English puts the subject before the verb, not the verb first.', tipZh: '在时间短语之后，英语要先说主语再说动词，不要把动词提前。' },
+            'To the library every morning Mia walks.': { causeTag: 'spelling_or_form', tip: 'The place phrase (to the library) belongs at the end after the verb, not at the front.', tipZh: '地点短语（to the library）应放在动词之后的句尾，不要放到句首。' }
+        }
     },
     {
         id: 'prep-at-build',
@@ -445,7 +490,12 @@ const ITEMS: GoldenItem[] = [
         // P10 distractor tiles: the Signpost's `in` / `on` join the pool as preposition traps, so the
         // learner must discriminate clock-time `at` from month / day prepositions instead of using
         // every tile. Two traps is the authored maximum.
-        interactionPayload: { kind: 'sentence-build', tiles: ['nine', 'opens', 'The', 'at', 'library', 'o’clock', '.'], correctOrder: ['The', 'library', 'opens', 'at', 'nine', 'o’clock', '.'], distractorTiles: ['in', 'on'] }
+        interactionPayload: { kind: 'sentence-build', tiles: ['nine', 'opens', 'The', 'at', 'library', 'o’clock', '.'], correctOrder: ['The', 'library', 'opens', 'at', 'nine', 'o’clock', '.'], distractorTiles: ['in', 'on'] },
+        distractorFeedback: {
+            'The library opens in nine o’clock.': { causeTag: 'preposition', tip: 'In is for longer periods such as months or seasons. An exact clock time takes at.', tipZh: 'in 用于月份或季节等较长时间段。具体的钟点前面要用 at。' },
+            'At nine o’clock the library opens.': { causeTag: 'spelling_or_form', tip: 'Start with the subject (The library) and verb (opens), then finish with the clock-time phrase.', tipZh: '先写主语（The library）和动词（opens），最后再接钟点时间短语。' },
+            'The library opens on nine o’clock.': { causeTag: 'preposition', tip: 'On is for days and dates (on Monday). Exact clock times use at instead of on.', tipZh: 'on 用于星期和日期（on Monday）。具体钟点要用 at，不用 on。' }
+        }
     },
 
     // --- Reviewed probes and transfer (6) -----------------------------------
@@ -467,7 +517,12 @@ const ITEMS: GoldenItem[] = [
         sourceContextSpan: 'Last Saturday, Leo visited the museum.',
         itemFamilyId: 'family_past_regular_visited',
         contextId: 'golden_past_visited_context_4',
-        equivalenceGroup: 'equiv_past_regular_ed'
+        equivalenceGroup: 'equiv_past_regular_ed',
+        distractorFeedback: {
+            visits: { causeTag: 'tense_confusion', tip: 'Visits is the present habit form. Last Saturday points to a finished trip in the past, so the verb needs -ed.', tipZh: 'visits 是现在习惯形式。Last Saturday 指向过去已经完成的出行，动词要加 -ed。' },
+            visit: { causeTag: 'tense_confusion', tip: 'Visit is the base form. Last Saturday is a past-time clue, so regular verbs add -ed.', tipZh: 'visit 是动词原形。Last Saturday 是过去时间线索，规则动词要加 -ed。' },
+            visiting: { causeTag: 'tense_confusion', tip: 'Visiting needs a helper verb like is visiting. Last Saturday describes a finished event, not an ongoing one.', tipZh: 'visiting 需要帮手动词（如 is visiting）。Last Saturday 描述的是已完成事件，不是正在进行的动作。' }
+        }
     },
     {
         id: 'past-visited-day-7',
@@ -487,7 +542,12 @@ const ITEMS: GoldenItem[] = [
         sourceContextSpan: 'Two days ago, Ava visited the garden.',
         itemFamilyId: 'family_past_regular_visited',
         contextId: 'golden_past_visited_context_5',
-        equivalenceGroup: 'equiv_past_regular_ed'
+        equivalenceGroup: 'equiv_past_regular_ed',
+        distractorFeedback: {
+            visits: { causeTag: 'tense_confusion', tip: 'Visits is for a present routine. Two days ago clearly marks past time, so the verb takes -ed.', tipZh: 'visits 用于现在的习惯。Two days ago 明确表示过去时间，动词要加 -ed。' },
+            visit: { causeTag: 'tense_confusion', tip: 'Visit is the base form. With Two days ago, a regular verb cannot stay bare — add -ed.', tipZh: 'visit 是动词原形。有 Two days ago 时规则动词不能保持原形，要加 -ed。' },
+            visiting: { causeTag: 'tense_confusion', tip: 'Visiting requires a helper verb (is visiting) and shows action in progress, whereas Two days ago is finished.', tipZh: 'visiting 需要帮手动词（is visiting）表示正在进行，而 Two days ago 已经结束了。' }
+        }
     },
     {
         id: 'present-walks-day-1',
@@ -507,7 +567,12 @@ const ITEMS: GoldenItem[] = [
         sourceContextSpan: 'Every afternoon, Leo walks to the park.',
         itemFamilyId: 'family_present_routine_third_person',
         contextId: 'golden_present_walks_context_4',
-        equivalenceGroup: 'equiv_present_routine_s'
+        equivalenceGroup: 'equiv_present_routine_s',
+        distractorFeedback: {
+            walk: { causeTag: 'spelling_or_form', tip: 'Walk is the base form for I/you/we/they. Because Leo is one person in a routine, add -s to the verb.', tipZh: 'walk 用于 I/you/we/they。Leo 是一个人且这是日常习惯，动词要加 -s。' },
+            walked: { causeTag: 'tense_confusion', tip: 'Walked is the past tense. Every afternoon describes a habit that repeats, not one finished trip.', tipZh: 'walked 是过去式。Every afternoon 描述反复发生的习惯，不是一次已结束的出行。' },
+            walking: { causeTag: 'spelling_or_form', tip: 'Walking needs a helper verb like is walking. Without is, use the simple present form with -s.', tipZh: 'walking 需要帮手动词（如 is walking）。句中没有 is，要用带 -s 的一般现在时。' }
+        }
     },
     {
         id: 'detail-gear-transfer',
@@ -527,7 +592,12 @@ const ITEMS: GoldenItem[] = [
         sourceContextSpan: 'Ava found a silver gear beside the fountain.',
         itemFamilyId: 'family_reading_explicit_location',
         contextId: 'golden_detail_gear_context_1',
-        equivalenceGroup: 'equiv_find_stated_place'
+        equivalenceGroup: 'equiv_find_stated_place',
+        distractorFeedback: {
+            'in her pocket': { causeTag: 'reading_detail', tip: 'Her pocket is where Ava put the gear afterward, not where she found it. Check the verb "found" in sentence one.', tipZh: '口袋是 Ava 之后把齿轮放进去的地方，不是她发现它的地方。看清第一句中的 found。' },
+            'on a bookshelf': { causeTag: 'reading_detail', tip: 'The two sentences never mention a bookshelf. Look back at sentence one right after "silver gear".', tipZh: '这两句话没有提到书架。回到第一句看 silver gear 后面的位置。' },
+            'under a chair': { causeTag: 'reading_detail', tip: 'No chair appears in the passage. Re-read sentence one for the exact place where Ava found the gear.', tipZh: '短文里没有提到椅子。重读第一句找出 Ava 发现齿轮的确切地点。' }
+        }
     },
     {
         id: 'infer-rain-transfer',
@@ -547,7 +617,12 @@ const ITEMS: GoldenItem[] = [
         sourceContextSpan: 'Ava packed an umbrella and rain boots. The sky above the library turned grey.',
         itemFamilyId: 'family_inference_weather_umbrella',
         contextId: 'golden_infer_rain_context_1',
-        equivalenceGroup: 'equiv_umbrella_grey_sky_rain'
+        equivalenceGroup: 'equiv_umbrella_grey_sky_rain',
+        distractorFeedback: {
+            'It is lunchtime.': { causeTag: 'inference_gap', tip: 'Neither sentence mentions food or noon. Connect the umbrella, rain boots, and grey sky as weather clues.', tipZh: '两句话都没有提到食物或中午。把雨伞、雨靴和变灰的天空当作天气线索连起来想。' },
+            'The library is closed.': { causeTag: 'inference_gap', tip: 'The grey sky is above the library, but nothing says the doors are locked. Focus on what Ava packed.', tipZh: '灰色的天空在图书馆上方，但并没有说闭馆。关注 Ava 打包的物品。' },
+            'Ava lost her boots.': { causeTag: 'inference_gap', tip: 'Ava packed her rain boots, so she still has them. Think about why someone packs rain gear under a grey sky.', tipZh: 'Ava 把雨靴装进了包里，并没有弄丢。想想为什么灰天下要带雨具。' }
+        }
     },
     {
         // Irregular past transfer: same target as `past-went-spot-fix` (shared family +
