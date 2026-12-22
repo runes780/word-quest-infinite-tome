@@ -47,42 +47,57 @@ export function PlayableApp() {
     document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
   }, [language]);
 
+  const inActiveSession = questions.length > 0;
+  const isZh = language === 'zh';
+
   return (
     <MotionConfig reducedMotion="user">
     <main className="min-h-screen bg-background text-foreground overflow-hidden relative">
-      {/* Background Effects */}
-      <div className="absolute inset-0 bg-[url('/grid.svg')] bg-center [mask-image:linear-gradient(180deg,white,rgba(255,255,255,0))]" />
-      <div className="absolute inset-0 bg-gradient-to-tr from-primary/5 via-transparent to-purple-500/5" />
+      {/* Subtle Warm Ivory / Midnight Study atmosphere */}
+      <div className="pointer-events-none absolute inset-0 bg-[url('/grid.svg')] bg-center opacity-50 [mask-image:linear-gradient(180deg,white,rgba(255,255,255,0))]" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-primary/5 via-transparent to-amber-500/5" />
 
       <SettingsModal />
       <MistakeNotebook />
       <ParentDashboard />
 
-      <div className="relative z-10 container mx-auto px-4 py-8 min-h-screen flex flex-col">
-        <header className="text-center mb-12 pt-8">
+      <div className="relative z-10 container mx-auto px-4 py-6 sm:py-8 min-h-screen flex flex-col">
+        <header
+          className={inActiveSession ? 'text-center mb-4 pt-2' : 'text-center mb-8 pt-6 sm:mb-10 sm:pt-8'}
+          data-testid="app-header"
+          data-compact={inActiveSession ? 'true' : 'false'}
+        >
           <motion.h1
-            initial={{ y: -20, opacity: 0 }}
+            initial={{ y: -12, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            className="text-4xl md:text-6xl font-black tracking-tighter bg-clip-text text-transparent bg-gradient-to-r from-primary to-purple-400 mb-4"
+            className={
+              inActiveSession
+                ? 'font-display text-2xl sm:text-3xl font-bold tracking-tight text-foreground'
+                : 'font-display text-4xl md:text-5xl font-bold tracking-tight text-foreground mb-2'
+            }
           >
-            WORD QUEST
+            Word Quest
+            <span className="text-primary"> · </span>
+            <span className="text-primary">{isZh ? '无限典籍' : 'Infinite Tome'}</span>
           </motion.h1>
-          <motion.p
-            initial={{ y: -20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.1 }}
-            className="text-muted-foreground font-medium"
-          >
-            INFINITE TOME PROTOCOL
-          </motion.p>
+          {!inActiveSession && (
+            <motion.p
+              initial={{ y: -8, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ delay: 0.08 }}
+              className="text-sm font-medium tracking-wide text-muted-foreground"
+            >
+              {isZh ? '故事书英语学习工坊 · 本地优先' : 'Storybook English Studio · Local-first'}
+            </motion.p>
+          )}
         </header>
 
         <div className="flex-1 flex flex-col justify-center">
           {!learningRunHydrated ? (
             <div className="mx-auto rounded-2xl border border-border/60 bg-card/70 px-5 py-4 text-sm font-semibold text-muted-foreground">
-              {language === 'zh' ? '正在读取本地学习状态…' : 'Loading local learning state…'}
+              {isZh ? '正在读取本地学习状态…' : 'Loading local learning state…'}
             </div>
-          ) : questions.length > 0 ? (
+          ) : inActiveSession ? (
             <BattleInterface />
           ) : activeLearningRun ? (
             <LearningRunMap />
@@ -91,8 +106,12 @@ export function PlayableApp() {
           )}
         </div>
 
-        <footer className="text-center text-sm text-muted-foreground py-8">
-          <p>{language === 'zh' ? '系统状态：在线 | 神经链接：已激活' : 'System Status: ONLINE | Neural Link: ACTIVE'}</p>
+        <footer className="text-center text-xs text-muted-foreground py-6" data-testid="app-footer">
+          <p>
+            {isZh
+              ? '本地优先 · 学习记录仅存于本机 · 零云端追踪'
+              : 'Local-first · Learning records stay on this device · Zero cloud tracking'}
+          </p>
         </footer>
       </div>
     </main>

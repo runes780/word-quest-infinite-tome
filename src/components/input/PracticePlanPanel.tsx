@@ -42,7 +42,7 @@ export function PracticePlanPanel({
         <motion.section
             initial={{ y: 12, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
-            className="mb-5 rounded-3xl border border-primary/20 bg-card/70 p-5 shadow-xl backdrop-blur-sm"
+            className="mb-5 rounded-3xl border border-primary/20 bg-card/75 p-5 shadow-soft backdrop-blur-sm"
         >
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex gap-3">
@@ -149,17 +149,17 @@ export function PracticePlanPanel({
                 <button
                     type="button"
                     onClick={onOpenSrs}
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-purple-500/40 bg-purple-500/10 px-3 py-2 text-sm font-bold text-purple-400 hover:bg-purple-500/20"
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary/35 bg-primary/10 px-3 py-2 text-sm font-bold text-primary hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                 >
-                    <Brain className="h-4 w-4" />
+                    <Brain className="h-4 w-4" aria-hidden="true" />
                     {isZh ? '复习卡片' : 'SRS Review'}
                 </button>
                 <button
                     type="button"
                     onClick={onOpenDaily}
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-accent/40 bg-accent/10 px-3 py-2 text-sm font-bold text-accent hover:bg-accent/20"
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-bold text-amber-800 hover:bg-amber-500/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 dark:text-amber-300"
                 >
-                    <Trophy className="h-4 w-4" />
+                    <Trophy className="h-4 w-4" aria-hidden="true" />
                     {isZh ? '每日挑战' : 'Daily Challenge'}
                 </button>
             </div>

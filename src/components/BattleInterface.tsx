@@ -12,6 +12,7 @@ import { RewardScreen } from './RewardScreen';
 import { detectSpeechLocale, speakText, stopSpeech } from '@/lib/tts';
 import type { Achievement } from './AchievementSystem';
 import { BattleScene } from './battle/BattleScene';
+import { StorybookStage } from './battle/StorybookStage';
 import { BattleQuestionPanel } from './battle/BattleQuestionPanel';
 import { useEndlessWave } from './battle/useEndlessWave';
 import { BattleHud, deriveStoryPageStates } from './battle/BattleHud';
@@ -297,22 +298,40 @@ export function BattleInterface() {
 
             <BattleGeneratingBanner visible={isGeneratingMore} label={t.battle.summoning} />
 
-            {/* Main Battle Grid */}
-            <div className="grid lg:grid-cols-2 gap-8 items-stretch min-h-[500px]">
-                <BattleScene
-                    currentQuestion={currentQuestion}
-                    showResult={showResult}
-                    isCorrect={isCorrect}
-                    attackType={attackType}
-                    particles={particles}
-                    damageText={damageText}
-                    currentMonsterHp={currentMonsterHp}
-                    bossShieldProgress={bossShieldProgress}
-                    playerStreak={playerStats.streak}
-                    comboScale={comboScale}
-                    bossComboThreshold={BOSS_COMBO_THRESHOLD}
-                    t={t}
-                />
+            {/* Main Learning / Battle Grid */}
+            <div className="grid lg:grid-cols-2 gap-6 lg:gap-8 items-stretch">
+                {showRpgChrome ? (
+                    <BattleScene
+                        currentQuestion={currentQuestion}
+                        showResult={showResult}
+                        isCorrect={isCorrect}
+                        attackType={attackType}
+                        particles={particles}
+                        damageText={damageText}
+                        currentMonsterHp={currentMonsterHp}
+                        bossShieldProgress={bossShieldProgress}
+                        playerStreak={playerStats.streak}
+                        comboScale={comboScale}
+                        bossComboThreshold={BOSS_COMBO_THRESHOLD}
+                        t={t}
+                    />
+                ) : (
+                    <StorybookStage
+                        currentQuestion={currentQuestion}
+                        packId={activePack?.packId ?? null}
+                        chapterTitle={
+                            packChapterTitle
+                            ?? activeLearningRunNodeCopy?.title
+                            ?? t.battle.storybookHud.defaultChapter
+                        }
+                        currentIndex={currentIndex}
+                        totalQuestions={questions.length}
+                        showResult={showResult}
+                        isCorrect={isCorrect}
+                        language={language}
+                        t={t}
+                    />
+                )}
 
                 <BattleQuestionPanel
                     currentQuestion={currentQuestion}
@@ -335,6 +354,7 @@ export function BattleInterface() {
                     strategyUsed={strategyUsed}
                     strategyResult={strategyResult}
                     eliminatedOptions={eliminatedOptions}
+                    hasStageCompanion={!showRpgChrome}
                     onUseStrategy={handleUseStrategy}
                     onSpeakSentence={ttsEnabled ? handleSpeakSentence : undefined}
                     onToggleHint={toggleHint}

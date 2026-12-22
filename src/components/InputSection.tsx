@@ -535,37 +535,49 @@ export function InputSection() {
                     </section>
                 )}
                 {!learnerFocusMode && (
-                    <MaterialComposerPanel
-                        t={t}
-                        language={language}
-                        input={input}
-                        onInputChange={setInput}
-                        attachments={attachments}
-                        fileInputRef={fileInputRef}
-                        onFilesSelected={handleFilesSelected}
-                        onOpenFilePicker={handleOpenFilePicker}
-                        onRemoveAttachment={handleRemoveAttachment}
-                        onPaste={handlePaste}
-                        onDrop={handleDrop}
-                        onDragOver={handleDragOver}
-                        materialAnalysis={materialAnalysis}
-                        showMaterialBrief={showMaterialBrief}
-                        onShowMaterialBrief={() => setShowMaterialBrief(true)}
-                        onDismissMaterialBrief={() => setShowMaterialBrief(false)}
-                        onStartMaterialQuest={handleStartMaterialQuest}
-                        localQuestError={localQuestError}
-                        error={error}
-                        fallbackLevel={fallbackLevel}
-                        onUseSample={handleUseSample}
-                        apiKey={apiKey}
-                        model={model}
-                        isLoading={isLoading}
-                        onGenerate={handleGenerate}
-                        onStartLocalQuest={handleStartLocalQuest}
-                        onConnectAi={() => setSettingsOpen(true)}
-                        onOpenSrs={() => setShowSRSDashboard(true)}
-                        onOpenDaily={() => setShowDailyChallenge(true)}
-                    />
+                    <>
+                        <div
+                            className="my-6 flex items-center gap-3"
+                            data-testid="studio-zone-divider"
+                        >
+                            <div className="h-px flex-1 bg-border" aria-hidden="true" />
+                            <span className="text-[11px] font-black uppercase tracking-[0.14em] text-muted-foreground">
+                                {language === 'zh' ? '进阶工坊 · 自定义材料与 AI 出题' : 'Educator & Custom Material Studio'}
+                            </span>
+                            <div className="h-px flex-1 bg-border" aria-hidden="true" />
+                        </div>
+                        <MaterialComposerPanel
+                            t={t}
+                            language={language}
+                            input={input}
+                            onInputChange={setInput}
+                            attachments={attachments}
+                            fileInputRef={fileInputRef}
+                            onFilesSelected={handleFilesSelected}
+                            onOpenFilePicker={handleOpenFilePicker}
+                            onRemoveAttachment={handleRemoveAttachment}
+                            onPaste={handlePaste}
+                            onDrop={handleDrop}
+                            onDragOver={handleDragOver}
+                            materialAnalysis={materialAnalysis}
+                            showMaterialBrief={showMaterialBrief}
+                            onShowMaterialBrief={() => setShowMaterialBrief(true)}
+                            onDismissMaterialBrief={() => setShowMaterialBrief(false)}
+                            onStartMaterialQuest={handleStartMaterialQuest}
+                            localQuestError={localQuestError}
+                            error={error}
+                            fallbackLevel={fallbackLevel}
+                            onUseSample={handleUseSample}
+                            apiKey={apiKey}
+                            model={model}
+                            isLoading={isLoading}
+                            onGenerate={handleGenerate}
+                            onStartLocalQuest={handleStartLocalQuest}
+                            onConnectAi={() => setSettingsOpen(true)}
+                            onOpenSrs={() => setShowSRSDashboard(true)}
+                            onOpenDaily={() => setShowDailyChallenge(true)}
+                        />
+                    </>
                 )}
 
                 {/**

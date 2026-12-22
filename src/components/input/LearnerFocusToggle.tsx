@@ -22,12 +22,14 @@ export function LearnerFocusToggle({
 }) {
     return (
         <div
-            className="mb-4 flex flex-wrap items-center justify-between gap-3"
+            className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-card/60 px-4 py-2.5 shadow-card backdrop-blur-sm"
             data-testid="learner-focus-bar"
             data-focus-mode={enabled ? 'true' : 'false'}
         >
-            <p className="text-xs font-black uppercase tracking-wide text-muted-foreground">
-                {language === 'zh' ? '学习桌面' : 'Learner desk'}
+            <p className="text-xs font-black uppercase tracking-[0.12em] text-muted-foreground">
+                {language === 'zh'
+                    ? (enabled ? '学习桌面 · 专注阅读视图' : '学习桌面 · 完整工坊视图')
+                    : (enabled ? 'Learner desk · Focus view' : 'Learner desk · Full studio view')}
             </p>
             <button
                 type="button"

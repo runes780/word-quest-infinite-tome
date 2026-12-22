@@ -1306,7 +1306,7 @@ describe('BattleQuestionPanel learning metadata', () => {
             return { ...utils, onChoiceSelect, onToggleHint, onUseStrategy, onSpeakSentence };
         };
 
-        test('renders the Strategy Pouch above the answer area only before answering and only when a strategy handler is supplied', () => {
+        test('renders the Strategy Pouch below the answer area only before answering and only when a strategy handler is supplied', () => {
             const plain = renderPanel({}, { strategyHandlers: false });
             expect(screen.queryByTestId('strategy-pouch')).not.toBeInTheDocument();
             plain.unmount();
@@ -1315,10 +1315,11 @@ describe('BattleQuestionPanel learning metadata', () => {
             const pouch = screen.getByTestId('strategy-pouch');
             expect(pouch).toHaveTextContent('Strategy Pouch');
             expect(screen.getByTestId('strategy-btn-time-lens')).toBeInTheDocument();
-            // Above the answer area: the stem stays first, the pouch follows it, and the choices follow the pouch.
+            // Reading-first order: stem and answer choices lead so the learner engages with the
+            // English task before scanning optional strategy tools tucked quietly underneath.
             expect(screen.getByTestId('battle-question-stem').compareDocumentPosition(pouch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
             const firstChoice = screen.getByRole('button', { name: 'go' });
-            expect(pouch.compareDocumentPosition(firstChoice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            expect(firstChoice.compareDocumentPosition(pouch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
             cleanup();
             renderPanel({ showResult: true, isCorrect: true, selectedOption: 1, resultMessage: 'Went is the past tense.' });
@@ -1472,6 +1473,18 @@ describe('BattleQuestionPanel learning metadata', () => {
                 resultMessage: 'Yesterday 提示过去时。'
             });
             expect(screen.getByTestId('independent-strategy-praise')).toHaveTextContent('独立策略通关！你没打开策略袋就自己拿下了这一题！');
+        });
+
+        test('keeps the English task ahead of the Strategy Pouch and omits duplicate pre-answer companion when StorybookStage hosts Lumi', () => {
+            renderPanel({ hasStageCompanion: true });
+
+            const stem = screen.getByTestId('battle-question-stem');
+            const firstOption = screen.getByRole('button', { name: 'go' });
+            const pouch = screen.getByTestId('strategy-pouch');
+
+            expect(stem.compareDocumentPosition(firstOption) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            expect(firstOption.compareDocumentPosition(pouch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            expect(screen.queryByTestId('tome-companion')).not.toBeInTheDocument();
         });
     });
 });

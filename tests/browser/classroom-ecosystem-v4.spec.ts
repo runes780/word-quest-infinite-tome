@@ -1273,9 +1273,9 @@ test('Flow 4 · Shared tablet: Bridge Track filtering, anonymous seat switching 
         } : null;
     });
     expect(tokens).not.toBeNull();
-    expect(tokens!.rootPrimary, 'the app itself is dark').toBe('263 70% 60%');
-    expect(tokens!.rootMutedForeground).toBe('215 20% 65%');
-    expect(tokens!.rootColorForeground, 'the root alias carries the dark foreground').toBe('hsl(210 40% 98%)');
+    expect(tokens!.rootPrimary, 'the app itself is dark').toBe('226 76% 73%');
+    expect(tokens!.rootMutedForeground).toBe('215 20% 68%');
+    expect(tokens!.rootColorForeground, 'the root alias carries the dark foreground').toBe('hsl(45 30% 96%)');
     expect(tokens!.surfacePrimary, 'the island keeps the light primary').toBe('235 60% 52%');
     expect(tokens!.surfaceMutedForeground).toBe('215 19% 35%');
     expect(tokens!.surfaceForeground).toBe('220 25% 15%');

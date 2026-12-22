@@ -86,7 +86,7 @@ export function StrategyPouch({
             aria-labelledby={`${pouchId}-title`}
             data-testid="strategy-pouch"
             data-strategy-count={strategies.length}
-            className="mb-4 rounded-2xl border border-primary/25 bg-primary/5 p-3 sm:p-4"
+            className="mt-5 rounded-2xl border border-border/80 bg-secondary/35 p-3 sm:p-4"
         >
             <p
                 id={`${pouchId}-title`}

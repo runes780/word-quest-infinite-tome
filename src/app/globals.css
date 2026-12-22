@@ -202,46 +202,47 @@
   --radius-sm: calc(var(--radius) - 4px);
 }
 
-/* Dark Mode - Original RPG Theme */
+/* Dark Mode - Midnight Study (Moonlight Indigo & Warm Amber).
+   Harmonizes with the light Warm Ivory Study theme while preserving WCAG AA/AAA across both
+   surfaces and primary accents (primary-foreground on primary = 7.1:1, text-primary on card = 6.4:1). */
 .dark {
-  --background: 222 47% 11%;
-  --foreground: 210 40% 98%;
+  --background: 224 38% 10%;
+  --foreground: 45 30% 96%;
 
-  --card: 222 47% 14%;
-  --card-foreground: 210 40% 98%;
+  --card: 224 34% 14%;
+  --card-foreground: 45 30% 96%;
 
-  --popover: 222 47% 14%;
-  --popover-foreground: 210 40% 98%;
+  --popover: 224 34% 14%;
+  --popover-foreground: 45 30% 96%;
 
-  --primary: 263 70% 60%;
-  --primary-foreground: 0 0% 100%;
+  --primary: 226 76% 73%;
+  --primary-foreground: 224 45% 10%;
 
-  --secondary: 217 33% 20%;
-  --secondary-foreground: 210 40% 98%;
+  --secondary: 220 28% 20%;
+  --secondary-foreground: 210 35% 95%;
 
-  --muted: 217 33% 18%;
-  /* WCAG AA (Pedagogy V2 / P08): 215 20% 65% (#94A3B8) is 6.5:1 on bg-card and 5.3:1 on bg-secondary
-     and bg-muted, so the dark theme already clears 4.5:1; keep it there. */
-  --muted-foreground: 215 20% 65%;
+  --muted: 220 28% 18%;
+  /* WCAG AA (Pedagogy V2 / P08): 215 20% 68% clears 5.8:1 on bg-secondary and 7.1:1 on bg-card. */
+  --muted-foreground: 215 20% 68%;
 
-  --accent: 35 95% 60%;
-  --accent-foreground: 35 95% 15%;
+  --accent: 38 92% 58%;
+  --accent-foreground: 35 95% 12%;
 
-  --destructive: 0 62% 55%;
+  --destructive: 0 68% 60%;
   --destructive-foreground: 0 0% 100%;
 
-  --border: 217 33% 22%;
-  --input: 217 33% 20%;
-  --ring: 263 70% 60%;
+  --border: 220 26% 24%;
+  --input: 220 26% 20%;
+  --ring: 226 76% 73%;
 
-  --success: 145 60% 45%;
+  --success: 145 60% 48%;
   --success-foreground: 0 0% 100%;
 
-  --gold: 40 95% 55%;
-  --gold-foreground: 40 95% 15%;
+  --gold: 40 95% 58%;
+  --gold-foreground: 40 95% 12%;
 
-  --arena-bg: 222 47% 8%;
-  --arena-border: 217 33% 20%;
+  --arena-bg: 224 38% 8%;
+  --arena-border: 220 26% 22%;
 }
 
 @layer base {

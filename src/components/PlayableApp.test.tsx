@@ -84,4 +84,20 @@ describe('PlayableApp onboarding', () => {
         view.rerender(<PlayableApp />);
         expect(window.scrollTo).toHaveBeenCalledTimes(1);
     });
+
+    test('renders the calm Infinite Tome shell and compacts the header during active sessions', () => {
+        mockQuestions = [];
+        const view = render(<PlayableApp />);
+
+        expect(screen.getByTestId('app-header')).toHaveAttribute('data-compact', 'false');
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Word Quest\s*·\s*Infinite Tome/);
+        expect(screen.getByText(/Storybook English Studio/i)).toBeInTheDocument();
+        expect(screen.getByTestId('app-footer')).toHaveTextContent(/Local-first/i);
+        expect(screen.queryByText(/Neural Link/i)).not.toBeInTheDocument();
+
+        mockQuestions = [{ id: 101 }];
+        view.rerender(<PlayableApp />);
+        expect(screen.getByTestId('app-header')).toHaveAttribute('data-compact', 'true');
+        expect(screen.queryByText(/Storybook English Studio/i)).not.toBeInTheDocument();
+    });
 });

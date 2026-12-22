@@ -205,7 +205,11 @@ describe('BattleInterface Storybook Pack Restoration HUD (Pedagogy V2 / P08)', (
         expect(within(hud).getByTestId('storybook-pack-reassurance')).toHaveTextContent('A miss opens a repair round — no health or gold lost.');
         expect(within(hud).queryByTestId('story-progress-repair')).not.toBeInTheDocument();
 
-        // No hearts, level, score, merchant, inventory, or root fragments.
+        // No hearts, level, score, merchant, inventory, or root fragments — and the calm
+        // illuminated StorybookStage replaces the legacy RPG BattleScene.
+        expect(screen.getByTestId('storybook-stage')).toBeInTheDocument();
+        expect(screen.queryByTestId('hero-combatant')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('monster-combatant')).not.toBeInTheDocument();
         expect(screen.queryByText(/^SCORE/)).not.toBeInTheDocument();
         expect(screen.queryByText(/LEVEL 1/)).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: /^Merchant:/ })).not.toBeInTheDocument();
@@ -292,6 +296,8 @@ describe('BattleInterface Storybook Pack Restoration HUD (Pedagogy V2 / P08)', (
         render(<BattleInterface />);
 
         expect(screen.queryByTestId('storybook-pack-hud')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('storybook-stage')).not.toBeInTheDocument();
+        expect(screen.getByTestId('hero-combatant')).toBeInTheDocument();
         expect(screen.getByTestId('story-progress')).toBeInTheDocument();
         expect(screen.getByText(/^SCORE/)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /^Merchant:/ })).toBeInTheDocument();
