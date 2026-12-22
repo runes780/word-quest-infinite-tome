@@ -1,7 +1,7 @@
 'use client';
 
-import { useId, useMemo } from 'react';
-import { Backpack, Clock, Ear, Link2, NotebookPen, ScanSearch, Volume2, X, type LucideIcon } from 'lucide-react';
+import { useId, useMemo, useState } from 'react';
+import { Backpack, ChevronDown, ChevronUp, Clock, Ear, Link2, NotebookPen, ScanSearch, Volume2, X, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { translations } from '@/lib/translations';
 import type { Monster } from '@/store/gameStore';
@@ -76,6 +76,20 @@ export function StrategyPouch({
         : 0;
     const eliminateExhausted = remainingOptions < MIN_OPTIONS_TO_ELIMINATE;
     const activeStrategyId = strategyResult?.strategyId ?? null;
+    const [manualOpen, setManualOpen] = useState(false);
+
+    // Reset disclosure to calmly collapsed whenever the learner moves to a new question
+    // (previous-props pattern, no effect), so every new item invites independent retrieval first.
+    const [seenQuestionId, setSeenQuestionId] = useState(question.id);
+    if (seenQuestionId !== question.id) {
+        setSeenQuestionId(question.id);
+        setManualOpen(false);
+    }
+
+    const isExpanded = manualOpen || strategyResult !== null || eliminatedOptions.length > 0;
+    const toggleActionLabel = isExpanded
+        ? copy.closeTools
+        : copy.openTools.replace('{count}', String(strategies.length));
 
     // Nothing honest to offer for this item (e.g. sentence-build): no pouch at all.
     if (strategies.length === 0 || showResult) return null;
@@ -86,72 +100,93 @@ export function StrategyPouch({
             aria-labelledby={`${pouchId}-title`}
             data-testid="strategy-pouch"
             data-strategy-count={strategies.length}
+            data-expanded={isExpanded ? 'true' : 'false'}
             className="mt-5 rounded-2xl border border-border/80 bg-secondary/35 p-3 sm:p-4"
         >
-            <p
-                id={`${pouchId}-title`}
-                className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-black uppercase tracking-wide text-primary"
-            >
-                <Backpack className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{copy.title}</span>
-                <span aria-hidden="true">·</span>
-                <span lang={language === 'zh' ? 'en' : 'zh'}>{copy.titleAlt}</span>
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <p
+                    id={`${pouchId}-title`}
+                    className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-black uppercase tracking-wide text-primary"
+                >
+                    <Backpack className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{copy.title}</span>
+                    <span aria-hidden="true">·</span>
+                    <span lang={language === 'zh' ? 'en' : 'zh'}>{copy.titleAlt}</span>
+                </p>
 
-            {/* Phones: one calm full-width row per tool (no ragged wrap); wider screens: a single wrapping row. */}
-            <div className="mt-2 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:gap-2">
-                {strategies.map((definition) => {
-                    const Icon = STRATEGY_ICON[definition.id];
-                    const exhausted = definition.id === 'eliminate-trap' && eliminateExhausted;
-                    const descriptionId = `${pouchId}-${definition.id}-desc`;
-                    const name = strategyName(definition, language);
-                    const altName = language === 'zh' ? definition.name : definition.nameZh;
-                    return (
-                        <button
-                            key={definition.id}
-                            type="button"
-                            data-testid={`strategy-btn-${definition.id}`}
-                            aria-label={`${name} ${altName}`}
-                            aria-pressed={activeStrategyId === definition.id}
-                            aria-describedby={descriptionId}
-                            disabled={exhausted}
-                            onClick={() => onUseStrategy(definition.id)}
-                            className={cn(
-                                BUTTON_BASE,
-                                activeStrategyId === definition.id
-                                    ? 'border-primary bg-primary/15 text-primary'
-                                    : 'border-border bg-card text-foreground hover:border-primary hover:bg-primary/10',
-                                exhausted && 'cursor-not-allowed opacity-60'
-                            )}
-                        >
-                            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                            <span className="flex min-w-0 flex-col leading-tight" aria-hidden="true">
-                                <span className="text-sm font-bold">{name}</span>
-                                <span lang={language === 'zh' ? 'en' : 'zh'} className="text-[11px] font-semibold text-secondary-foreground">
-                                    {altName}
-                                </span>
-                            </span>
-                            <span id={descriptionId} className="sr-only">
-                                {strategyShortDesc(definition, language)}
-                                {exhausted ? ` ${copy.eliminateExhausted}` : ''}
-                            </span>
-                        </button>
-                    );
-                })}
+                <button
+                    type="button"
+                    data-testid="strategy-pouch-toggle"
+                    aria-expanded={isExpanded}
+                    aria-controls={isExpanded ? `${pouchId}-tools` : undefined}
+                    onClick={() => setManualOpen((previous) => !previous)}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-bold text-foreground transition-colors hover:border-primary hover:bg-primary/10 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                >
+                    <span>{toggleActionLabel}</span>
+                    {isExpanded
+                        ? <ChevronUp className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        : <ChevronDown className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                </button>
             </div>
 
             <p className="mt-2 text-xs leading-relaxed text-secondary-foreground" data-testid="strategy-pouch-note">
                 {copy.note}
             </p>
 
-            {strategyResult && (
-                <StrategyResultCallout
-                    pouchId={pouchId}
-                    result={strategyResult}
-                    language={language}
-                    t={t}
-                    onSpeakSentence={onSpeakSentence}
-                />
+            {isExpanded && (
+                <div id={`${pouchId}-tools`} className="mt-3">
+                    {/* Phones: one calm full-width row per tool (no ragged wrap); wider screens: a single wrapping row. */}
+                    <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:gap-2">
+                        {strategies.map((definition) => {
+                            const Icon = STRATEGY_ICON[definition.id];
+                            const exhausted = definition.id === 'eliminate-trap' && eliminateExhausted;
+                            const descriptionId = `${pouchId}-${definition.id}-desc`;
+                            const name = strategyName(definition, language);
+                            const altName = language === 'zh' ? definition.name : definition.nameZh;
+                            return (
+                                <button
+                                    key={definition.id}
+                                    type="button"
+                                    data-testid={`strategy-btn-${definition.id}`}
+                                    aria-label={`${name} ${altName}`}
+                                    aria-pressed={activeStrategyId === definition.id}
+                                    aria-describedby={descriptionId}
+                                    disabled={exhausted}
+                                    onClick={() => onUseStrategy(definition.id)}
+                                    className={cn(
+                                        BUTTON_BASE,
+                                        activeStrategyId === definition.id
+                                            ? 'border-primary bg-primary/15 text-primary'
+                                            : 'border-border bg-card text-foreground hover:border-primary hover:bg-primary/10',
+                                        exhausted && 'cursor-not-allowed opacity-60'
+                                    )}
+                                >
+                                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                    <span className="flex min-w-0 flex-col leading-tight" aria-hidden="true">
+                                        <span className="text-sm font-bold">{name}</span>
+                                        <span lang={language === 'zh' ? 'en' : 'zh'} className="text-[11px] font-semibold text-secondary-foreground">
+                                            {altName}
+                                        </span>
+                                    </span>
+                                    <span id={descriptionId} className="sr-only">
+                                        {strategyShortDesc(definition, language)}
+                                        {exhausted ? ` ${copy.eliminateExhausted}` : ''}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    {strategyResult && (
+                        <StrategyResultCallout
+                            pouchId={pouchId}
+                            result={strategyResult}
+                            language={language}
+                            t={t}
+                            onSpeakSentence={onSpeakSentence}
+                        />
+                    )}
+                </div>
             )}
         </section>
     );

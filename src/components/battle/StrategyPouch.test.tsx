@@ -113,17 +113,30 @@ function renderOpenTool(overrides: Partial<PouchProps> = {}) {
 const zh = translations.zh as unknown as (typeof translations)['en'];
 
 describe('StrategyPouch', () => {
-    test('offers at most three bilingual, 44px tool buttons with a transparent guided-clue note before answering', () => {
-        renderPouch();
+    test('starts calmly collapsed with a 44px toggle and honest guided-clue note, then expands up to three bilingual 44px tool buttons on demand', () => {
+        const { onUseStrategy, rerender } = renderPouch();
 
         const pouch = screen.getByTestId('strategy-pouch');
         expect(pouch).toHaveAttribute('data-strategy-count', '3');
+        expect(pouch).toHaveAttribute('data-expanded', 'false');
         expect(screen.getByRole('region', { name: /Strategy Pouch/i })).toBe(pouch);
         expect(pouch).toHaveTextContent('Strategy Pouch');
         expect(pouch).toHaveTextContent('语言策略袋');
-        // Honest up front: a tool is a guided clue, never a solo win.
+        // Honest up front: a tool is a guided clue, never a solo win — visible even before opening.
         expect(screen.getByTestId('strategy-pouch-note')).toHaveTextContent('counts as a guided clue');
         expect(screen.getByTestId('strategy-pouch-note')).toHaveTextContent('not be marked as a solo win');
+
+        // Collapsed by default so the learner engages with the English task first.
+        const toggle = screen.getByTestId('strategy-pouch-toggle');
+        expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        expect(toggle.className).toContain('min-h-[44px]');
+        expect(screen.queryByTestId('strategy-btn-time-lens')).not.toBeInTheDocument();
+
+        // Peeking inside opens the tool buttons without counting as tool use.
+        fireEvent.click(toggle);
+        expect(onUseStrategy).not.toHaveBeenCalled();
+        expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        expect(pouch).toHaveAttribute('data-expanded', 'true');
 
         const ids = availableStrategiesForQuestion(pastTenseQuestion).map((definition) => definition.id);
         expect(ids).toEqual(['time-lens', 'eliminate-trap', 'echo-read']);
@@ -149,6 +162,21 @@ describe('StrategyPouch', () => {
         // Nothing is shown until a tool is opened, and the bar itself never prints the answer.
         expect(screen.queryByTestId('strategy-result')).not.toBeInTheDocument();
         expect(pouch).not.toHaveTextContent('visited');
+
+        // Moving to a new question resets the pouch back to calmly collapsed.
+        rerender(
+            <StrategyPouch
+                question={presentSimpleQuestion}
+                language="en"
+                t={translations.en}
+                showResult={false}
+                strategyResult={null}
+                eliminatedOptions={[]}
+                onUseStrategy={onUseStrategy}
+            />
+        );
+        expect(screen.getByTestId('strategy-pouch-toggle')).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryByTestId('strategy-btn-time-lens')).not.toBeInTheDocument();
     });
 
     test('renders nothing for a pack-style sentence-build item, where reading the tiles would leak the target order', () => {
@@ -165,6 +193,7 @@ describe('StrategyPouch', () => {
 
     test('time-lens: the button invokes onUseStrategy and the open tool shows clue pills, concrete guidance, and the paper-test habit', () => {
         const { onUseStrategy } = renderPouch();
+        fireEvent.click(screen.getByTestId('strategy-pouch-toggle'));
         fireEvent.click(screen.getByTestId('strategy-btn-time-lens'));
         expect(onUseStrategy).toHaveBeenCalledTimes(1);
         expect(onUseStrategy).toHaveBeenCalledWith('time-lens');
@@ -191,6 +220,7 @@ describe('StrategyPouch', () => {
 
     test('subject-link: highlights the subject clue with its number and links it to the verb', () => {
         const { onUseStrategy } = renderPouch({ question: presentSimpleQuestion });
+        fireEvent.click(screen.getByTestId('strategy-pouch-toggle'));
         fireEvent.click(screen.getByTestId('strategy-btn-subject-link'));
         expect(onUseStrategy).toHaveBeenCalledWith('subject-link');
 
@@ -208,6 +238,7 @@ describe('StrategyPouch', () => {
 
     test('eliminate-trap: crosses out one wrong option with the leak-safe reason and the paper-test habit', () => {
         const { onUseStrategy } = renderPouch();
+        fireEvent.click(screen.getByTestId('strategy-pouch-toggle'));
         fireEvent.click(screen.getByTestId('strategy-btn-eliminate-trap'));
         expect(onUseStrategy).toHaveBeenCalledWith('eliminate-trap');
 
@@ -231,6 +262,7 @@ describe('StrategyPouch', () => {
 
     test('echo-read: every candidate is an identical 44px listen button in display order; clicking one speaks its sentence', () => {
         const { onUseStrategy } = renderPouch();
+        fireEvent.click(screen.getByTestId('strategy-pouch-toggle'));
         fireEvent.click(screen.getByTestId('strategy-btn-echo-read'));
         expect(onUseStrategy).toHaveBeenCalledWith('echo-read');
         cleanup();
@@ -295,8 +327,9 @@ describe('StrategyPouch', () => {
     });
 
     test('counts eliminated options case-insensitively, so a three-choice spot-fix pool locks after one', () => {
-        // Three of three: still allowed.
+        // Three of three: still allowed once expanded.
         const first = renderPouch({ question: spotFixQuestion });
+        fireEvent.click(screen.getByTestId('strategy-pouch-toggle'));
         expect(screen.getByTestId('strategy-btn-eliminate-trap')).not.toBeDisabled();
         first.unmount();
 

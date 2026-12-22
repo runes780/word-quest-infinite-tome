@@ -635,9 +635,10 @@ test('Flow 1 · Strategy Pouch honesty, the independent-strategy win, and a zero
     const timeLens = page.getByTestId('strategy-btn-time-lens');
     const eliminateTrap = page.getByTestId('strategy-btn-eliminate-trap');
 
-    // ---- Q1 · `visited`: the pouch is on the table, and the learner leaves it shut ------------
+    // ---- Q1 · `visited`: the pouch is on the table (calmly collapsed), and the learner leaves it shut ---
     await expect(pouch).toBeVisible();
     await expect(pouch).toHaveAttribute('data-strategy-count', '3');
+    await expect(page.getByTestId('strategy-pouch-toggle')).toHaveAttribute('aria-expanded', 'false');
     await expectTouchTargetsAtLeast44(page, '[data-testid="strategy-pouch"] button');
     await expect(page.getByTestId('strategy-pouch-note')).toContainText('counts as a guided clue');
     await answerSpotFix(page, 2, 'visited');
@@ -658,7 +659,10 @@ test('Flow 1 · Strategy Pouch honesty, the independent-strategy win, and a zero
     await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 3 / 4');
     await expect(page.getByTestId('battle-question-stem')).toContainText('Yesterday, Mia');
     await expect(pouch).toBeVisible();
-    // Tool state was reset for the new item: nothing pressed, no result, no crossed-out option.
+    // Tool state was reset for the new item: collapsed, nothing pressed, no result, no crossed-out option.
+    await expect(page.getByTestId('strategy-pouch-toggle')).toHaveAttribute('aria-expanded', 'false');
+    await page.getByTestId('strategy-pouch-toggle').click();
+    await expectTouchTargetsAtLeast44(page, '[data-testid="strategy-pouch"] button');
     await expect(timeLens).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByTestId('strategy-result')).toHaveCount(0);
 
@@ -727,8 +731,8 @@ test('Flow 1 · Strategy Pouch honesty, the independent-strategy win, and a zero
     await expect(page.getByTestId('battle-question-stem')).toContainText('Last night, Leo');
     await expect(page.getByTestId('spot-clue-1')).toBeVisible();
     await expect(page.getByTestId('spot-clue-1')).toContainText('Clue');
-    // Pouch state was reset again: neither tool is pressed on this item.
-    await expect(timeLens).toHaveAttribute('aria-pressed', 'false');
+    // Pouch state was reset again: collapsed by default on the fresh item.
+    await expect(page.getByTestId('strategy-pouch-toggle')).toHaveAttribute('aria-expanded', 'false');
     await answerSpotFix(page, 3, 'saw');
     await expectCorrectDrawerThenContinue(page);
 
@@ -1661,6 +1665,7 @@ test('Flow 5 · Pilot kit: the Pack Studio live editor and printable worksheet, 
     await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 2 / 3');
     await expect(page.getByTestId('battle-question-stem')).toContainText('Yesterday, Mia');
     await expect(page.getByTestId('strategy-pouch')).toBeVisible();
+    await page.getByTestId('strategy-pouch-toggle').click();
     await page.getByTestId('strategy-btn-time-lens').click();
     await expect(page.getByTestId('strategy-result')).toHaveAttribute('data-strategy-id', 'time-lens');
     await expect(page.getByTestId('strategy-clue')).toHaveText(['Yesterday']);
@@ -1699,7 +1704,7 @@ test('Flow 5 · Pilot kit: the Pack Studio live editor and printable worksheet, 
     await expect(page.getByTestId('spot-fix')).toBeVisible();
     await expectStorybookPackHud(page, 'Lost Clockwork Library: Past Tense & Story Clues');
     await expect(page.getByTestId('strategy-pouch')).toBeVisible();
-    await expect(page.getByTestId('strategy-btn-time-lens')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByTestId('strategy-pouch-toggle')).toHaveAttribute('aria-expanded', 'false');
     await answerSpotFix(page, 2, 'visited');
     await expect(correctDrawer(page)).toBeVisible();
     await waitForAnswerEventCount(page, 4);

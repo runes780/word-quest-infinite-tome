@@ -71,6 +71,8 @@ export const translations = {
             strategyPouch: {
                 title: "Strategy Pouch",
                 titleAlt: "语言策略袋",
+                openTools: "Open tools ({count})",
+                closeTools: "Hide tools",
                 note: "Opening a tool counts as a guided clue. You still learn from it, but this answer will not be marked as a solo win.",
                 clueLabel: "Clues to mark",
                 eliminatedLabel: "Eliminated",
@@ -872,6 +874,8 @@ export const translations = {
             strategyPouch: {
                 title: "语言策略袋",
                 titleAlt: "Strategy Pouch",
+                openTools: "展开工具（{count}）",
+                closeTools: "收起工具",
                 note: "打开工具会计为“有提示的练习”。你照样能学到东西，但这题不会算作独立通关。",
                 clueLabel: "要圈出的线索",
                 eliminatedLabel: "已排除",

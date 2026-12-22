@@ -250,10 +250,10 @@ export function SentenceBuilderQuestion({
                                 disabled={locked || isLocked}
                                 aria-label={isLocked ? `${copy.lockedLabel}: ${tile.text}` : copy.removeTile.replace('{tile}', tile.text)}
                                 className={cn(
-                                    'm-1 inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-lg border-2 px-3 py-1 text-left align-middle transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2',
+                                    'm-1 inline-flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-lg border-2 px-3 py-1 text-left align-middle shadow-card transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2',
                                     isLocked
                                         ? 'border-sky-500/50 bg-sky-500/10 text-foreground'
-                                        : 'border-sky-500/40 bg-card text-foreground hover:border-destructive hover:bg-destructive/10'
+                                        : 'border-sky-500/40 bg-card text-foreground hover:border-amber-500 hover:bg-amber-500/10'
                                 )}
                             >
                                 {isLocked && <Lock className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-300" aria-hidden="true" />}
@@ -274,7 +274,7 @@ export function SentenceBuilderQuestion({
                             onClick={() => placeTile(tile)}
                             disabled={locked || trayFull}
                             className={cn(
-                                'min-h-[44px] min-w-[44px] rounded-xl border-2 border-border bg-card px-4 py-2 text-base font-semibold transition-colors hover:border-sky-500 hover:bg-sky-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 disabled:cursor-default',
+                                'min-h-[44px] min-w-[44px] rounded-xl border-2 border-border bg-card px-4 py-2 text-base font-semibold shadow-card transition-colors motion-reduce:transition-none hover:border-sky-500 hover:bg-sky-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 disabled:cursor-default',
                                 trayFull && !locked && 'opacity-60'
                             )}
                         >
@@ -333,11 +333,11 @@ export function SentenceBuilderQuestion({
                     animate={{ y: 0, opacity: 1 }}
                     className={cn(
                         'rounded-2xl border-2 p-4',
-                        isCorrect ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-destructive/30 bg-destructive/5'
+                        isCorrect ? 'border-emerald-500/35 bg-emerald-500/10' : 'border-amber-500/35 bg-amber-500/10'
                     )}
                     data-testid="sentence-result"
                 >
-                    <p className={cn('flex items-center gap-2 text-xs font-black uppercase tracking-wide', isCorrect ? 'text-emerald-700 dark:text-emerald-300' : 'text-destructive')}>
+                    <p className={cn('flex items-center gap-2 text-xs font-black uppercase tracking-wide', isCorrect ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-800 dark:text-amber-300')}>
                         {isCorrect ? <Check className="h-4 w-4" aria-hidden="true" /> : <XCircle className="h-4 w-4" aria-hidden="true" />}
                         {copy.resultTitle}
                     </p>
@@ -345,7 +345,7 @@ export function SentenceBuilderQuestion({
                         {joinTiles(payload.correctOrder)}
                     </p>
                     {!isCorrect && submitted && (
-                        <p className="mt-2 text-sm text-destructive" data-testid="sentence-your-sentence">
+                        <p className="mt-2 text-sm text-amber-800 dark:text-amber-200" data-testid="sentence-your-sentence">
                             {copy.yourSentence}: <span className="font-bold">{submitted}</span>
                         </p>
                     )}

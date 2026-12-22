@@ -1314,6 +1314,8 @@ describe('BattleQuestionPanel learning metadata', () => {
             renderPanel();
             const pouch = screen.getByTestId('strategy-pouch');
             expect(pouch).toHaveTextContent('Strategy Pouch');
+            expect(screen.getByTestId('strategy-pouch-toggle')).toHaveAttribute('aria-expanded', 'false');
+            fireEvent.click(screen.getByTestId('strategy-pouch-toggle'));
             expect(screen.getByTestId('strategy-btn-time-lens')).toBeInTheDocument();
             // Reading-first order: stem and answer choices lead so the learner engages with the
             // English task before scanning optional strategy tools tucked quietly underneath.
@@ -1328,6 +1330,7 @@ describe('BattleQuestionPanel learning metadata', () => {
 
         test('forwards a tool click to onUseStrategy, an echo-read candidate to onSpeakSentence, and keeps the standard hint button independent', () => {
             const first = renderPanel();
+            fireEvent.click(screen.getByTestId('strategy-pouch-toggle'));
             fireEvent.click(screen.getByTestId('strategy-btn-time-lens'));
             expect(first.onUseStrategy).toHaveBeenCalledTimes(1);
             expect(first.onUseStrategy).toHaveBeenCalledWith('time-lens');

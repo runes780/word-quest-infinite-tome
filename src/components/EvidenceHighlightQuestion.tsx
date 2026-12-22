@@ -172,12 +172,12 @@ export function EvidenceHighlightQuestion({
                                     segmentRefs.current[index] = element;
                                 }}
                                 className={cn(
-                                    'flex min-h-[44px] w-full items-start gap-2 rounded-xl border-2 px-3 py-2 text-left text-sm font-medium leading-relaxed transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
-                                    verified && 'border-emerald-500 bg-emerald-500/10 text-foreground',
+                                    'flex min-h-[44px] w-full items-start gap-2 rounded-xl border-2 px-3 py-2 text-left text-sm font-medium leading-relaxed transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2',
+                                    verified && 'border-emerald-500 border-l-4 bg-emerald-500/10 text-foreground shadow-card',
                                     candidate && 'border-dashed border-amber-500 bg-amber-500/5',
                                     miss && !verified && 'border-border bg-secondary/70 text-muted-foreground',
-                                    keyboardPick && 'border-primary bg-primary/5 ring-2 ring-primary/40 ring-offset-2 ring-offset-background',
-                                    !verified && !candidate && !miss && !keyboardPick && 'border-border bg-card hover:border-primary hover:bg-primary/5',
+                                    keyboardPick && 'border-primary border-l-4 bg-primary/5 ring-2 ring-primary/40 ring-offset-2 ring-offset-background',
+                                    !verified && !candidate && !miss && !keyboardPick && 'border-border bg-card shadow-card hover:border-primary hover:bg-primary/5',
                                     showResult && 'cursor-default'
                                 )}
                             >

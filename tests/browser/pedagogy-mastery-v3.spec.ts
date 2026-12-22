@@ -395,9 +395,9 @@ test('Flow 1 · Memory Echo Ready: two due echoes become delayed-independent evi
     await expectStorybookPackHud(page, 'Lost Clockwork Library: Past Tense & Story Clues');
     await expect(page.getByTestId('storybook-pack-counter')).toHaveText('Page 1 / 2');
     await expect(page.getByTestId('battle-question-stem')).toContainText('Two days ago, Ava');
-    // A probe is a check of something already learned: no clue is showing and no tool was opened.
+    // A probe is a check of something already learned: no clue is showing and the pouch stays calmly shut.
     await expect(page.locator('[data-testid^="spot-clue-"]')).toHaveCount(0);
-    await expect(page.getByTestId('strategy-btn-time-lens')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByTestId('strategy-pouch-toggle')).toHaveAttribute('aria-expanded', 'false');
     await expectNoHorizontalOverflow(page);
     await expectNoSeriousAxeViolations(page, 'Memory Echo sitting on its 7-day probe');
     await answerChoice(page, 'visited');

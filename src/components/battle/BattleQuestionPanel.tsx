@@ -563,48 +563,56 @@ export function BattleQuestionPanel({
                                 )}
                                 <div className="mb-3 grid gap-2 text-sm sm:grid-cols-2">
                                     {!isCorrect && learnerWrongAnswer && (
-                                        <p className="rounded-xl bg-background/60 px-3 py-2" data-testid="learner-wrong-answer">
-                                            <span className="font-black">{uiLanguage === 'zh' ? '你的答案' : 'Your answer'}:</span> {learnerWrongAnswer.trim()}
+                                        <p className="rounded-xl border border-amber-500/30 bg-background/70 px-3 py-2" data-testid="learner-wrong-answer">
+                                            <span className="font-black text-amber-800 dark:text-amber-300">{uiLanguage === 'zh' ? '你的答案' : 'Your answer'}:</span>{' '}
+                                            <span className="line-through decoration-amber-600/70">{learnerWrongAnswer.trim()}</span>
                                         </p>
                                     )}
-                                    <p className="rounded-xl bg-background/60 px-3 py-2">
-                                        <span className="font-black">{uiLanguage === 'zh' ? '正确答案' : 'Correct answer'}:</span> {correctAnswer}
+                                    <p className="rounded-xl border border-emerald-500/30 bg-background/70 px-3 py-2">
+                                        <span className="font-black text-emerald-800 dark:text-emerald-300">{uiLanguage === 'zh' ? '正确答案' : 'Correct answer'}:</span>{' '}
+                                        <span className="font-semibold text-foreground">{correctAnswer}</span>
                                     </p>
                                 </div>
                                 {distractorCoaching && (
                                     <div
-                                        className="mb-3 rounded-xl border-2 border-amber-500/60 bg-background/85 p-3 shadow-sm"
+                                        className="mb-3 rounded-xl border-2 border-amber-500/60 bg-background/90 p-3 shadow-card"
                                         data-testid="distractor-coaching"
                                         data-cause-tag={distractorCoaching.causeTag}
                                     >
-                                        <p className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-amber-700 dark:text-amber-300">
+                                        <p className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-amber-800 dark:text-amber-300">
                                             <Target className="h-4 w-4 shrink-0" aria-hidden="true" />
                                             {t.battle.distractorCoaching.heading}
                                         </p>
                                         <p className="mt-1 text-sm font-medium leading-relaxed text-foreground">{distractorCoaching.tip}</p>
                                     </div>
                                 )}
-                                <div className="flex items-start gap-2">
-                                    <div className="min-w-0 flex-1">
-                                        <p className="text-xs font-black uppercase tracking-wide text-muted-foreground">{uiLanguage === 'zh' ? '为什么' : 'Why'}</p>
-                                        <p className="mt-1 text-sm font-medium opacity-90 leading-relaxed text-balance">{resultMessage}</p>
-                                        <p className="mt-3 text-xs font-black uppercase tracking-wide text-muted-foreground">{uiLanguage === 'zh' ? '可迁移策略' : 'Reusable strategy'}</p>
-                                        <p className="mt-1 text-sm leading-relaxed text-foreground/90">{strategyText}</p>
+                                <div className="rounded-xl border border-border/70 bg-background/70 p-3.5">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
+                                            <div>
+                                                <p className="text-xs font-black uppercase tracking-wide text-muted-foreground">{uiLanguage === 'zh' ? '为什么' : 'Why'}</p>
+                                                <p className="mt-1 text-sm font-medium leading-relaxed text-foreground text-balance">{resultMessage}</p>
+                                            </div>
+                                            <div className="border-t border-border/60 pt-2.5 sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0">
+                                                <p className="text-xs font-black uppercase tracking-wide text-muted-foreground">{uiLanguage === 'zh' ? '可迁移策略' : 'Reusable strategy'}</p>
+                                                <p className="mt-1 text-sm leading-relaxed text-foreground/90">{strategyText}</p>
+                                            </div>
+                                        </div>
+                                        {ttsEnabled && (
+                                            <button
+                                                onClick={onSpeakExplanation}
+                                                className="min-h-11 shrink-0 rounded-lg px-2 text-xs font-semibold text-primary underline hover:bg-primary/10"
+                                            >
+                                                {t.battle.readExplanation}
+                                            </button>
+                                        )}
                                     </div>
-                                    {ttsEnabled && (
-                                        <button
-                                            onClick={onSpeakExplanation}
-                                            className="min-h-11 rounded-lg px-2 text-xs text-primary underline hover:bg-primary/10"
-                                        >
-                                            {t.battle.readExplanation}
-                                        </button>
-                                    )}
                                 </div>
                                 {progressReward && (
                                     <div className="mt-3 flex items-start gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3 text-sm text-foreground">
-                                        <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-300" />
+                                        <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-300" aria-hidden="true" />
                                         <div className="min-w-0">
-                                            <p className="text-xs font-black uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                                            <p className="text-xs font-black uppercase tracking-wide text-emerald-800 dark:text-emerald-300">
                                                 {progressReward.counted
                                                     ? t.battle.progressRewardCue
                                                     : t.battle.rewardProtected}
@@ -618,10 +626,10 @@ export function BattleQuestionPanel({
                                     </div>
                                 )}
                                 {calibrationSignal && (
-                                    <div className="mt-3 flex items-start gap-2 rounded-xl border border-blue-500/25 bg-blue-500/10 p-3 text-sm text-foreground">
-                                        <Brain className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-300" />
+                                    <div className="mt-3 flex items-start gap-2 rounded-xl border border-sky-500/25 bg-sky-500/10 p-3 text-sm text-foreground">
+                                        <Brain className="mt-0.5 h-4 w-4 shrink-0 text-sky-700 dark:text-sky-300" aria-hidden="true" />
                                         <div>
-                                            <p className="text-xs font-black uppercase tracking-wide text-blue-700 dark:text-blue-300">
+                                            <p className="text-xs font-black uppercase tracking-wide text-sky-800 dark:text-sky-300">
                                                 {t.battle.calibrationCue}
                                             </p>
                                             <p className="mt-1 leading-relaxed">
@@ -633,10 +641,10 @@ export function BattleQuestionPanel({
                                     </div>
                                 )}
                                 {scaffoldDecision && scaffoldDecision.reason !== 'collect-more-evidence' && (
-                                    <div className="mt-3 flex items-start gap-2 rounded-xl border border-violet-500/25 bg-violet-500/10 p-3 text-sm text-foreground">
-                                        <Layers className="mt-0.5 h-4 w-4 shrink-0 text-violet-600 dark:text-violet-300" />
+                                    <div className="mt-3 flex items-start gap-2 rounded-xl border border-primary/25 bg-primary/10 p-3 text-sm text-foreground">
+                                        <Layers className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                                         <div>
-                                            <p className="text-xs font-black uppercase tracking-wide text-violet-700 dark:text-violet-300">
+                                            <p className="text-xs font-black uppercase tracking-wide text-primary">
                                                 {uiLanguage === 'zh' ? '下一步支架' : 'Next Support Step'}
                                             </p>
                                             <p className="mt-1 leading-relaxed">

@@ -65,10 +65,10 @@ export function BattleScene({
 
     return (
         <div className="relative battle-arena rounded-3xl border-2 border-primary/15 overflow-hidden flex flex-col items-center justify-center p-8 shadow-soft">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_16%,rgba(56,189,248,0.24),transparent_46%),radial-gradient(circle_at_84%_78%,rgba(99,102,241,0.20),transparent_44%),radial-gradient(circle_at_52%_96%,rgba(251,191,36,0.16),transparent_42%)] dark:bg-[radial-gradient(circle_at_25%_20%,rgba(168,85,247,0.24),transparent_46%),radial-gradient(circle_at_80%_82%,rgba(14,165,233,0.22),transparent_44%)]" />
-            <div className="absolute inset-0 bg-gradient-to-b from-white/55 via-sky-50/30 to-blue-100/45 dark:from-slate-900/35 dark:via-slate-900/15 dark:to-slate-950/35" />
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_16%,rgba(99,102,241,0.16),transparent_48%),radial-gradient(circle_at_84%_78%,rgba(245,158,11,0.14),transparent_46%)] dark:bg-[radial-gradient(circle_at_25%_20%,rgba(129,140,248,0.18),transparent_48%),radial-gradient(circle_at_80%_82%,rgba(245,158,11,0.16),transparent_46%)]" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/50 via-background/20 to-secondary/35 dark:from-slate-900/30 dark:via-slate-900/10 dark:to-slate-950/35" />
             {bossStageLabel && (
-                <div className="absolute right-4 top-4 z-20 rounded-full border border-yellow-400/50 bg-black/55 px-3 py-1 text-xs font-black uppercase tracking-wide text-yellow-200 shadow-lg backdrop-blur">
+                <div className="absolute right-4 top-4 z-20 rounded-full border border-amber-500/45 bg-card/85 px-3 py-1 text-xs font-black uppercase tracking-wide text-amber-800 shadow-soft backdrop-blur dark:text-amber-200">
                     {bossStageLabel}
                 </div>
             )}
@@ -89,19 +89,19 @@ export function BattleScene({
                     >
                         <div className="absolute inset-0 bg-blue-500/30 blur-xl rounded-full group-hover:bg-blue-500/50 transition-all duration-500" />
 
-                        <div className="relative w-32 h-32 md:w-40 md:h-40 bg-gradient-to-br from-blue-500/30 to-indigo-700/30 rounded-2xl border-4 border-blue-400 shadow-[0_0_30px_rgba(59,130,246,0.6)] flex items-center justify-center transform rotate-3 overflow-visible">
+                        <div className="relative w-32 h-32 md:w-40 md:h-40 bg-gradient-to-br from-primary/20 to-indigo-700/20 rounded-2xl border-2 border-primary/45 shadow-soft flex items-center justify-center transform rotate-2 overflow-visible">
                             <Image
                                 src={heroAsset.src}
                                 alt={heroAsset.alt}
                                 width={220}
                                 height={220}
                                 sizes="160px"
-                                className="h-[118%] w-[118%] object-contain drop-shadow-[0_18px_22px_rgba(15,23,42,0.35)]"
+                                className="h-[118%] w-[118%] object-contain drop-shadow-[0_14px_18px_rgba(15,23,42,0.28)]"
                                 draggable={false}
                             />
                         </div>
 
-                        <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 bg-black/60 backdrop-blur px-4 py-1 rounded-full border border-blue-500/50 text-blue-200 text-xs font-bold tracking-widest uppercase">
+                        <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 bg-card/90 backdrop-blur px-4 py-1 rounded-full border border-primary/35 text-primary text-xs font-bold tracking-widest uppercase shadow-card">
                             {t.battle.hero}
                         </div>
                     </motion.div>
@@ -231,10 +231,10 @@ export function BattleScene({
                         </AnimatePresence>
 
                         <div className={cn(
-                            "absolute -bottom-6 left-1/2 -translate-x-1/2 bg-black/60 backdrop-blur px-4 py-1 rounded-full border text-xs font-bold tracking-widest uppercase whitespace-nowrap",
-                            currentQuestion.type === 'grammar' ? "border-purple-500/50 text-purple-200" :
-                                currentQuestion.type === 'vocab' ? "border-orange-500/50 text-orange-200" :
-                                    "border-emerald-500/50 text-emerald-200"
+                            "absolute -bottom-6 left-1/2 -translate-x-1/2 bg-card/90 backdrop-blur px-4 py-1 rounded-full border text-xs font-bold tracking-widest uppercase whitespace-nowrap shadow-card",
+                            currentQuestion.type === 'grammar' ? "border-primary/40 text-primary" :
+                                currentQuestion.type === 'vocab' ? "border-amber-500/45 text-amber-800 dark:text-amber-300" :
+                                    "border-emerald-500/45 text-emerald-800 dark:text-emerald-300"
                         )}>
                             {monsterLabel}
                         </div>
