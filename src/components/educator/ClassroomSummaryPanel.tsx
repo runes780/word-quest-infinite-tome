@@ -226,7 +226,7 @@ export function ClassroomSummaryPanel({ t, language = 'en', onBuildLocalReceipt 
                 <div
                     role="status"
                     data-testid="classroom-synthetic-banner"
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-amber-700/40 bg-amber-50 p-3.5 text-amber-950"
+                    className="flex flex-col gap-3 rounded-2xl border-2 border-amber-700/40 bg-amber-50 p-3.5 text-amber-950 sm:flex-row sm:items-center sm:justify-between"
                 >
                     <div className="min-w-0 flex-1">
                         <p className="inline-flex items-center gap-1.5 text-xs font-black tracking-wide uppercase">

@@ -152,7 +152,7 @@ export function EvaluatorSandboxBanner({ language, onOpenSandbox, onExited }: Ev
             data-testid="sandbox-active-banner"
             className="mb-4 rounded-2xl border-2 border-amber-700/50 bg-amber-50 p-3.5 text-amber-950 shadow-sm dark:border-amber-400/50 dark:bg-amber-950/60 dark:text-amber-100"
         >
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0 flex-1 space-y-1">
                     <p className="inline-flex items-center gap-1.5 text-xs font-black tracking-wide uppercase">
                         <FlaskConical className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -385,7 +385,7 @@ export function EvaluatorSandboxModal({ open, language, onClose, returnFocusTo }
                                         : 'border-border bg-background/70'
                                 )}
                             >
-                                <div className="flex flex-wrap items-start justify-between gap-3">
+                                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                                     <div className="min-w-0 flex-1">
                                         <div className="flex flex-wrap items-center gap-2">
                                             <span className="inline-flex h-6 items-center rounded-md bg-secondary px-2 text-xs font-black text-secondary-foreground">
