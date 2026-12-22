@@ -1489,5 +1489,75 @@ describe('BattleQuestionPanel learning metadata', () => {
             expect(firstOption.compareDocumentPosition(pouch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
             expect(screen.queryByTestId('tome-companion')).not.toBeInTheDocument();
         });
+
+        test('Bridge Track English-first coaching shows the English tip first for zh learners with a 44px Chinese peek toggle that resets on the next question', () => {
+            const bridgeQuestion: Monster = {
+                ...strategyQuestion,
+                id: 901,
+                distractorFeedback: {
+                    go: {
+                        causeTag: 'tense_confusion',
+                        tip: 'Go is the base form. Yesterday points to the past.',
+                        tipZh: 'go 是动词原形，Yesterday 指向过去。'
+                    }
+                }
+            };
+            const { rerender } = renderPanel({
+                currentQuestion: bridgeQuestion,
+                t: translations.zh as unknown as (typeof translations)['en'],
+                language: 'zh',
+                showResult: true,
+                isCorrect: false,
+                selectedOption: 0,
+                resultMessage: 'Yesterday 提示过去时。',
+                englishFirstCoaching: true
+            });
+
+            const coaching = screen.getByTestId('distractor-coaching');
+            expect(coaching).toHaveTextContent('Go is the base form. Yesterday points to the past.');
+            expect(coaching).toHaveTextContent('衔接轨 · 英文优先');
+            expect(screen.queryByTestId('distractor-coaching-zh')).not.toBeInTheDocument();
+
+            const peekBtn = screen.getByTestId('distractor-zh-peek');
+            expect(peekBtn).toHaveAttribute('aria-expanded', 'false');
+            expect(peekBtn.className).toContain('min-h-[44px]');
+            fireEvent.click(peekBtn);
+            expect(peekBtn).toHaveAttribute('aria-expanded', 'true');
+            expect(screen.getByTestId('distractor-coaching-zh')).toHaveTextContent('go 是动词原形，Yesterday 指向过去。');
+
+            // Moving to a new question resets the Chinese peek back to English-first.
+            rerender(
+                <BattleQuestionPanel
+                    currentQuestion={{ ...bridgeQuestion, id: 902 }}
+                    t={translations.zh as unknown as (typeof translations)['en']}
+                    language="zh"
+                    ttsEnabled={false}
+                    showHint={false}
+                    showResult
+                    selectedOption={0}
+                    isCorrect={false}
+                    resultMessage="Yesterday 提示过去时。"
+                    currentMonsterHp={1}
+                    bossShieldProgress={0}
+                    bossComboThreshold={2}
+                    clarityEffect={null}
+                    selfConfidence={undefined}
+                    progressReward={null}
+                    englishFirstCoaching
+                    onToggleHint={jest.fn()}
+                    onConfidenceChange={jest.fn()}
+                    onChoiceSelect={jest.fn()}
+                    onTypingAnswer={jest.fn()}
+                    onFillBlankAnswer={jest.fn()}
+                    onVoiceAnswer={jest.fn()}
+                    onSpeakQuestion={jest.fn()}
+                    onSpeakExplanation={jest.fn()}
+                    onOpenMentor={jest.fn()}
+                    onNext={jest.fn()}
+                />
+            );
+            expect(screen.getByTestId('distractor-zh-peek')).toHaveAttribute('aria-expanded', 'false');
+            expect(screen.queryByTestId('distractor-coaching-zh')).not.toBeInTheDocument();
+        });
     });
 });

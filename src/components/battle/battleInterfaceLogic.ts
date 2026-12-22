@@ -130,6 +130,22 @@ export function starterChaptersInSession(questions: ReadonlyArray<Monster>): Sta
  * applies is the first line of the session context used without its `Unit Pack:` prefix. Never
  * returns an empty string.
  */
+/**
+ * True when the current question belongs to a Bridge Track (lower-secondary CEFR A2 -> B1)
+ * built-in chapter. Used to offer English-first diagnostic coaching with an optional Chinese peek.
+ */
+export function isBridgeTrackQuestion(
+    question: Monster | undefined,
+    activePackId?: string | null
+): boolean {
+    if (!question) return false;
+    const provenance = question as Monster & PackProvenance;
+    const meta = getStarterPackMeta(provenance.contentPackId)
+        ?? getStarterPackMeta(provenance.packId)
+        ?? getStarterPackMeta(activePackId);
+    return meta?.track === 'bridge';
+}
+
 export function storybookPackChapterTitle({
     context,
     questions,

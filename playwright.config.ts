@@ -3,6 +3,8 @@ import { defineConfig, devices } from 'playwright/test';
 const e2ePort = 3100;
 const e2eBaseUrl = `http://127.0.0.1:${e2ePort}`;
 
+const crossBrowserEnabled = process.env.PLAYWRIGHT_CROSS_BROWSER === '1';
+
 export default defineConfig({
     testDir: './tests/browser',
     fullyParallel: false,
@@ -20,7 +22,21 @@ export default defineConfig({
         {
             name: 'chromium',
             use: { ...devices['Desktop Chrome'] }
-        }
+        },
+        ...(crossBrowserEnabled
+            ? [
+                {
+                    name: 'webkit',
+                    testMatch: /cross-browser-smoke\.spec\.ts/,
+                    use: { ...devices['Desktop Safari'] }
+                },
+                {
+                    name: 'firefox',
+                    testMatch: /cross-browser-smoke\.spec\.ts/,
+                    use: { ...devices['Desktop Firefox'] }
+                }
+            ]
+            : [])
     ],
     webServer: {
         command: `npm run start -- --hostname 127.0.0.1 --port ${e2ePort}`,

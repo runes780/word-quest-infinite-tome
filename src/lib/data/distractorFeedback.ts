@@ -44,6 +44,12 @@ export interface DistractorCoaching {
     causeTag?: string;
 }
 
+export interface BilingualDistractorCoaching {
+    tip: string;
+    tipZh?: string;
+    causeTag?: string;
+}
+
 export const MAX_DISTRACTOR_TIP_CHARS = 240;
 export const MAX_DISTRACTOR_CAUSE_TAG_CHARS = 64;
 
@@ -178,6 +184,27 @@ export function sanitizeDistractorFeedback(
 }
 
 /**
+ * Case-insensitive, trimmed lookup returning both English and optional Chinese coaching
+ * so higher-track Bridge chapters can present English-first feedback with a calm Chinese peek.
+ */
+export function lookupBilingualDistractorFeedback(
+    map: DistractorFeedbackMap | undefined,
+    chosenAnswer: string | undefined
+): BilingualDistractorCoaching | null {
+    if (!map || typeof chosenAnswer !== 'string') return null;
+    const key = normalizeAnswerKey(chosenAnswer);
+    if (!key) return null;
+    const match = Object.entries(map).find(([option]) => normalizeAnswerKey(option) === key);
+    if (!match) return null;
+    const entry = match[1];
+    return {
+        tip: entry.tip,
+        ...(entry.tipZh ? { tipZh: entry.tipZh } : {}),
+        ...(entry.causeTag ? { causeTag: entry.causeTag } : {})
+    };
+}
+
+/**
  * Case-insensitive, trimmed lookup of the learner's chosen answer in a sanitized map.
  * Returns the localized tip (`tipZh` with fallback to `tip` for Chinese) plus the
  * optional cause tag, or `null` when the map has no coaching for that answer.
@@ -188,12 +215,8 @@ export function lookupDistractorFeedback(
     chosenAnswer: string | undefined,
     language: 'en' | 'zh'
 ): DistractorCoaching | null {
-    if (!map || typeof chosenAnswer !== 'string') return null;
-    const key = normalizeAnswerKey(chosenAnswer);
-    if (!key) return null;
-    const match = Object.entries(map).find(([option]) => normalizeAnswerKey(option) === key);
-    if (!match) return null;
-    const entry = match[1];
+    const entry = lookupBilingualDistractorFeedback(map, chosenAnswer);
+    if (!entry) return null;
     const tip = language === 'zh' ? (entry.tipZh || entry.tip) : entry.tip;
     return entry.causeTag ? { tip, causeTag: entry.causeTag } : { tip };
 }

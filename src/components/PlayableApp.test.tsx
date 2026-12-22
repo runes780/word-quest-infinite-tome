@@ -1,9 +1,11 @@
 import { render, screen } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { PlayableApp } from './PlayableApp';
 
 const mockSetSettingsOpen = jest.fn();
 const mockHydrateLearningRun = jest.fn();
 let mockQuestions: Array<{ id: number }> = [];
+let mockLanguage: 'en' | 'zh' = 'en';
 
 jest.mock('@/store/gameStore', () => ({
     useGameStore: () => ({
@@ -17,7 +19,7 @@ jest.mock('@/store/gameStore', () => ({
 jest.mock('@/store/settingsStore', () => ({
     useSettingsStore: () => ({
         apiKey: '',
-        language: 'en',
+        language: mockLanguage,
         setSettingsOpen: mockSetSettingsOpen
     })
 }));
@@ -35,6 +37,7 @@ describe('PlayableApp onboarding', () => {
     beforeEach(() => {
         mockSetSettingsOpen.mockClear();
         mockQuestions = [];
+        mockLanguage = 'en';
         window.scrollTo = jest.fn();
     });
 
@@ -99,5 +102,19 @@ describe('PlayableApp onboarding', () => {
         view.rerender(<PlayableApp />);
         expect(screen.getByTestId('app-header')).toHaveAttribute('data-compact', 'true');
         expect(screen.queryByText(/Storybook English Studio/i)).not.toBeInTheDocument();
+    });
+
+    test('renders deterministic English shell during server prerender even when store holds zh, preventing React #418 hydration mismatches', () => {
+        mockLanguage = 'zh';
+        mockQuestions = [];
+        const serverHtml = renderToStaticMarkup(<PlayableApp />);
+        expect(serverHtml).toContain('Infinite Tome');
+        expect(serverHtml).toContain('Loading local learning state');
+        expect(serverHtml).not.toContain('无限典籍');
+
+        // Client mount hydrates into the saved Chinese preference cleanly.
+        render(<PlayableApp />);
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/无限典籍/);
+        expect(screen.getByTestId('app-footer')).toHaveTextContent(/本地优先/);
     });
 });

@@ -1,6 +1,7 @@
 import {
     MAX_DISTRACTOR_CAUSE_TAG_CHARS,
     MAX_DISTRACTOR_TIP_CHARS,
+    lookupBilingualDistractorFeedback,
     lookupDistractorFeedback,
     sanitizeDistractorFeedback,
     type DistractorFeedbackMap
@@ -214,6 +215,16 @@ describe('lookupDistractorFeedback', () => {
         expect(lookupDistractorFeedback(map, undefined, 'en')).toBeNull();
         expect(lookupDistractorFeedback(undefined, 'goed', 'en')).toBeNull();
         expect(lookupDistractorFeedback({}, 'goed', 'zh')).toBeNull();
+    });
+
+    test('lookupBilingualDistractorFeedback returns both EN and optional ZH tips for Bridge English-first peek', () => {
+        expect(lookupBilingualDistractorFeedback(map, 'goed')).toEqual({
+            tip: 'Go is a shape-shifter: no -ed.',
+            tipZh: 'go 会变形：不加 -ed。',
+            causeTag: 'distractor_trap'
+        });
+        expect(lookupBilingualDistractorFeedback(map, 'go')).toEqual({ tip: 'Go is the base form.' });
+        expect(lookupBilingualDistractorFeedback(map, 'went')).toBeNull();
     });
 
     test('never mutates the map it reads', () => {

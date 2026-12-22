@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Brain, CheckCircle2, Shield, Sparkles, Sword, HelpCircle, Lightbulb, Layers, Target, Wrench, Award } from 'lucide-react';
+import { Brain, CheckCircle2, Languages, Shield, Sparkles, Sword, HelpCircle, Lightbulb, Layers, Target, Wrench, Award } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TypingQuestion } from '@/components/TypingQuestion';
 import { FillBlankQuestion } from '@/components/FillBlankQuestion';
@@ -24,7 +24,7 @@ import type {
     SentenceBuildPayload,
     SpotFixPayload
 } from '@/lib/data/questionInteractions';
-import { lookupDistractorFeedback } from '@/lib/data/distractorFeedback';
+import { lookupBilingualDistractorFeedback, lookupDistractorFeedback } from '@/lib/data/distractorFeedback';
 import type { Monster } from '@/store/gameStore';
 import type { translations } from '@/lib/translations';
 import { objectiveTitle, supportLevelLabel } from '@/lib/data/learningObjectives';
@@ -68,6 +68,8 @@ interface BattleQuestionPanelProps {
     eliminatedOptions?: readonly string[];
     /** True when StorybookStage already hosts Lumi beside the question card, avoiding duplicate pre-answer chrome. */
     hasStageCompanion?: boolean;
+    /** Bridge Track (Ch 5–6): present English diagnostic coaching first with an optional Chinese peek toggle for zh learners. */
+    englishFirstCoaching?: boolean;
     /** When provided (and no answer exists yet), the Strategy Pouch renders below the question area. */
     onUseStrategy?: (strategyId: LinguisticStrategyId) => void;
     /** Speaks one echo-read candidate; omit to show the candidates as plain text. */
@@ -106,6 +108,7 @@ export function BattleQuestionPanel({
     strategyResult = null,
     eliminatedOptions = [],
     hasStageCompanion = false,
+    englishFirstCoaching = false,
     onUseStrategy,
     onSpeakSentence,
     onToggleHint,
@@ -121,6 +124,12 @@ export function BattleQuestionPanel({
 }: BattleQuestionPanelProps) {
     const feedbackRef = useRef<HTMLDivElement | null>(null);
     const uiLanguage = language === 'zh' ? 'zh' : 'en';
+    const [showZhCoachingPeek, setShowZhCoachingPeek] = useState(false);
+    const [seenQuestionId, setSeenQuestionId] = useState(currentQuestion.id);
+    if (seenQuestionId !== currentQuestion.id) {
+        setSeenQuestionId(currentQuestion.id);
+        setShowZhCoachingPeek(false);
+    }
     const bossGateLabel = currentQuestion.isBoss && currentQuestion.bossStage && currentQuestion.bossTotalStages
         ? (uiLanguage === 'zh'
             ? `首领关卡 ${currentQuestion.bossStage}/${currentQuestion.bossTotalStages}`
@@ -170,6 +179,14 @@ export function BattleQuestionPanel({
     const distractorCoaching = learnerWrongAnswer
         ? lookupDistractorFeedback(currentQuestion.distractorFeedback, learnerWrongAnswer, uiLanguage)
         : null;
+    const bilingualCoaching = learnerWrongAnswer
+        ? lookupBilingualDistractorFeedback(currentQuestion.distractorFeedback, learnerWrongAnswer)
+        : null;
+    const bridgeEnglishFirstPeek = Boolean(
+        uiLanguage === 'zh'
+        && englishFirstCoaching
+        && bilingualCoaching?.tipZh
+    );
     // Independent strategy praise (P06): a warm, honest note ONLY when tools were on the table,
     // the answer was right, and neither a tool nor the hint was opened. Any guided clue
     // (tool or hint) keeps the evidence `supported` and stays silent here. An immediate repair
@@ -579,11 +596,42 @@ export function BattleQuestionPanel({
                                         data-testid="distractor-coaching"
                                         data-cause-tag={distractorCoaching.causeTag}
                                     >
-                                        <p className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-amber-800 dark:text-amber-300">
-                                            <Target className="h-4 w-4 shrink-0" aria-hidden="true" />
-                                            {t.battle.distractorCoaching.heading}
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <p className="flex items-center gap-2 text-xs font-black uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                                                <Target className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                                {t.battle.distractorCoaching.heading}
+                                            </p>
+                                            {bridgeEnglishFirstPeek && (
+                                                <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary">
+                                                    衔接轨 · 英文优先
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="mt-1 text-sm font-medium leading-relaxed text-foreground" lang={bridgeEnglishFirstPeek ? 'en' : undefined}>
+                                            {bridgeEnglishFirstPeek && bilingualCoaching ? bilingualCoaching.tip : distractorCoaching.tip}
                                         </p>
-                                        <p className="mt-1 text-sm font-medium leading-relaxed text-foreground">{distractorCoaching.tip}</p>
+                                        {bridgeEnglishFirstPeek && bilingualCoaching?.tipZh && (
+                                            <div className="mt-2">
+                                                <button
+                                                    type="button"
+                                                    data-testid="distractor-zh-peek"
+                                                    aria-expanded={showZhCoachingPeek}
+                                                    onClick={() => setShowZhCoachingPeek((previous) => !previous)}
+                                                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-secondary/50 px-3 py-1.5 text-xs font-bold text-foreground transition-colors hover:border-primary hover:bg-primary/10 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                                                >
+                                                    <Languages className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                                    <span>{showZhCoachingPeek ? '收起中文解释' : '查看中文解释'}</span>
+                                                </button>
+                                                {showZhCoachingPeek && (
+                                                    <p
+                                                        data-testid="distractor-coaching-zh"
+                                                        className="mt-2 rounded-lg border border-border/70 bg-secondary/35 px-3 py-2 text-sm leading-relaxed text-foreground"
+                                                    >
+                                                        {bilingualCoaching.tipZh}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        )}
                                     </div>
                                 )}
                                 <div className="rounded-xl border border-border/70 bg-background/70 p-3.5">

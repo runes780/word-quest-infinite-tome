@@ -34,7 +34,8 @@
     "simulate:cohort": "node --import ./scripts/lib/register-ts-loader.mjs ./scripts/simulate-cohort.mjs",
     "validate:pack": "node --import ./scripts/lib/register-ts-loader.mjs ./scripts/validate-pack.mjs",
     "audit:budgets": "node --import ./scripts/lib/register-ts-loader.mjs ./scripts/audit-budgets.mjs",
-    "test:e2e": "node ./node_modules/playwright/cli.js test"
+    "test:e2e": "node ./node_modules/playwright/cli.js test",
+    "test:e2e:smoke": "node ./node_modules/playwright/cli.js test tests/browser/cross-browser-smoke.spec.ts"
   },
   "dependencies": {
     "@fontsource/jetbrains-mono": "^5.2.8",

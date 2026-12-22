@@ -29,7 +29,7 @@ import { Route, ShieldCheck } from 'lucide-react';
 import { learningRunNodeDisplayCopy } from './LearningRunMap';
 import { isUnitPackSession } from '@/lib/data/unitPack';
 import { getActiveUnitPack } from '@/lib/data/learningRunAdapter';
-import { storybookPackChapterTitle } from './battle/battleInterfaceLogic';
+import { isBridgeTrackQuestion, storybookPackChapterTitle } from './battle/battleInterfaceLogic';
 
 export function BattleInterface() {
     const {
@@ -355,6 +355,7 @@ export function BattleInterface() {
                     strategyResult={strategyResult}
                     eliminatedOptions={eliminatedOptions}
                     hasStageCompanion={!showRpgChrome}
+                    englishFirstCoaching={isBridgeTrackQuestion(currentQuestion, activePack?.packId)}
                     onUseStrategy={handleUseStrategy}
                     onSpeakSentence={ttsEnabled ? handleSpeakSentence : undefined}
                     onToggleHint={toggleHint}

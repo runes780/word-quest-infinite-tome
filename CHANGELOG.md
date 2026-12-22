@@ -10,6 +10,12 @@ Zero new npm dependencies, zero Dexie schema bumps, zero AI requests, and zero r
 
 - **Illuminated `StorybookStage` for Unit Packs & Evidence Expeditions.** `src/components/battle/StorybookStage.tsx` replaces the legacy RPG `BattleScene` during zero-penalty Storybook Pack sessions and Evidence Expeditions, pairing live chapter inline-SVG art (fogged while thinking, warm-illuminated on solve) with Lumi and the active Misconception Gremlin.
 - **100% Bilingual Diagnostic Distractor Coaching Across All 6 Chapters (124 / 124 items).** Added 99 leak-free EN/ZH `distractorFeedback` entries across the 33 remaining items in Foundations Chapters 1–4 (`goldenUnitPack.ts`, `starterUnitPacks.ts`, `lanternMarketPack.ts`). `npm run validate:pack -- --builtin --strict` now passes with **0 hard failures and 0 advisory warnings**, and `MAX_ADVISORY_SIGN_OFF_CEILING` in `src/lib/data/budgetAudit.ts` is tightened from `33` to `0`.
+- **Bridge Track English-First Diagnostic Coaching Peek.** For lower-secondary Bridge Track chapters (Ch 5–6), Chinese-UI learners now see English diagnostic coaching first with a zero-penalty 44px `查看中文解释` peek toggle (`lookupBilingualDistractorFeedback`, `isBridgeTrackQuestion`, `BattleQuestionPanel.tsx`) that resets cleanly per question.
+- **Cross-Browser Smoke Spec & Opt-In WebKit/Firefox Projects.** Added `tests/browser/cross-browser-smoke.spec.ts` (`npm run test:e2e:smoke`) verifying zero React `#418` hydration mismatches, Bridge English-first coaching peek, and offline share-link playback without `speechSynthesis`, plus opt-in `PLAYWRIGHT_CROSS_BROWSER=1` WebKit/Firefox targets in `playwright.config.ts`.
+
+### Fixed
+
+- **Eliminated `/demo` Static-Prerender React Hydration Mismatch (`#418`).** `PlayableApp.tsx` now uses `useSyncExternalStore` to render the deterministic English loading shell on the server and initial hydration pass before switching to the browser's saved/detected language (`zh` or `en`), verified by SSR unit tests and real-browser console error assertions.
 
 ### Changed
 

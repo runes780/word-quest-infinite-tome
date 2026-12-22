@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { motion, MotionConfig } from 'framer-motion';
 import { BattleInterface } from '@/components/BattleInterface';
 import { InputSection } from '@/components/InputSection';
@@ -11,6 +11,10 @@ import { useGameStore } from '@/store/gameStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { LearningRunMap } from '@/components/LearningRunMap';
 
+const emptySubscribe = () => () => {};
+const clientHydratedSnapshot = () => true;
+const serverHydratedSnapshot = () => false;
+
 export function PlayableApp() {
   const {
     questions,
@@ -19,6 +23,13 @@ export function PlayableApp() {
     hydrateLearningRun
   } = useGameStore();
   const { language } = useSettingsStore();
+  // Match the statically prerendered English shell on the server and initial hydration pass
+  // (React #418 guard), then switch immediately to the browser's saved/detected language once mounted.
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    clientHydratedSnapshot,
+    serverHydratedSnapshot
+  );
 
   // Scroll to the top when the screen changes (home desk <-> a session, or a different session),
   // but NOT when the session queue merely grows: an immediate repair or a Twin Verification Check is
@@ -47,8 +58,10 @@ export function PlayableApp() {
     document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
   }, [language]);
 
-  const inActiveSession = questions.length > 0;
-  const isZh = language === 'zh';
+  const effectiveLanguage = isHydrated ? language : 'en';
+  const inActiveSession = isHydrated && questions.length > 0;
+  const isZh = effectiveLanguage === 'zh';
+  const readyToRenderWorkspace = isHydrated && learningRunHydrated;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -57,9 +70,13 @@ export function PlayableApp() {
       <div className="pointer-events-none absolute inset-0 bg-[url('/grid.svg')] bg-center opacity-50 [mask-image:linear-gradient(180deg,white,rgba(255,255,255,0))]" />
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-primary/5 via-transparent to-amber-500/5" />
 
-      <SettingsModal />
-      <MistakeNotebook />
-      <ParentDashboard />
+      {isHydrated && (
+        <>
+          <SettingsModal />
+          <MistakeNotebook />
+          <ParentDashboard />
+        </>
+      )}
 
       <div className="relative z-10 container mx-auto px-4 py-6 sm:py-8 min-h-screen flex flex-col">
         <header
@@ -93,7 +110,7 @@ export function PlayableApp() {
         </header>
 
         <div className="flex-1 flex flex-col justify-center">
-          {!learningRunHydrated ? (
+          {!readyToRenderWorkspace ? (
             <div className="mx-auto rounded-2xl border border-border/60 bg-card/70 px-5 py-4 text-sm font-semibold text-muted-foreground">
               {isZh ? '正在读取本地学习状态…' : 'Loading local learning state…'}
             </div>
