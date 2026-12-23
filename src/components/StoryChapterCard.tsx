@@ -414,7 +414,7 @@ export function StoryChapterCard({ progress, language, t, ttsEnabled = true }: S
 
             <p className={cn('mt-3 text-xs font-semibold leading-relaxed', SECONDARY_TEXT)}>{note}</p>
 
-            <MyStoryPageCard progress={progress} language={language} />
+            <MyStoryPageCard progress={progress} language={language} ttsEnabled={ttsEnabled} />
         </section>
     );
 }

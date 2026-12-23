@@ -2,13 +2,15 @@ import type { LearningEvent } from '@/db/db';
 import { STARTER_UNIT_PACKS, type StarterPackMeta } from './starterUnitPacks';
 import { getStoryChapterForPack, type StorySceneId } from './storyChapter';
 import type { MemoryEchoLaunch } from './retentionProbeResolver';
+import type { MyStoryPageEntry } from './tomeMyPages';
+import { deriveTomeLibraryProgress, type TomeLibraryProgress } from './tomeLibraryProgress';
 
 /**
- * Living Tome Continuity Engine · V6.1.
+ * Living Tome Continuity Engine · V6.1 + V6.4.
  *
- * Pure derivation over local learning events and due Memory Echoes that gives the learner
- * ONE calm, Duolingo-clear primary next step narrated by Lumi — without jargon, without
- * streak guilt, and without touching mastery or AI boundaries.
+ * Pure derivation over local learning events, due Memory Echoes, and local Page 6 entries
+ * that gives the learner ONE calm, Duolingo-clear primary next step narrated by Lumi —
+ * without jargon, without streak guilt, and without touching mastery or AI boundaries.
  */
 
 export type TomeContinuationKind = 'memory-echo' | 'story-chapter';
@@ -21,6 +23,8 @@ export interface TomeContinuationSuggestion {
     chaptersStartedCount: number;
     /** Total built-in chapters on the ladder (6). */
     totalChapters: number;
+    /** Whole-book illumination snapshot (0..30 story pages + 0..6 personal Page 6 endings). */
+    libraryProgress: TomeLibraryProgress;
     /** Warm, jargon-free Lumi greeting in both languages. */
     lumiLine: {
         en: string;
@@ -35,35 +39,6 @@ export interface TomeContinuationSuggestion {
     memoryEcho?: MemoryEchoLaunch;
 }
 
-/** Collects contextIds (with itemFamilyId fallback) the learner has answered on this seat. */
-function answeredEvidenceKeys(events: readonly LearningEvent[]): { contexts: Set<string>; families: Set<string> } {
-    const contexts = new Set<string>();
-    const families = new Set<string>();
-    for (const event of events) {
-        if (event.eventType !== 'answer') continue;
-        if (event.contextId) contexts.add(event.contextId);
-        if (event.itemFamilyId) families.add(event.itemFamilyId);
-    }
-    return { contexts, families };
-}
-
-/** How many distinct practice items/families of a chapter the learner has already touched. */
-function chapterTouchedFamilyCount(
-    meta: StarterPackMeta,
-    touched: { contexts: ReadonlySet<string>; families: ReadonlySet<string> }
-): number {
-    const matchedFamilies = new Set<string>();
-    for (const item of meta.pack.items) {
-        if (item.assessmentRole !== 'practice') continue;
-        if (touched.contexts.size > 0) {
-            if (touched.contexts.has(item.contextId)) matchedFamilies.add(item.itemFamilyId);
-        } else if (touched.families.has(item.itemFamilyId)) {
-            matchedFamilies.add(item.itemFamilyId);
-        }
-    }
-    return matchedFamilies.size;
-}
-
 function coverSceneFor(meta: StarterPackMeta): StorySceneId {
     const chapter = getStoryChapterForPack(meta.pack.packId);
     return chapter?.pages[0]?.sceneId ?? 'clock-gate';
@@ -72,27 +47,23 @@ function coverSceneFor(meta: StarterPackMeta): StorySceneId {
 /**
  * Picks the single calm next story step for this seat:
  *  1. If a 24h / 7d Memory Echo is due, invite the learner back to lift the returning mist.
- *  2. Otherwise, pick the first chapter on the 6-chapter ladder that still has unvisited
- *     story families (or Chapter 1 for a brand-new desk, or revisit Chapter 1 once all 6
- *     chapters have been explored).
+ *  2. On a fresh desk, welcome the learner into Chapter 1 cleanly.
+ *  3. Otherwise, pick the earliest chapter on the 6-chapter ladder that still has unvisited
+ *     story families (< 3 touched).
+ *  4. Once all 6 chapters have been explored, gently invite an adaptive revisit of the chapter
+ *     that still has unresolved mist (`needsGentleRevisit`), or the chapter visited longest ago.
  */
 export function buildTomeContinuation(input: {
     events: readonly LearningEvent[];
     memoryEcho: MemoryEchoLaunch | null;
+    myPages?: Readonly<Record<string, MyStoryPageEntry>> | null;
 }): TomeContinuationSuggestion {
-    const touched = answeredEvidenceKeys(input.events);
-    const totalChapters = STARTER_UNIT_PACKS.length;
-    const chapterCounts = STARTER_UNIT_PACKS.map((meta) => ({
-        meta,
-        touched: chapterTouchedFamilyCount(meta, touched),
-        totalPracticeFamilies: new Set(
-            meta.pack.items
-                .filter((item) => item.assessmentRole === 'practice')
-                .map((item) => item.itemFamilyId)
-        ).size
-    }));
-
-    const chaptersStartedCount = chapterCounts.filter((entry) => entry.touched > 0).length;
+    const libraryProgress = deriveTomeLibraryProgress({
+        events: input.events,
+        myPages: input.myPages
+    });
+    const totalChapters = libraryProgress.totalChapters;
+    const chaptersStartedCount = libraryProgress.chaptersStarted;
 
     if (input.memoryEcho && Array.isArray(input.memoryEcho.monsters) && input.memoryEcho.monsters.length > 0) {
         const echoCount = input.memoryEcho.monsters.length;
@@ -109,6 +80,7 @@ export function buildTomeContinuation(input: {
             sceneId: coverSceneFor(firstChapter),
             chaptersStartedCount,
             totalChapters,
+            libraryProgress,
             memoryEcho: input.memoryEcho,
             lumiLine: {
                 en: `A gentle mist drifted back over ${echoCount} ${echoCount === 1 ? 'page' : 'pages'} in ${firstChapter.shortTitle}. Ready to make ${echoCount === 1 ? 'it' : 'them'} glow again?`,
@@ -130,6 +102,7 @@ export function buildTomeContinuation(input: {
             sceneId: coverSceneFor(first),
             chaptersStartedCount: 0,
             totalChapters,
+            libraryProgress,
             lumiLine: {
                 en: `Welcome to the Infinite Tome. Open Chapter 1 — ${first.shortTitle} — and help Mia lift the mist page by page.`,
                 zh: `欢迎翻开无限典籍。从第一章《${first.shortTitleZh}》开始，和米娅一起一页页驱散迷雾吧。`
@@ -142,10 +115,42 @@ export function buildTomeContinuation(input: {
     }
 
     // Returning learner: continue the earliest chapter that still has fresh story families to explore.
-    const nextUnfinished = chapterCounts.find((entry) => entry.touched < Math.min(3, entry.totalPracticeFamilies))
-        ?? chapterCounts[chapterCounts.length - 1];
-    const target = nextUnfinished.meta;
-    const isInProgress = nextUnfinished.touched > 0;
+    const nextUnfinished = libraryProgress.chapters.find(
+        (entry) => entry.touchedFamilies < Math.min(3, entry.totalPracticeFamilies)
+    );
+
+    if (nextUnfinished) {
+        const target = nextUnfinished.meta;
+        const isInProgress = nextUnfinished.touchedFamilies > 0;
+        return {
+            kind: 'story-chapter',
+            chapter: target,
+            sceneId: coverSceneFor(target),
+            chaptersStartedCount,
+            totalChapters,
+            libraryProgress,
+            lumiLine: {
+                en: isInProgress
+                    ? `Welcome back! More pages in ${target.shortTitle} are waiting for your lantern light.`
+                    : `You explored ${chaptersStartedCount} of ${totalChapters} chapters. Ready to open ${target.badge} · ${target.shortTitle}?`,
+                zh: isInProgress
+                    ? `欢迎回来！《${target.shortTitleZh}》里还有几页正等着你点亮灯笼。`
+                    : `你已经探索了 ${chaptersStartedCount}/${totalChapters} 章。准备好翻开${target.badgeZh}《${target.shortTitleZh}》了吗？`
+            },
+            ctaLabel: {
+                en: isInProgress ? `Continue ${target.badge}` : `Open ${target.badge}`,
+                zh: isInProgress ? `继续${target.badgeZh}` : `翻开${target.badgeZh}`
+            }
+        };
+    }
+
+    // All 6 chapters explored: gently invite an adaptive revisit (unresolved mist first, else oldest visit).
+    const revisitCandidate =
+        libraryProgress.chapters.find((entry) => entry.needsGentleRevisit) ??
+        [...libraryProgress.chapters].sort(
+            (a, b) => (a.lastVisitedAt ?? 0) - (b.lastVisitedAt ?? 0)
+        )[0];
+    const target = revisitCandidate.meta;
 
     return {
         kind: 'story-chapter',
@@ -153,17 +158,18 @@ export function buildTomeContinuation(input: {
         sceneId: coverSceneFor(target),
         chaptersStartedCount,
         totalChapters,
+        libraryProgress,
         lumiLine: {
-            en: isInProgress
-                ? `Welcome back! More pages in ${target.shortTitle} are waiting for your lantern light.`
-                : `You explored ${chaptersStartedCount} of ${totalChapters} chapters. Ready to open ${target.badge} · ${target.shortTitle}?`,
-            zh: isInProgress
-                ? `欢迎回来！《${target.shortTitleZh}》里还有几页正等着你点亮灯笼。`
-                : `你已经探索了 ${chaptersStartedCount}/${totalChapters} 章。准备好翻开${target.badgeZh}《${target.shortTitleZh}》了吗？`
+            en: revisitCandidate.needsGentleRevisit
+                ? `All ${totalChapters} chapters are glowing! Want a calm revisit to ${target.shortTitle} to polish its trickier pages?`
+                : `All ${totalChapters} chapters are open in your tome! Revisit ${target.shortTitle} anytime for a fresh adaptive reading.`,
+            zh: revisitCandidate.needsGentleRevisit
+                ? `全部 ${totalChapters} 章都已点亮！要不要轻松重访《${target.shortTitleZh}》，把还有点薄雾的书页擦亮？`
+                : `全部 ${totalChapters} 章都已经在你的典籍里展开啦！随时可以重访《${target.shortTitleZh}》，体验自适应重读。`
         },
         ctaLabel: {
-            en: isInProgress ? `Continue ${target.badge}` : `Open ${target.badge}`,
-            zh: isInProgress ? `继续${target.badgeZh}` : `翻开${target.badgeZh}`
+            en: `Revisit ${target.badge}`,
+            zh: `重访${target.badgeZh}`
         }
     };
 }

@@ -1,9 +1,10 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { BookOpen, PlayCircle } from 'lucide-react';
+import { BookOpen, Feather, PlayCircle } from 'lucide-react';
 import { CURRICULUM_TRACK_LABELS, STARTER_UNIT_PACKS, type CurriculumTrack, type StarterPackMeta } from '@/lib/data/starterUnitPacks';
 import { getStoryChapterForPack } from '@/lib/data/storyChapter';
+import type { TomeLibraryProgress } from '@/lib/data/tomeLibraryProgress';
 import { StorySceneIllustration } from '@/components/story/StorySceneArt';
 import type { ReviewedUnitPack } from '@/lib/data/unitPack';
 import type { translations } from '@/lib/translations';
@@ -13,6 +14,8 @@ interface StorybookShelfProps {
     language: 'en' | 'zh';
     /** Launches the chapter's pack as a local session; the owner decides how (never an AI request). */
     onLaunch: (pack: ReviewedUnitPack) => void;
+    /** Optional whole-book illumination progress so covers awaken as the learner restores pages. */
+    libraryProgress?: TomeLibraryProgress | null;
 }
 
 /** Which chapters the shelf lists right now: every later chapter, or one curriculum track. */
@@ -68,7 +71,7 @@ export function storybookShelfChaptersFor(filter: StorybookShelfTrackFilter): re
  * viewport (one card per row on a phone, two columns from `sm`), and no animation, so nothing needs a
  * reduced-motion branch. The filter buttons are >= 44px too, sit in one labelled group, and wrap.
  */
-export function StorybookShelf({ t, language, onLaunch }: StorybookShelfProps) {
+export function StorybookShelf({ t, language, onLaunch, libraryProgress = null }: StorybookShelfProps) {
     const headingId = useId();
     const [filter, setFilter] = useState<StorybookShelfTrackFilter>('all');
     const isZh = language === 'zh';
@@ -120,6 +123,8 @@ export function StorybookShelf({ t, language, onLaunch }: StorybookShelfProps) {
                     const trackLabel = isZh ? CURRICULUM_TRACK_LABELS[meta.track].zh : CURRICULUM_TRACK_LABELS[meta.track].en;
                     const chapterArt = getStoryChapterForPack(meta.pack.packId);
                     const coverSceneId = chapterArt?.pages[0]?.sceneId;
+                    const chapterState = libraryProgress?.byPackId[meta.pack.packId] ?? null;
+                    const coverIlluminated = chapterState ? chapterState.started : true;
                     return (
                         <li key={meta.pack.packId} className="min-w-0" data-track={meta.track}>
                             <button
@@ -133,7 +138,7 @@ export function StorybookShelf({ t, language, onLaunch }: StorybookShelfProps) {
                                     <div className="w-full">
                                         <StorySceneIllustration
                                             sceneId={coverSceneId}
-                                            restored
+                                            restored={coverIlluminated}
                                             testId={`shelf-cover-${meta.pack.packId}`}
                                         />
                                     </div>
@@ -154,6 +159,29 @@ export function StorybookShelf({ t, language, onLaunch }: StorybookShelfProps) {
                                     >
                                         {trackLabel}
                                     </span>
+                                    {chapterState && (
+                                        <span
+                                            data-testid={`shelf-progress-${meta.pack.packId}`}
+                                            className={`rounded-full border px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                                                chapterState.litPages > 0
+                                                    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
+                                                    : 'border-border bg-card text-secondary-foreground'
+                                            }`}
+                                        >
+                                            {chapterState.litPages > 0
+                                                ? (isZh ? `${chapterState.litPages}/${chapterState.totalPages} 页已亮` : `${chapterState.litPages}/${chapterState.totalPages} lit`)
+                                                : (isZh ? '等待翻开' : 'Ready')}
+                                        </span>
+                                    )}
+                                    {chapterState?.hasMyPage && (
+                                        <span
+                                            data-testid={`shelf-mypage-${meta.pack.packId}`}
+                                            className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-200"
+                                        >
+                                            <Feather className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                            {isZh ? '第 6 页' : 'Page 6'}
+                                        </span>
+                                    )}
                                 </span>
                                 <span
                                     lang={isZh ? 'zh-CN' : 'en'}

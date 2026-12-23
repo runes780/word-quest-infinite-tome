@@ -61,6 +61,8 @@ test.describe('Cross-browser smoke · Hydration, Bridge English-first coaching &
         await expect(page.getByRole('heading', { level: 1 })).toContainText('无限典籍');
         await expect(page.getByTestId('continue-tome-card')).toBeVisible();
         await expect(page.getByTestId('continue-tome-cover')).toBeVisible();
+        await expect(page.getByTestId('continue-tome-book-progress')).toContainText('0/30');
+        await expect(page.getByTestId('shelf-progress-starter-moonlit-observatory')).toContainText('等待翻开');
         await expect(page.getByTestId('app-footer')).toContainText('本地优先');
         await expectNoHorizontalOverflow(page);
         await expectNoSeriousAxeViolations(page, '/demo hydrated in Chinese');

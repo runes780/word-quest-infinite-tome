@@ -22,7 +22,8 @@ import { DailyChallenge } from './DailyChallenge';
 import { SRSDashboard } from './SRSDashboard';
 import { FSRSCard, db, getPlayerProfile, type LearningEvent, type ObjectiveMasteryRecord } from '@/db/db';
 import { normalizeMissionMonsters } from '@/lib/data/missionSanitizer';
-import { parseUnitPackJson, selectSessionItems, unitPackToMonsters, type ReviewedUnitPack } from '@/lib/data/unitPack';
+import { parseUnitPackJson, unitPackToMonsters, type ReviewedUnitPack } from '@/lib/data/unitPack';
+import { selectAdaptiveSessionItems } from '@/lib/data/adaptiveSessionPlanner';
 import { setActiveUnitPack } from '@/lib/data/learningRunAdapter';
 import { GOLDEN_UNIT_PACK } from '@/lib/data/goldenUnitPack';
 import { deriveStoryCodex, type StoryCodexSummary } from '@/lib/data/storyCodex';
@@ -36,6 +37,7 @@ import { buildDailyFlameStatus, DailyFlameStatus } from '@/lib/data/dailyFlame';
 import type { LearningObjectiveId } from '@/lib/data/learningObjectives';
 import { buildMemoryEchoLaunch, type MemoryEchoLaunch } from '@/lib/data/retentionProbeResolver';
 import { buildTomeContinuation } from '@/lib/data/tomeContinuity';
+import { listAllMyStoryPages, type MyStoryPageEntry } from '@/lib/data/tomeMyPages';
 import { DailyFlameCard } from './DailyFlameCard';
 import type { AIProvider } from '@/lib/ai/modelOptions';
 import { analyzeLocalMaterial, planLocalQuest } from '@/lib/data/localMaterialPlanner';
@@ -79,6 +81,7 @@ export function InputSection() {
     // (or local evidence could not be read, which must never take the desk down with it).
     const [memoryEcho, setMemoryEcho] = useState<MemoryEchoLaunch | null>(null);
     const [deskEvents, setDeskEvents] = useState<LearningEvent[]>([]);
+    const [myPages, setMyPages] = useState<Record<string, MyStoryPageEntry>>({});
     const { startGame, startLearningRun } = useGameStore();
     const { apiKey, apiProvider, model, setSettingsOpen, language, learnerFocusMode, setLearnerFocusMode } = useSettingsStore();
     const t = translations[language];
@@ -97,6 +100,7 @@ export function InputSection() {
     // packs: no AI provider, no network, and no write. A failing read (fresh profile, private mode,
     // a closed database) simply leaves the card hidden instead of crashing the desk.
     const refreshMemoryEcho = useCallback(async () => {
+        setMyPages(listAllMyStoryPages());
         let events: LearningEvent[] = [];
         try {
             events = await db.learningEvents.toArray();
@@ -112,8 +116,8 @@ export function InputSection() {
     }, []);
 
     const tomeContinuation = useMemo(
-        () => buildTomeContinuation({ events: deskEvents, memoryEcho }),
-        [deskEvents, memoryEcho]
+        () => buildTomeContinuation({ events: deskEvents, memoryEcho, myPages }),
+        [deskEvents, memoryEcho, myPages]
     );
 
     const refreshPracticePlan = useCallback(async () => {
@@ -276,13 +280,15 @@ export function InputSection() {
 
     // A student session draws practice items only; probes and transfer items are
     // reserved for scheduled measurement and never surface in a free session.
+    // First visit honors the author's narrative order; returning visits adapt to local
+    // memory traces (unseen -> unresolved misses -> forgetting decay + ZPD interleaving).
     const startSessionFromPack = useCallback((pack: ReviewedUnitPack) => {
-        // One item per content family and as many different mechanics as possible: a second
-        // exposure of the same target in one sitting is supported practice, not new evidence.
-        const practice = selectSessionItems(
-            pack.items.filter((item) => item.assessmentRole === 'practice'),
-            MAX_PACK_SESSION_ITEMS
-        );
+        const plan = selectAdaptiveSessionItems({
+            items: pack.items,
+            limit: MAX_PACK_SESSION_ITEMS,
+            events: deskEvents
+        });
+        const practice = plan.items;
         if (practice.length === 0) {
             setPackError(t.input.packImportInvalid.replace('{reason}', 'practice'));
             return;
@@ -296,7 +302,7 @@ export function InputSection() {
         );
         setPackError('');
         setPackNotice(t.input.packImported.replace('{title}', pack.title).replace('{count}', String(practice.length)));
-    }, [startGame, t]);
+    }, [deskEvents, startGame, t]);
 
     const handleImportPackFile = useCallback(async (file: File) => {
         setPackError('');
@@ -537,6 +543,7 @@ export function InputSection() {
                     packNotice={packNotice}
                     packError={packError}
                     sharedPack={sharedPack}
+                    libraryProgress={tomeContinuation.libraryProgress}
                 />
 
                 {/* Kid Focus Mode swaps the whole studio card for a calm Lumi greeting; both are presentation only. */}

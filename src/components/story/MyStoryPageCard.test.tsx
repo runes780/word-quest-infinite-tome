@@ -1,10 +1,18 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MyStoryPageCard } from './MyStoryPageCard';
 import { GOLDEN_STORY_CHAPTER, deriveStoryChapterProgress } from '@/lib/data/storyChapter';
+import { speakText } from '@/lib/tts';
 
-describe('MyStoryPageCard (Living Tome V6.3)', () => {
+jest.mock('@/lib/tts', () => ({
+    speakText: jest.fn()
+}));
+
+const speakTextMock = speakText as jest.MockedFunction<typeof speakText>;
+
+describe('MyStoryPageCard (Living Tome V6.3 + V6.4)', () => {
     beforeEach(() => {
         localStorage.clear();
+        speakTextMock.mockReset();
     });
 
     test('stays hidden when zero pages are restored', () => {
@@ -13,9 +21,9 @@ describe('MyStoryPageCard (Living Tome V6.3)', () => {
         expect(screen.queryByTestId('my-story-page-card')).not.toBeInTheDocument();
     });
 
-    test('inserts Word Sparks, blocks personal contact info, and inscribes a private local Page 6', () => {
+    test('inserts Word Sparks, blocks personal contact info, inscribes Page 6, reflects woven sparks, and reads aloud when ttsEnabled', () => {
         const progress = deriveStoryChapterProgress(GOLDEN_STORY_CHAPTER, { restoredCount: 2 });
-        render(<MyStoryPageCard progress={progress} language="en" />);
+        render(<MyStoryPageCard progress={progress} language="en" ttsEnabled />);
 
         const card = screen.getByTestId('my-story-page-card');
         expect(card).toHaveAttribute('data-export-private', 'true');
@@ -32,14 +40,29 @@ describe('MyStoryPageCard (Living Tome V6.3)', () => {
         expect(screen.getByTestId('my-page-error')).toHaveTextContent(/e-mail addresses/i);
         expect(screen.queryByTestId('my-page-inscribed')).not.toBeInTheDocument();
 
-        // Saves a real English story sentence locally.
-        fireEvent.change(textarea, { target: { value: 'Mia walks into the glowing lantern hall with a smile.' } });
+        // Saves a real English story sentence locally, celebrates woven Word Sparks, and supports self-voice Read-Aloud.
+        fireEvent.change(textarea, { target: { value: 'Every morning Mia walks into the glowing lantern hall.' } });
         fireEvent.click(screen.getByTestId('my-page-save'));
-        expect(screen.getByTestId('my-page-inscribed')).toHaveTextContent('Mia walks into the glowing lantern hall with a smile.');
+        expect(screen.getByTestId('my-page-inscribed')).toHaveTextContent('Every morning Mia walks into the glowing lantern hall.');
+        expect(screen.getByTestId('my-page-sparks-woven')).toHaveTextContent(/2 chapter Word Sparks woven in/i);
+
+        fireEvent.click(screen.getByTestId('my-page-listen'));
+        expect(speakTextMock).toHaveBeenCalledWith('Every morning Mia walks into the glowing lantern hall.', 'en-US');
 
         // Clear removes the inscribed page cleanly.
         fireEvent.click(screen.getByTestId('my-page-clear'));
         expect(screen.queryByTestId('my-page-inscribed')).not.toBeInTheDocument();
         expect(screen.getByTestId('my-page-toggle')).toBeInTheDocument();
+    });
+
+    test('hides self-voice Read-Aloud when ttsEnabled is false', () => {
+        const progress = deriveStoryChapterProgress(GOLDEN_STORY_CHAPTER, { restoredCount: 2 });
+        render(<MyStoryPageCard progress={progress} language="en" ttsEnabled={false} />);
+        fireEvent.click(screen.getByTestId('my-page-toggle'));
+        fireEvent.change(screen.getByTestId('my-page-textarea'), {
+            target: { value: 'Mia walks softly across the brass bridge.' }
+        });
+        fireEvent.click(screen.getByTestId('my-page-save'));
+        expect(screen.queryByTestId('my-page-listen')).not.toBeInTheDocument();
     });
 });

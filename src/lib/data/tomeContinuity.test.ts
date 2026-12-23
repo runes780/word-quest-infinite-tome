@@ -73,4 +73,35 @@ describe('buildTomeContinuation (Living Tome V6.1)', () => {
         expect(suggestion.ctaLabel.zh).toBe('驱散薄雾（1 页）');
         expect(suggestion.lumiLine.en).toContain('gentle mist');
     });
+
+    test('once all 6 chapters are explored, invites a calm adaptive revisit of the chapter with unresolved mist or oldest visit', () => {
+        const events: LearningEvent[] = [];
+        STARTER_UNIT_PACKS.forEach((meta, chapterIdx) => {
+            const practice = meta.pack.items.filter((item) => item.assessmentRole === 'practice');
+            const distinctFamilies = Array.from(new Set(practice.map((item) => item.itemFamilyId))).slice(0, 3);
+            distinctFamilies.forEach((familyId, idx) => {
+                const item = practice.find((candidate) => candidate.itemFamilyId === familyId)!;
+                events.push({
+                    timestamp: Date.UTC(2026, 11, 10 + chapterIdx, idx),
+                    eventType: 'answer',
+                    source: 'battle',
+                    // Chapter 3 has an unresolved wrong answer; others are clean independent successes.
+                    result: chapterIdx === 2 && idx === 0 ? 'wrong' : 'correct',
+                    evidenceStrength: chapterIdx === 2 && idx === 0 ? 'supported' : 'independent',
+                    skillTag: item.skillTag,
+                    learningObjectiveId: item.learningObjectiveId,
+                    itemFamilyId: item.itemFamilyId,
+                    contextId: item.contextId
+                });
+            });
+        });
+
+        const suggestion = buildTomeContinuation({ events, memoryEcho: null });
+        expect(suggestion.kind).toBe('story-chapter');
+        expect(suggestion.chaptersStartedCount).toBe(6);
+        expect(suggestion.chapter.chapterNumber).toBe(3);
+        expect(suggestion.ctaLabel.en).toBe('Revisit Chapter 3');
+        expect(suggestion.ctaLabel.zh).toBe('重访第 3 章');
+        expect(suggestion.libraryProgress.totalStoryPages).toBe(30);
+    });
 });

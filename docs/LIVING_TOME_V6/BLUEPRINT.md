@@ -51,8 +51,19 @@ Four philosophical commitments guide V6:
 - Add pure seat-isolated local storage module `src/lib/data/tomeMyPages.ts` (key `'word-quest-tome-my-pages'` registered in `LEARNER_SCOPED_STORAGE_KEYS`, cleared on "Clear This Seat", never exported, never scored, never sent to AI, bounded length + PII refusal guard).
 - Add `MyStoryPageCard.tsx` inside `StoryChapterCard.tsx` (below the 5-page reader, preserving the 5-tab `role="tablist"` contract): offers clickable **Word Sparks** from the chapter's restored pages and lets the child inscribe 1–2 English sentences into their own personal Page 6 inside the tome (`data-export-private`).
 
-### Stage V6.4 — Human Reality Check (External Gate, Never Replaced by Automation)
-- Freeze feature volume after V6.1–V6.3 and observe 3–5 teachers and 5–10 children (with guardian consent) on real tablets/phones for 10 minutes without coaching:
+### Stage V6.4 — Adaptive Living Session Planner & Whole-Book Cohesion (Philosophy + Algorithm)
+- **Adaptive Living Session Planner (`src/lib/data/adaptiveSessionPlanner.ts`)**:
+  - **First-Visit Narrative Fidelity**: Brand-new visits to a chapter preserve the author's curated `selectSessionItems` Page 1 → 5 story order.
+  - **Returning-Learner Adaptive Prioritization** (ACT-R / FSRS / Birdbrain-inspired, pure local, zero AI): Scores each practice family transparently by **unseen status (+120)**, **unresolved miss (+95)**, **scaffolded/hinted-only recovery (+70)**, and an inspectable **forgetting half-life curve** (`12h -> 36h -> 7d` scaling with consecutive independent successes: `-40` recent cooldown to `+65` overdue), while preserving multi-modal mechanic balance (`Spot & Fix`, `Evidence Highlight`, `Sentence Builder`, `Listen First`).
+  - **ZPD Emotional & Cognitive Arc (`orderSessionForZpdFlow`)**: Opens returning sessions with an approachable warm-up item for behavioral momentum (never cold-starting on a hard error) and greedily interleaves `learningObjectiveId`s (Rohrer & Taylor, 2007) to force discriminative retrieval rather than massed pattern-copying.
+  - **Measurement-Hygiene Invariant**: Strictly consumes `assessmentRole === 'practice'` items only; `delayed-probe` and `transfer` pools remain untouched.
+- **Whole-Book Library Illumination (`src/lib/data/tomeLibraryProgress.ts` + `tomeContinuity.ts` + `StorybookShelf.tsx` + `ContinueTomeCard.tsx`)**:
+  - Unifies all 6 built-in chapters into a 30-page book model (`totalLitPages / 30` + `authoredMyPagesCount / 6`): unopened covers sit in gentle twilight mist (`restored={false}`), opened chapters glow warmly (`restored={true}`), each card displays shame-free illumination progress (`X/5 lit`) and a `Page 6` feather badge, and Lumi recommends adaptive revisits once all 6 chapters have been explored.
+- **Constructivist Self-Voice Read-Aloud & Word Spark Reflection (`MyStoryPageCard.tsx` + `tomeMyPages.ts`)**:
+  - Respecting `ttsEnabled`, learners can tap **"Listen to my page / 听我写的这一页"** to hear the storybook narrate their own Page 6 English ending aloud, paired with an ungraded celebratory badge counting chapter Word Sparks woven into their writing.
+
+### Stage V6.5 — Human Reality Check (External Gate, Never Replaced by Automation)
+- Freeze feature volume after V6.1–V6.4 and observe 3–5 teachers and 5–10 children (with guardian consent) on real tablets/phones for 10 minutes without coaching:
   1. Do they know where to tap within 10 seconds?
-  2. Does unveiling a story page and writing Page 6 spark genuine curiosity?
+  2. Does unveiling a story page, hearing their own Page 6 read aloud, and watching covers illuminate spark genuine curiosity?
   3. Do they return 48 hours later without streak pressure?

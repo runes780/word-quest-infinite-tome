@@ -1,6 +1,6 @@
 'use client';
 
-import { BookOpen, Sparkles } from 'lucide-react';
+import { BookOpen, Feather, Sparkles } from 'lucide-react';
 import { StorySceneIllustration } from '@/components/story/StorySceneArt';
 import type { TomeContinuationSuggestion } from '@/lib/data/tomeContinuity';
 import type { ReviewedUnitPack } from '@/lib/data/unitPack';
@@ -65,11 +65,27 @@ export function ContinueTomeCard({
                                 ? (isZh ? '书页微光回响' : 'Returning Mist')
                                 : chapterBadge}
                         </span>
-                        <span className="text-xs font-semibold text-muted-foreground">
+                        <span
+                            data-testid="continue-tome-book-progress"
+                            className="text-xs font-semibold text-secondary-foreground"
+                        >
                             {isZh
-                                ? `已探索 ${suggestion.chaptersStartedCount}/${suggestion.totalChapters} 章`
-                                : `${suggestion.chaptersStartedCount} of ${suggestion.totalChapters} chapters explored`}
+                                ? `全书已点亮 ${suggestion.libraryProgress.totalLitPages}/${suggestion.libraryProgress.totalStoryPages} 页`
+                                : `${suggestion.libraryProgress.totalLitPages}/${suggestion.libraryProgress.totalStoryPages} pages lit`}
                         </span>
+                        {suggestion.libraryProgress.authoredMyPagesCount > 0 && (
+                            <span
+                                data-testid="continue-tome-my-pages"
+                                className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-200"
+                            >
+                                <Feather className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                <span>
+                                    {isZh
+                                        ? `已写 ${suggestion.libraryProgress.authoredMyPagesCount} 页续写`
+                                        : `${suggestion.libraryProgress.authoredMyPagesCount} personal ${suggestion.libraryProgress.authoredMyPagesCount === 1 ? 'page' : 'pages'}`}
+                                </span>
+                            </span>
+                        )}
                     </div>
 
                     <h2 className="font-display text-xl font-bold leading-snug text-foreground">

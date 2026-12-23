@@ -11,6 +11,7 @@ import type { RefObject } from 'react';
 import { BookMarked, FileUp, Package } from 'lucide-react';
 import type { translations } from '@/lib/translations';
 import { GOLDEN_UNIT_PACK } from '@/lib/data/goldenUnitPack';
+import type { TomeLibraryProgress } from '@/lib/data/tomeLibraryProgress';
 import type { ReviewedUnitPack } from '@/lib/data/unitPack';
 import { StorybookShelf } from '../StorybookShelf';
 
@@ -25,6 +26,8 @@ interface PackShortcutsSectionProps {
     packError: string;
     /** A pack that arrived through a `#wqpack=` share link (V4 / R02); offers it as a one-tap play shortcut. */
     sharedPack?: ReviewedUnitPack | null;
+    /** Whole-book illumination state for the illustrated bookshelf (Living Tome V6.4). */
+    libraryProgress?: TomeLibraryProgress | null;
 }
 
 export function PackShortcutsSection({
@@ -36,7 +39,8 @@ export function PackShortcutsSection({
     onOpenCodex,
     packNotice,
     packError,
-    sharedPack = null
+    sharedPack = null,
+    libraryProgress = null
 }: PackShortcutsSectionProps) {
     return (
         <section
@@ -90,7 +94,7 @@ export function PackShortcutsSection({
             </div>
             {/* P11: the later built-in chapters launch through the same zero-AI path as the Golden button above,
                 so the shelf lives in this section and therefore stays on the desk in Kid Focus Mode too. */}
-            <StorybookShelf t={t} language={language} onLaunch={onLaunchPack} />
+            <StorybookShelf t={t} language={language} onLaunch={onLaunchPack} libraryProgress={libraryProgress} />
             {/* V4 / R02: a pack that arrived through a share link is not on the shelf, so it gets its own
                 one-tap play button right where the learner reads that it loaded. */}
             {sharedPack && (

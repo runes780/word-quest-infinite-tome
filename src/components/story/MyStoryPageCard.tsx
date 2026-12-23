@@ -1,12 +1,14 @@
 'use client';
 
 import { useId, useMemo, useState } from 'react';
-import { Feather, Pencil, Sparkles, Trash2 } from 'lucide-react';
+import { Feather, Pencil, Sparkles, Trash2, Volume2 } from 'lucide-react';
 import type { StoryChapterProgress } from '@/lib/data/storyChapter';
+import { speakText } from '@/lib/tts';
 import {
     MAX_MY_PAGE_CHARS,
     clearMyStoryPage,
     collectChapterWordSparks,
+    countWovenWordSparks,
     loadMyStoryPage,
     saveMyStoryPage,
     type MyStoryPageEntry
@@ -15,6 +17,8 @@ import {
 interface MyStoryPageCardProps {
     progress: StoryChapterProgress;
     language: 'en' | 'zh';
+    /** Honours the Narration (TTS) setting for self-voice read-aloud. Defaults to `false`. */
+    ttsEnabled?: boolean;
 }
 
 /**
@@ -24,7 +28,7 @@ interface MyStoryPageCardProps {
  * and invites the learner to write 1–2 sentences of their own English ending using Word Sparks
  * from the chapter. Purely private (`data-export-private`), seat-isolated, ungraded, zero AI.
  */
-export function MyStoryPageCard({ progress, language }: MyStoryPageCardProps) {
+export function MyStoryPageCard({ progress, language, ttsEnabled = false }: MyStoryPageCardProps) {
     const isZh = language === 'zh';
     const inputId = useId();
     const packId = progress.chapter.packId;
@@ -92,6 +96,8 @@ export function MyStoryPageCard({ progress, language }: MyStoryPageCardProps) {
         setErrorMessage('');
     };
 
+    const wovenSparkCount = savedEntry ? countWovenWordSparks(savedEntry.text, sparks) : 0;
+
     return (
         <div
             data-testid="my-story-page-card"
@@ -134,7 +140,31 @@ export function MyStoryPageCard({ progress, language }: MyStoryPageCardProps) {
                     >
                         “{savedEntry.text}”
                     </blockquote>
+                    {wovenSparkCount > 0 && (
+                        <p
+                            data-testid="my-page-sparks-woven"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-800 dark:text-emerald-200"
+                        >
+                            <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span>
+                                {isZh
+                                    ? `融入了 ${wovenSparkCount} 个本章灵感词块`
+                                    : `${wovenSparkCount} chapter Word ${wovenSparkCount === 1 ? 'Spark' : 'Sparks'} woven in`}
+                            </span>
+                        </p>
+                    )}
                     <div className="flex flex-wrap gap-2">
+                        {ttsEnabled && (
+                            <button
+                                type="button"
+                                data-testid="my-page-listen"
+                                onClick={() => speakText(savedEntry.text, 'en-US')}
+                                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/10 px-3.5 py-2 text-xs font-bold text-primary transition-colors hover:bg-primary/15 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                            >
+                                <Volume2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                <span>{isZh ? '听我写的这一页' : 'Listen to my page'}</span>
+                            </button>
+                        )}
                         <button
                             type="button"
                             data-testid="my-page-edit"

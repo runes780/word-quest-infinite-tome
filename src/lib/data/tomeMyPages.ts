@@ -95,6 +95,37 @@ export function loadMyStoryPage(packId: string, seatId: LocalSeatId = getActiveS
     return entry;
 }
 
+/** Returns every non-empty Page 6 entry written on the active seat, keyed by `packId`. */
+export function listAllMyStoryPages(seatId: LocalSeatId = getActiveSeatId()): Record<string, MyStoryPageEntry> {
+    const all = readAllMyPages(seatId);
+    const valid: Record<string, MyStoryPageEntry> = {};
+    for (const [packId, entry] of Object.entries(all)) {
+        if (entry && typeof entry.text === 'string' && entry.text.trim()) {
+            valid[packId] = entry;
+        }
+    }
+    return valid;
+}
+
+/**
+ * Celebratory, ungraded helper: counts how many of the chapter's Word Sparks appear
+ * naturally inside the learner's own Page 6 sentence (case-insensitive word-boundary match).
+ * Never graded, never persisted, never feeds into mastery evidence.
+ */
+export function countWovenWordSparks(text: string, sparks: readonly string[]): number {
+    const normalized = text.trim().toLowerCase();
+    if (!normalized || sparks.length === 0) return 0;
+    let count = 0;
+    for (const spark of sparks) {
+        const clean = spark.trim().toLowerCase();
+        if (!clean) continue;
+        const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const pattern = new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`, 'i');
+        if (pattern.test(normalized)) count += 1;
+    }
+    return count;
+}
+
 export function saveMyStoryPage(
     packId: string,
     rawText: string,
