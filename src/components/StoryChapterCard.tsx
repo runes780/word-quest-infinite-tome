@@ -10,6 +10,7 @@ import { STORY_READ_SPEEDS, splitStorySentences } from '@/lib/data/storyReadAlon
 import type { StoryChapterProgress } from '@/lib/data/storyChapter';
 import { StorySceneIllustration } from '@/components/story/StorySceneArt';
 import { StoryParagraph } from '@/components/story/StoryParagraph';
+import { MyStoryPageCard } from '@/components/story/MyStoryPageCard';
 import { useStoryReadAlong } from '@/components/story/useStoryReadAlong';
 
 type Translations = typeof translations;
@@ -412,6 +413,8 @@ export function StoryChapterCard({ progress, language, t, ttsEnabled = true }: S
             </motion.div>
 
             <p className={cn('mt-3 text-xs font-semibold leading-relaxed', SECONDARY_TEXT)}>{note}</p>
+
+            <MyStoryPageCard progress={progress} language={language} />
         </section>
     );
 }

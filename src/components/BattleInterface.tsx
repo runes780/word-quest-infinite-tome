@@ -328,6 +328,7 @@ export function BattleInterface() {
                         totalQuestions={questions.length}
                         showResult={showResult}
                         isCorrect={isCorrect}
+                        ttsEnabled={ttsEnabled}
                         language={language}
                         t={t}
                     />

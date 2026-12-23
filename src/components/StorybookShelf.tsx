@@ -3,6 +3,8 @@
 import { useId, useState } from 'react';
 import { BookOpen, PlayCircle } from 'lucide-react';
 import { CURRICULUM_TRACK_LABELS, STARTER_UNIT_PACKS, type CurriculumTrack, type StarterPackMeta } from '@/lib/data/starterUnitPacks';
+import { getStoryChapterForPack } from '@/lib/data/storyChapter';
+import { StorySceneIllustration } from '@/components/story/StorySceneArt';
 import type { ReviewedUnitPack } from '@/lib/data/unitPack';
 import type { translations } from '@/lib/translations';
 
@@ -116,6 +118,8 @@ export function StorybookShelf({ t, language, onLaunch }: StorybookShelfProps) {
             <ul className="mt-3 grid gap-3 sm:grid-cols-2" aria-labelledby={headingId} data-testid="shelf-chapters" data-chapter-count={shown.length}>
                 {shown.map((meta) => {
                     const trackLabel = isZh ? CURRICULUM_TRACK_LABELS[meta.track].zh : CURRICULUM_TRACK_LABELS[meta.track].en;
+                    const chapterArt = getStoryChapterForPack(meta.pack.packId);
+                    const coverSceneId = chapterArt?.pages[0]?.sceneId;
                     return (
                         <li key={meta.pack.packId} className="min-w-0" data-track={meta.track}>
                             <button
@@ -123,8 +127,17 @@ export function StorybookShelf({ t, language, onLaunch }: StorybookShelfProps) {
                                 onClick={() => onLaunch(meta.pack)}
                                 data-testid={`play-starter-pack-${meta.pack.packId}`}
                                 data-track={meta.track}
-                                className="flex min-h-[44px] w-full min-w-0 flex-col items-start gap-1.5 rounded-2xl border-2 border-primary/30 bg-background/70 px-4 py-3 text-left transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                                className="flex min-h-[44px] w-full min-w-0 flex-col items-start gap-2 rounded-2xl border-2 border-primary/25 bg-card/85 p-3.5 text-left shadow-card transition-colors hover:border-primary/50 hover:bg-primary/5 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                             >
+                                {coverSceneId && (
+                                    <div className="w-full">
+                                        <StorySceneIllustration
+                                            sceneId={coverSceneId}
+                                            restored
+                                            testId={`shelf-cover-${meta.pack.packId}`}
+                                        />
+                                    </div>
+                                )}
                                 <span className="flex w-full min-w-0 flex-wrap items-center gap-2">
                                     <span className="rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-foreground">
                                         {isZh ? meta.badgeZh : meta.badge}

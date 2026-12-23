@@ -1,14 +1,18 @@
 'use client';
 
-import { BookOpen, Sparkles, Wrench } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { BookOpen, Languages, Sparkles, Volume2, Wrench } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Monster } from '@/store/gameStore';
 import type { translations } from '@/lib/translations';
 import { getStoryChapterForPack, type StoryChapterPage } from '@/lib/data/storyChapter';
+import { splitStorySentences } from '@/lib/data/storyReadAlong';
 import { StorySceneIllustration } from '@/components/story/StorySceneArt';
+import { StoryParagraph } from '@/components/story/StoryParagraph';
 import { TomeCompanion } from '@/components/TomeCompanion';
 import { gremlinForObjective, gremlinName } from '@/lib/data/gremlins';
 import { objectiveTitle } from '@/lib/data/learningObjectives';
+import { speakText } from '@/lib/tts';
 
 export interface StorybookStageProps {
     currentQuestion: Monster;
@@ -20,6 +24,8 @@ export interface StorybookStageProps {
     totalQuestions: number;
     showResult: boolean;
     isCorrect: boolean;
+    /** Honours the Narration (TTS) setting for the unveiled story page. */
+    ttsEnabled?: boolean;
     language: 'en' | 'zh';
     t: (typeof translations)['en'];
 }
@@ -120,10 +126,18 @@ export function StorybookStage({
     totalQuestions,
     showResult,
     isCorrect,
+    ttsEnabled = false,
     language,
     t
 }: StorybookStageProps) {
     const isZh = language === 'zh';
+    const [showZhStory, setShowZhStory] = useState(false);
+    const [seenQuestionId, setSeenQuestionId] = useState(currentQuestion.id);
+    if (seenQuestionId !== currentQuestion.id) {
+        setSeenQuestionId(currentQuestion.id);
+        setShowZhStory(false);
+    }
+
     const provenance = currentQuestion as Monster & PackProvenance;
     const resolvedPackId = provenance.contentPackId ?? provenance.packId ?? packId ?? null;
     const chapter = getStoryChapterForPack(resolvedPackId);
@@ -133,6 +147,10 @@ export function StorybookStage({
     const gremlin = gremlinForObjective(currentQuestion.learningObjectiveId);
     const objectiveLabel = objectiveTitle(currentQuestion.learningObjectiveId, language);
     const pageIlluminated = showResult && isCorrect;
+    const unveiledSentences = useMemo(
+        () => (pageIlluminated && activePage ? splitStorySentences(activePage.paragraph) : []),
+        [pageIlluminated, activePage]
+    );
     const isRepairRound = Boolean(currentQuestion.isImmediateRepair);
     const companionCopy = t.battle.companion;
     const nudge = companionCopy.nudges[currentQuestion.type] ?? companionCopy.nudges.default;
@@ -226,6 +244,60 @@ export function StorybookStage({
                             <Wrench className="h-4 w-4 shrink-0" aria-hidden="true" />
                         )}
                         <span>{statusLine}</span>
+                    </div>
+                )}
+
+                {/* Living Tome V6.2: unveil the actual English story paragraph the instant the page is solved,
+                    turning every correct answer into immediate narrative progress with zero pre-answer leakage. */}
+                {pageIlluminated && activePage && (
+                    <div
+                        data-testid="storybook-stage-unveiled-story"
+                        data-export-private="true"
+                        className="space-y-2.5 rounded-2xl border border-amber-500/35 bg-background/85 p-3.5 shadow-card"
+                    >
+                        <div className="font-display">
+                            <StoryParagraph
+                                sentences={unveiledSentences}
+                                highlightWords={activePage.highlightWords}
+                                activeSentenceIndex={null}
+                            />
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            {ttsEnabled && (
+                                <button
+                                    type="button"
+                                    data-testid="storybook-stage-listen"
+                                    onClick={() => speakText(activePage.paragraph, 'en-US')}
+                                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary transition-colors hover:bg-primary/15 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                                >
+                                    <Volume2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                    <span>{isZh ? '听这一页故事' : 'Listen to page'}</span>
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                data-testid="storybook-stage-zh-peek"
+                                aria-expanded={showZhStory}
+                                onClick={() => setShowZhStory((previous) => !previous)}
+                                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-border bg-secondary/50 px-3 py-1.5 text-xs font-bold text-foreground transition-colors hover:border-primary hover:bg-primary/10 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                            >
+                                <Languages className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                <span>
+                                    {showZhStory
+                                        ? (isZh ? '收起中文译文' : 'Hide Chinese')
+                                        : (isZh ? '查看中文译文' : 'Peek Chinese')}
+                                </span>
+                            </button>
+                        </div>
+                        {showZhStory && (
+                            <p
+                                data-testid="storybook-stage-story-zh"
+                                lang="zh-CN"
+                                className="rounded-xl border border-border/70 bg-secondary/35 px-3 py-2 text-xs leading-relaxed text-foreground sm:text-sm"
+                            >
+                                {activePage.paragraphZh}
+                            </p>
+                        )}
                     </div>
                 )}
 

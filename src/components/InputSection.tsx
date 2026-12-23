@@ -35,6 +35,7 @@ import { getDailyPracticePlan, PracticePlan } from '@/lib/data/dailyPracticePlan
 import { buildDailyFlameStatus, DailyFlameStatus } from '@/lib/data/dailyFlame';
 import type { LearningObjectiveId } from '@/lib/data/learningObjectives';
 import { buildMemoryEchoLaunch, type MemoryEchoLaunch } from '@/lib/data/retentionProbeResolver';
+import { buildTomeContinuation } from '@/lib/data/tomeContinuity';
 import { DailyFlameCard } from './DailyFlameCard';
 import type { AIProvider } from '@/lib/ai/modelOptions';
 import { analyzeLocalMaterial, planLocalQuest } from '@/lib/data/localMaterialPlanner';
@@ -42,6 +43,7 @@ import { buildLocalQuest } from '@/lib/data/localQuestionTemplates';
 import { buildOfflineEvidencePlan, cardsToMonsters, readFileAsText } from './input/inputHelpers';
 import { useMaterialAttachments } from './input/useMaterialAttachments';
 import { LearnerFocusToggle } from './input/LearnerFocusToggle';
+import { ContinueTomeCard } from './input/ContinueTomeCard';
 import { PracticePlanPanel } from './input/PracticePlanPanel';
 import { PackShortcutsSection } from './input/PackShortcutsSection';
 import { MaterialComposerPanel } from './input/MaterialComposerPanel';
@@ -76,6 +78,7 @@ export function InputSection() {
     // Pedagogy V3 / Q03: the due 24h / 7d Memory Echo plan for this desk, or null when nothing is due
     // (or local evidence could not be read, which must never take the desk down with it).
     const [memoryEcho, setMemoryEcho] = useState<MemoryEchoLaunch | null>(null);
+    const [deskEvents, setDeskEvents] = useState<LearningEvent[]>([]);
     const { startGame, startLearningRun } = useGameStore();
     const { apiKey, apiProvider, model, setSettingsOpen, language, learnerFocusMode, setLearnerFocusMode } = useSettingsStore();
     const t = translations[language];
@@ -99,11 +102,19 @@ export function InputSection() {
             events = await db.learningEvents.toArray();
         } catch (error) {
             console.error(error);
+            setDeskEvents([]);
             setMemoryEcho(null);
             return;
         }
-        setMemoryEcho(buildMemoryEchoLaunch(Array.isArray(events) ? events : []));
+        const safeEvents = Array.isArray(events) ? events : [];
+        setDeskEvents(safeEvents);
+        setMemoryEcho(buildMemoryEchoLaunch(safeEvents));
     }, []);
+
+    const tomeContinuation = useMemo(
+        () => buildTomeContinuation({ events: deskEvents, memoryEcho }),
+        [deskEvents, memoryEcho]
+    );
 
     const refreshPracticePlan = useCallback(async () => {
         setIsPlanLoading(true);
@@ -486,6 +497,13 @@ export function InputSection() {
                     onToggle={() => setLearnerFocusMode(!learnerFocusMode)}
                     t={t}
                     language={language}
+                />
+
+                <ContinueTomeCard
+                    suggestion={tomeContinuation}
+                    language={language}
+                    onLaunchChapter={startSessionFromPack}
+                    onLaunchMemoryEcho={handleLaunchMemoryEcho}
                 />
 
                 {dailyFlameStatus && (

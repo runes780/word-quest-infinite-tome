@@ -6,7 +6,6 @@
  * this module only renders it and forwards the learner's route choices.
  */
 
-import { motion } from 'framer-motion';
 import { Brain, Clock, PlayCircle, RefreshCw, Route, Target, Trophy } from 'lucide-react';
 import type { PracticePlan } from '@/lib/data/dailyPracticePlan';
 import {
@@ -39,9 +38,7 @@ export function PracticePlanPanel({
     const isZh = language === 'zh';
 
     return (
-        <motion.section
-            initial={{ y: 12, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
+        <section
             className="mb-5 rounded-3xl border border-primary/20 bg-card/75 p-5 shadow-soft backdrop-blur-sm"
         >
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -163,6 +160,6 @@ export function PracticePlanPanel({
                     {isZh ? '每日挑战' : 'Daily Challenge'}
                 </button>
             </div>
-        </motion.section>
+        </section>
     );
 }

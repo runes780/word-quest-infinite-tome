@@ -101,7 +101,9 @@ export const LEARNER_SCOPED_STORAGE_KEYS: readonly string[] = Object.freeze([
     'word-quest-revenge',
     // `src/components/AchievementSystem.tsx` – unlocked achievement ids and achievement stats
     'word-quest-achievements',
-    'word-quest-achievement-stats'
+    'word-quest-achievement-stats',
+    // `src/lib/data/tomeMyPages.ts` – learner's private co-authored Page 6 endings (Living Tome V6.3)
+    'word-quest-tome-my-pages'
 ]);
 
 const PROFILE_BY_ID: ReadonlyMap<LocalSeatId, LocalSeatProfile> = new Map(

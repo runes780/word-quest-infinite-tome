@@ -200,14 +200,15 @@ describe('scopedSeatStorageKey', () => {
 });
 
 describe('LEARNER_SCOPED_STORAGE_KEYS allowlist', () => {
-    test('covers exactly the six learner-scoped stores (warm-up, session snapshot, run snapshot, revenge queue, achievements, stats)', () => {
+    test('covers exactly the seven learner-scoped stores (warm-up, session snapshot, run snapshot, revenge queue, achievements, stats, co-authored tome pages)', () => {
         expect([...LEARNER_SCOPED_STORAGE_KEYS].sort()).toEqual([
             'word-quest-achievement-stats',
             'word-quest-achievements',
             'word-quest-daily-challenge',
             'word-quest-game-state',
             'word-quest-learning-run',
-            'word-quest-revenge'
+            'word-quest-revenge',
+            'word-quest-tome-my-pages'
         ]);
         expect(Object.isFrozen(LEARNER_SCOPED_STORAGE_KEYS)).toBe(true);
     });

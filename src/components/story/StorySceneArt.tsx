@@ -1249,13 +1249,21 @@ const SCENE_ART: Record<StorySceneId, ReactNode> = {
 /** Every scene the record above can draw. Derived from the exhaustive `Record`, so it can never drift from it. */
 export const STORY_SCENE_IDS: readonly StorySceneId[] = Object.keys(SCENE_ART) as StorySceneId[];
 
-export function StorySceneIllustration({ sceneId, restored }: { sceneId: StorySceneId; restored: boolean }) {
+export function StorySceneIllustration({
+    sceneId,
+    restored,
+    testId = 'story-scene'
+}: {
+    sceneId: StorySceneId;
+    restored: boolean;
+    testId?: string;
+}) {
     // React ids can contain characters that are awkward inside url(#...), so keep the gradient id plain.
     const gradientId = `story-scene-glow-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
     return (
         <div
             aria-hidden="true"
-            data-testid="story-scene"
+            data-testid={testId}
             data-scene={sceneId}
             data-restored={restored ? 'true' : 'false'}
             className={cn('story-scene overflow-hidden rounded-2xl border', restored ? 'border-amber-500/50' : 'border-border')}

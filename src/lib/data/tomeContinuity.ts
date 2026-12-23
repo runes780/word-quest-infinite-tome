@@ -1,0 +1,169 @@
+import type { LearningEvent } from '@/db/db';
+import { STARTER_UNIT_PACKS, type StarterPackMeta } from './starterUnitPacks';
+import { getStoryChapterForPack, type StorySceneId } from './storyChapter';
+import type { MemoryEchoLaunch } from './retentionProbeResolver';
+
+/**
+ * Living Tome Continuity Engine · V6.1.
+ *
+ * Pure derivation over local learning events and due Memory Echoes that gives the learner
+ * ONE calm, Duolingo-clear primary next step narrated by Lumi — without jargon, without
+ * streak guilt, and without touching mastery or AI boundaries.
+ */
+
+export type TomeContinuationKind = 'memory-echo' | 'story-chapter';
+
+export interface TomeContinuationSuggestion {
+    kind: TomeContinuationKind;
+    chapter: StarterPackMeta;
+    sceneId: StorySceneId;
+    /** Number of distinct chapters the learner has already visited on this seat. */
+    chaptersStartedCount: number;
+    /** Total built-in chapters on the ladder (6). */
+    totalChapters: number;
+    /** Warm, jargon-free Lumi greeting in both languages. */
+    lumiLine: {
+        en: string;
+        zh: string;
+    };
+    /** Calm primary action label in both languages. */
+    ctaLabel: {
+        en: string;
+        zh: string;
+    };
+    /** Present when `kind === 'memory-echo'` so the desk can launch the exact zero-AI echo sitting. */
+    memoryEcho?: MemoryEchoLaunch;
+}
+
+/** Collects contextIds (with itemFamilyId fallback) the learner has answered on this seat. */
+function answeredEvidenceKeys(events: readonly LearningEvent[]): { contexts: Set<string>; families: Set<string> } {
+    const contexts = new Set<string>();
+    const families = new Set<string>();
+    for (const event of events) {
+        if (event.eventType !== 'answer') continue;
+        if (event.contextId) contexts.add(event.contextId);
+        if (event.itemFamilyId) families.add(event.itemFamilyId);
+    }
+    return { contexts, families };
+}
+
+/** How many distinct practice items/families of a chapter the learner has already touched. */
+function chapterTouchedFamilyCount(
+    meta: StarterPackMeta,
+    touched: { contexts: ReadonlySet<string>; families: ReadonlySet<string> }
+): number {
+    const matchedFamilies = new Set<string>();
+    for (const item of meta.pack.items) {
+        if (item.assessmentRole !== 'practice') continue;
+        if (touched.contexts.size > 0) {
+            if (touched.contexts.has(item.contextId)) matchedFamilies.add(item.itemFamilyId);
+        } else if (touched.families.has(item.itemFamilyId)) {
+            matchedFamilies.add(item.itemFamilyId);
+        }
+    }
+    return matchedFamilies.size;
+}
+
+function coverSceneFor(meta: StarterPackMeta): StorySceneId {
+    const chapter = getStoryChapterForPack(meta.pack.packId);
+    return chapter?.pages[0]?.sceneId ?? 'clock-gate';
+}
+
+/**
+ * Picks the single calm next story step for this seat:
+ *  1. If a 24h / 7d Memory Echo is due, invite the learner back to lift the returning mist.
+ *  2. Otherwise, pick the first chapter on the 6-chapter ladder that still has unvisited
+ *     story families (or Chapter 1 for a brand-new desk, or revisit Chapter 1 once all 6
+ *     chapters have been explored).
+ */
+export function buildTomeContinuation(input: {
+    events: readonly LearningEvent[];
+    memoryEcho: MemoryEchoLaunch | null;
+}): TomeContinuationSuggestion {
+    const touched = answeredEvidenceKeys(input.events);
+    const totalChapters = STARTER_UNIT_PACKS.length;
+    const chapterCounts = STARTER_UNIT_PACKS.map((meta) => ({
+        meta,
+        touched: chapterTouchedFamilyCount(meta, touched),
+        totalPracticeFamilies: new Set(
+            meta.pack.items
+                .filter((item) => item.assessmentRole === 'practice')
+                .map((item) => item.itemFamilyId)
+        ).size
+    }));
+
+    const chaptersStartedCount = chapterCounts.filter((entry) => entry.touched > 0).length;
+
+    if (input.memoryEcho && Array.isArray(input.memoryEcho.monsters) && input.memoryEcho.monsters.length > 0) {
+        const echoCount = input.memoryEcho.monsters.length;
+        const firstChapter = STARTER_UNIT_PACKS.find((meta) =>
+            input.memoryEcho?.monsters.some((monster) => {
+                const prov = monster as { contentPackId?: string; packId?: string };
+                return prov.contentPackId === meta.pack.packId || prov.packId === meta.pack.packId;
+            })
+        ) ?? STARTER_UNIT_PACKS[0];
+
+        return {
+            kind: 'memory-echo',
+            chapter: firstChapter,
+            sceneId: coverSceneFor(firstChapter),
+            chaptersStartedCount,
+            totalChapters,
+            memoryEcho: input.memoryEcho,
+            lumiLine: {
+                en: `A gentle mist drifted back over ${echoCount} ${echoCount === 1 ? 'page' : 'pages'} in ${firstChapter.shortTitle}. Ready to make ${echoCount === 1 ? 'it' : 'them'} glow again?`,
+                zh: `《${firstChapter.shortTitleZh}》里有 ${echoCount} 页又泛起了薄雾。要不要轻点几下，让它们重新亮起来？`
+            },
+            ctaLabel: {
+                en: `Lift Mist (${echoCount} ${echoCount === 1 ? 'Page' : 'Pages'})`,
+                zh: `驱散薄雾（${echoCount} 页）`
+            }
+        };
+    }
+
+    // Fresh learner desk: welcome into Chapter 1 cleanly.
+    if (chaptersStartedCount === 0) {
+        const first = STARTER_UNIT_PACKS[0];
+        return {
+            kind: 'story-chapter',
+            chapter: first,
+            sceneId: coverSceneFor(first),
+            chaptersStartedCount: 0,
+            totalChapters,
+            lumiLine: {
+                en: `Welcome to the Infinite Tome. Open Chapter 1 — ${first.shortTitle} — and help Mia lift the mist page by page.`,
+                zh: `欢迎翻开无限典籍。从第一章《${first.shortTitleZh}》开始，和米娅一起一页页驱散迷雾吧。`
+            },
+            ctaLabel: {
+                en: `Open ${first.badge}`,
+                zh: `翻开${first.badgeZh}`
+            }
+        };
+    }
+
+    // Returning learner: continue the earliest chapter that still has fresh story families to explore.
+    const nextUnfinished = chapterCounts.find((entry) => entry.touched < Math.min(3, entry.totalPracticeFamilies))
+        ?? chapterCounts[chapterCounts.length - 1];
+    const target = nextUnfinished.meta;
+    const isInProgress = nextUnfinished.touched > 0;
+
+    return {
+        kind: 'story-chapter',
+        chapter: target,
+        sceneId: coverSceneFor(target),
+        chaptersStartedCount,
+        totalChapters,
+        lumiLine: {
+            en: isInProgress
+                ? `Welcome back! More pages in ${target.shortTitle} are waiting for your lantern light.`
+                : `You explored ${chaptersStartedCount} of ${totalChapters} chapters. Ready to open ${target.badge} · ${target.shortTitle}?`,
+            zh: isInProgress
+                ? `欢迎回来！《${target.shortTitleZh}》里还有几页正等着你点亮灯笼。`
+                : `你已经探索了 ${chaptersStartedCount}/${totalChapters} 章。准备好翻开${target.badgeZh}《${target.shortTitleZh}》了吗？`
+        },
+        ctaLabel: {
+            en: isInProgress ? `Continue ${target.badge}` : `Open ${target.badge}`,
+            zh: isInProgress ? `继续${target.badgeZh}` : `翻开${target.badgeZh}`
+        }
+    };
+}

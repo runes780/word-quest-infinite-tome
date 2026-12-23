@@ -19,6 +19,8 @@ async function expectNoHorizontalOverflow(page: Page) {
 }
 
 async function expectNoSeriousAxeViolations(page: Page, label: string) {
+    // Allow Framer Motion opacity entrances (feedback drawer, achievement toast) to finish before contrast sampling.
+    await page.waitForTimeout(600);
     const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
     expect(serious, `axe serious/critical violations on ${label}`).toEqual([]);
@@ -57,6 +59,8 @@ test.describe('Cross-browser smoke · Hydration, Bridge English-first coaching &
 
         await page.goto('/demo');
         await expect(page.getByRole('heading', { level: 1 })).toContainText('无限典籍');
+        await expect(page.getByTestId('continue-tome-card')).toBeVisible();
+        await expect(page.getByTestId('continue-tome-cover')).toBeVisible();
         await expect(page.getByTestId('app-footer')).toContainText('本地优先');
         await expectNoHorizontalOverflow(page);
         await expectNoSeriousAxeViolations(page, '/demo hydrated in Chinese');
@@ -147,8 +151,16 @@ test.describe('Cross-browser smoke · Hydration, Bridge English-first coaching &
         await page.getByTestId('play-shared-pack').click();
         await expect(page.getByTestId('storybook-pack-hud')).toBeVisible();
         await expect(page.getByTestId('storybook-stage')).toBeVisible();
+        await expect(page.getByTestId('storybook-stage-unveiled-story')).toHaveCount(0);
         await expectNoHorizontalOverflow(page);
         await expectNoSeriousAxeViolations(page, 'Dark-theme shared Bridge chapter on StorybookStage');
+        // Solve Q1 (Spot & Fix: Yesterday the harbor office sended -> sent) and verify the live story paragraph unveils immediately.
+        await page.getByTestId('spot-token-4').click();
+        await page.getByTestId('spot-fix-options').getByRole('button', { name: 'sent', exact: true }).click();
+        await expect(page.getByTestId('storybook-stage-unveiled-story')).toBeVisible();
+        await expect(page.getByTestId('storybook-stage')).toHaveAttribute('data-illuminated', 'true');
+        await expectNoHorizontalOverflow(page);
+        await expectNoSeriousAxeViolations(page, 'Dark-theme StorybookStage with unveiled story paragraph');
         expect(aiRequests).toEqual([]);
         expect(pageErrors).toEqual([]);
     });

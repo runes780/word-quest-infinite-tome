@@ -2,6 +2,16 @@
 
 All notable public-facing changes are tracked here. The project is early-stage; releases may still be marked alpha until the maintainer declares a stable school or production deployment path.
 
+## Unreleased - 2026-12-23 — Living Tome V6 (V6.1–V6.3): Illustrated Hardcover Desk, Story-First Live Unveiling & Co-Authorship (`feat/open-pedagogy-v5`)
+
+Blueprint: `docs/LIVING_TOME_V6/BLUEPRINT.md`. Zero new npm dependencies, zero Dexie schema bumps, zero AI requests, strict 8-key classroom receipt allowlist unchanged.
+
+### Added
+
+- **Illustrated Hardcover Bookshelf & Lumi Continuity Card (`V6.1`).** `StorybookShelf.tsx` now displays each chapter's offline inline SVG cover (`StorySceneIllustration`), and `tomeContinuity.ts` + `ContinueTomeCard.tsx` provide one calm, Duolingo-clear primary continuation card narrated by Lumi (inviting learners to lift returning mist on due Memory Echoes or open the next chapter on the 6-chapter ladder).
+- **Story-First Live Page Unveiling (`V6.2`).** `StorybookStage.tsx` unveils the chapter page's live English story paragraph (`StoryParagraph` with highlighted target words, optional Read-Aloud, and 44px Chinese peek) the instant the learner solves a page — zero answer leakage before answering, immediate narrative payoff after answering.
+- **Constructivist Co-Authorship ("My Page · Page 6", `V6.3`).** `tomeMyPages.ts` + `MyStoryPageCard.tsx` inside `StoryChapterCard.tsx` let learners inscribe a private, ungraded 1–2 sentence English ending using clickable Word Sparks from the chapter's restored pages; strictly isolated per anonymous seat (`LEARNER_SCOPED_STORAGE_KEYS`), wiped on seat reset, PII-refused, and marked `data-export-private`.
+
 ## Unreleased - 2026-12-22 — Infinite Tome UX Unification & 100% Bilingual Curriculum Coaching (`feat/open-pedagogy-v5`)
 
 Zero new npm dependencies, zero Dexie schema bumps, zero AI requests, and zero real student data; the 8-key classroom receipt allowlist and honest research boundaries remain unchanged.

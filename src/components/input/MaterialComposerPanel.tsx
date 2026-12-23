@@ -13,7 +13,6 @@
 
 import type { RefObject } from 'react';
 import Image from 'next/image';
-import { motion } from 'framer-motion';
 import {
     AlertCircle,
     BookOpen,
@@ -110,9 +109,7 @@ export function MaterialComposerPanel({
     };
 
     return (
-        <motion.div
-            initial={{ y: 20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
+        <div
             className="bg-card/50 backdrop-blur-sm border border-border rounded-3xl p-8 shadow-2xl"
             data-testid="studio-tools"
         >
@@ -365,6 +362,6 @@ export function MaterialComposerPanel({
                     {t.input.throttled}
                 </p>
             )}
-        </motion.div>
+        </div>
     );
 }

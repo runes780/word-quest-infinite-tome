@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { StorybookStage, selectStageStoryPage } from './StorybookStage';
 import { translations } from '@/lib/translations';
 import { GOLDEN_UNIT_PACK } from '@/lib/data/goldenUnitPack';
@@ -49,6 +49,7 @@ describe('StorybookStage', () => {
         expect(screen.getByTestId('story-scene')).toHaveAttribute('data-restored', 'false');
         expect(screen.getByTestId('storybook-stage-gremlin')).toHaveTextContent('Clock-Thief Gremlin');
         expect(screen.getByTestId('tome-companion')).toBeInTheDocument();
+        expect(screen.queryByTestId('storybook-stage-unveiled-story')).not.toBeInTheDocument();
         expect(stage).not.toHaveTextContent('visited');
 
         rerender(
@@ -70,6 +71,13 @@ describe('StorybookStage', () => {
         // After answering, Lumi yields to the feedback drawer so no duplicate companion mounts.
         expect(screen.queryByTestId('tome-companion')).not.toBeInTheDocument();
         expect(screen.getByTestId('storybook-stage-status')).toHaveTextContent(/Page illuminated/i);
+        // Living Tome V6.2: solving a page unveils its English story paragraph immediately, with an optional Chinese peek.
+        const story = screen.getByTestId('storybook-stage-unveiled-story');
+        expect(story).toHaveAttribute('data-export-private', 'true');
+        expect(story).toHaveTextContent(/Mia walks to the library/i);
+        expect(screen.queryByTestId('storybook-stage-story-zh')).not.toBeInTheDocument();
+        fireEvent.click(screen.getByTestId('storybook-stage-zh-peek'));
+        expect(screen.getByTestId('storybook-stage-story-zh')).toHaveTextContent(/米娅/);
     });
 
     test('falls back cleanly to the offline tome folio vignette for custom packs without built-in scenes', () => {
