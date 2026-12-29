@@ -2,6 +2,24 @@
 
 All notable public-facing changes are tracked here. The project is early-stage; releases may still be marked alpha until the maintainer declares a stable school or production deployment path.
 
+## Unreleased - 2026-12-30 — Living Tome V6 Closure, Interactive Story Glossary, Offline Coaching Scripts & Red-Team Security Hardening (`feat/open-pedagogy-v5`)
+
+Blueprint: `docs/LIVING_TOME_V6/BLUEPRINT.md`. Zero new npm dependencies, zero Dexie schema bumps, zero AI requests in core play, strict 8-key classroom receipt allowlist unchanged.
+
+### Added
+
+- **Read My Tome Desk Reader & Unified Page Illumination (`TomeChapterReaderModal.tsx`).** Learners can now reopen any restored chapter and their personal Page 6 directly from `StorybookShelf.tsx` or `ContinueTomeCard.tsx` without entering a new quiz; desk and mission report share one pure page-lighting curve (`litPagesForCorrectCount`).
+- **Interactive Living-Story Word Glossary (`storyWordGlossary.ts`, `StoryParagraph.tsx`).** All 135 highlighted words across all 30 story pages are now keyboard-accessible tap-to-inspect triggers opening a zero-penalty bilingual word note with single-word TTS pronunciation (`ttsEnabled` respected).
+- **14-Day Adaptive vs. Static Cohort Comparison (`adaptiveCohortSimulation.ts`, `scripts/simulate-cohort.mjs`).** `npm run simulate:cohort` now verifies deterministic multi-day adaptive session planner invariants across 216 synthetic cells (87.3% vs. 58.1% unresolved-miss revisit rate, 0.1% vs. 5.3% not-yet-due over-practice, 100% family coverage, 0 measurement-pool contamination — explicitly stamped `SYNTHETIC SIMULATION ONLY`).
+- **Offline 2-Minute Home & Classroom Coaching Scripts (`educatorCoachingScripts.ts`, `CoachingIdeasCard.tsx`).** Added actionable, zero-AI, zero-PII bilingual 2-minute screen-free coaching activities and gentle Socratic questions for all 7 objectives and Gremlins inside the fixed-light `ParentDashboard.tsx` and printable `FamilyLearningNoteModal.tsx`.
+- **Living Tome V6 E2E Regression Suite (`tests/browser/living-tome-v6.spec.ts`).** End-to-end 390px mobile Playwright lock-in covering live story unveiling, interactive word notes, Page 6 co-authorship & PII refusal, Read My Tome modal, anonymous seat isolation, and offline coaching scripts with WCAG 2.1/2.2 AA axe checks.
+
+### Fixed
+
+- **Red-Team P0 CauseTag Plumbing & Gremlin Taxonomy (`answerLearningEvidence.ts`, `gremlins.ts`, starter packs).** All 372 authored `distractorFeedback[chosen].causeTag` values now flow directly into local `learningEvents` and `classroomReceipt.causeTagCounts` with zero API key; `distractor_trap` is mapped to Clock-Thief and preposition tags are unified to `preposition_place_time`.
+- **Red-Team P0 Evaluator Sandbox Seat Guard (`evaluatorSandbox.ts`, `EvaluatorSandboxModal.tsx`).** Refuses to silently overwrite real non-sandbox learner records on `seat-turtle` without explicit confirmation (`SandboxSeatOccupiedError`).
+- **Red-Team P1/P2 AI Safety, Stream Timeout, Curriculum & Privacy Hardening.** JSON-encoded untrusted mentor prompt inputs (`prompts.ts`), clamped mentor outputs and sanitized persisted telemetry error messages (`MentorOverlay.tsx`, `mistakes.ts`, `telemetryRepo.ts`), added idle-chunk abort timeout to OpenRouter SSE streaming (`openrouter.ts`), bounded model `skillTag` (`missionSanitizer.ts`), stripped `url()` inline styles in report exports (`exportReport.ts`), guarded `resetActiveSeatData` against concurrent seat switches (`schema.ts`), fixed ZPD warm-up opener & measurement-event isolation (`adaptiveSessionPlanner.ts`), polished linguistic edge cases across the built-in packs (still 6/6 valid, 0 strict advisories), and updated `docs/PRIVACY_AND_AI_SAFETY.md` for Page 6 and TTS.
+
 ## Unreleased - 2026-12-23 — Living Tome V6 (V6.1–V6.4): Illustrated Hardcover Desk, Story-First Unveiling, Co-Authorship & Adaptive Session Planner (`feat/open-pedagogy-v5`)
 
 Blueprint: `docs/LIVING_TOME_V6/BLUEPRINT.md`. Zero new npm dependencies, zero Dexie schema bumps, zero AI requests, strict 8-key classroom receipt allowlist unchanged.

@@ -305,14 +305,16 @@ describe('rankCoachingObjectives', () => {
                 // Fog-Clue owns two objectives, so a bare cause tag cannot say which one: ignored.
                 mistake(undefined, 'inference_gap'),
                 mistake(undefined, 'tense_confusion'),
+                // Clock-Thief owns `distractor_trap` (Red-Team P1-5), while an unknown cause tag is ignored.
                 mistake('some_unknown_tag', 'distractor_trap'),
+                mistake('some_unknown_tag', 'unmapped_cause'),
                 // A real notebook row carries question text and answers; the selector must never read them.
                 { ...mistake('preposition_time:at'), questionText: 'SYNTHETIC-QUESTION-SENTINEL', wrongAnswer: 'SYNTHETIC-ANSWER-SENTINEL' } as unknown as CoachingMistakeLike
             ]
         };
         const ranked = rankCoachingObjectives(summary, NOW);
         expect(ranked.map((signal) => [signal.objectiveId, signal.score, signal.openMistakes, signal.reasons])).toEqual([
-            ['past_tense_basic', 6, 2, ['open-mistakes']],
+            ['past_tense_basic', 9, 3, ['open-mistakes']],
             ['preposition_place_time', 3, 1, ['open-mistakes']],
             ['reading_inference', 3, 1, ['open-mistakes']]
         ]);

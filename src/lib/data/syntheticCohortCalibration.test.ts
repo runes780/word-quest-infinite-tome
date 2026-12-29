@@ -221,17 +221,24 @@ describe('simulate:cohort CLI', () => {
         expect(run.stdout).toContain('seeds per chapter: 50 · chapters: 6 · simulated runs: 300');
         expect(run.stdout).toContain('**PASS**');
         expect(run.stdout).toContain('**28/28**');
+        expect(run.stdout).toContain('## Adaptive vs. Static Multi-Day Comparison');
+        expect(run.stdout).toContain('Adaptive vs. static comparison: **PASS**');
     }, 30_000);
 
     test('--seeds=<n> and --json produce the same deterministic report as pure JSON', () => {
         const json = runCli(['--seeds=4', '--json']);
         expect(json.status).toBe(0);
         expect(json.stderr).toBe('');
-        const report = JSON.parse(json.stdout) as SyntheticCalibrationReport;
+        const { adaptiveComparison, ...report } = JSON.parse(json.stdout) as SyntheticCalibrationReport & {
+            adaptiveComparison: { synthetic: boolean; passed: boolean; seedsPerCell: number };
+        };
         expect(report).toEqual(runSyntheticCohortCalibration({ seedsPerChapter: 4 }));
         expect(report.synthetic).toBe(true);
         expect(report.seedsPerChapter).toBe(4);
         expect(report.totals.simulatedRuns).toBe(24);
+        expect(adaptiveComparison.synthetic).toBe(true);
+        expect(adaptiveComparison.passed).toBe(true);
+        expect(adaptiveComparison.seedsPerCell).toBe(4);
         // Deterministic across processes too.
         expect(runCli(['--seeds=4', '--json']).stdout).toBe(json.stdout);
         expect(runCli(['--seeds', '4', '--json']).stdout).toBe(json.stdout);

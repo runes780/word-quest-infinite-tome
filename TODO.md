@@ -1,10 +1,26 @@
 # Word Quest TODO（执行清单）
 
+## 2026-12-30 Living Tome V6 & 红队安全加固收官（分支 `feat/open-pedagogy-v5`）
+
+> 蓝图见 [`docs/LIVING_TOME_V6/BLUEPRINT.md`](docs/LIVING_TOME_V6/BLUEPRINT.md)；以下只记录已落地的工程与合成数据验证结果，不宣称任何真实学生成效。
+
+- [x] V6.0 Infinite Tome 暗黑/浅色视觉统一、`StorybookStage` 故事修复舞台、124/124 全量双语诊断错因覆盖（`--strict` 0 告警，`MAX_ADVISORY_SIGN_OFF_CEILING === 0`）、Bridge 轨英文优先错因偷看与 `/demo` `#418` SSR 水合修复
+- [x] V6.1 绘本封面书架（`StorybookShelf` 离线 SVG 封面 + 动态迷雾/暖灯点亮）与 Lumi 一键续读主卡（`tomeContinuity.ts` + `ContinueTomeCard.tsx`）
+- [x] V6.2 故事优先：答对瞬间展开当页英文故事段落与 44px 中文偷看（`StorybookStage.tsx`，作答前严格零透题）+ 全 30 页 135 个高亮词离线零惩罚点查双语词卡与单词朗读（`storyWordGlossary.ts` + `StoryParagraph.tsx`）
+- [x] V6.3 建构主义第 6 页共创与自我朗读（`tomeMyPages.ts` + `MyStoryPageCard.tsx`，座位隔离、PII 拦截、`data-export-private`）+ 桌面随手翻阅器（`TomeChapterReaderModal.tsx`）
+- [x] V6.4 自适应故事会话规划（`adaptiveSessionPlanner.ts`：首读作者序保真 + 复访遗忘曲线/ZPD 温和首题/目标交错 + 测量池零污染）、统一 30 页点亮口径（`tomeLibraryProgress.ts`）与 14 天多日合成对照仿真（`adaptiveCohortSimulation.ts` 接入 `npm run simulate:cohort`）
+- [x] 家长与教师离线 2 分钟引导脚本（`educatorCoachingScripts.ts` + `CoachingIdeasCard.tsx` 接入 `ParentDashboard` 与 `FamilyLearningNoteModal`，零 AI、零 PII、固定浅色 AA 合规）
+- [x] 红队深度审计与全项加固：P0-1（372 条人工错因 `causeTag` 全链路入 `learningEvents` 与课堂回执）、P0-2（评估沙盒真实海龟席位防误清二次确认）、P1-3/4/6/7/8（Mentor 防注入边界、输出/报错遥测脱敏限长、OpenRouter 流式空闲超时、隐私文档更新、测量事件零干扰）、P1-5/P2-1（小精灵 `distractor_trap` 与 `preposition_place_time` 分类统一 + 5 章课程语言精修）、P2-2/5/6（并发切席保护、`skillTag` 上限、导出 `style:url()` 剥离）
+- [x] 全量文档与 `/project` V6 对齐 + Living Tome V6 端到端浏览器规范 `tests/browser/living-tome-v6.spec.ts` + 9 命令严格发布门禁全绿
+- [ ] **V6.5 人工门禁（不得用自动化替代）**：教师/教研逐题审核内置题目（`system-reviewed` → `educator-approved`）
+- [ ] **V6.5 人工门禁**：iOS Safari 真机抽查（离线 PWA 安装、听音先行、逐句跟读、第 6 页自朗读）
+- [ ] **V6.5 外部门禁**：经伦理审批（IRB）、监护人同意与学习者认可的真实学生 10 分钟无引导试点观察
+
 ## 2026-12-21 Open Pedagogy Standards V5 — S01–S06 收官（分支 `feat/open-pedagogy-v5`）
 
 > 逐任务状态以 [`docs/OPEN_PEDAGOGY_V5/PROGRESS.json`](docs/OPEN_PEDAGOGY_V5/PROGRESS.json) 为准；以下只记录已落地的工程与合成数据验证结果，不宣称任何真实学生成效。
 
-- [x] S01 开放 `.wqpack.json` v1 标准与 CLI 校验器：`schemas/wqpack.v1.schema.json`（Draft 2020-12）、`docs/WQPACK_SPEC.md`、`jsonSchemaSubset.ts`、`packValidatorReport.ts`（40 测试）、`scripts/validate-pack.mjs`（`npm run validate:pack -- --builtin`：6/6 有效、0 硬错误、28/28 金印槽；`--strict` 如实报告前 4 章 33 条可选 `distractorFeedback` 建议项）
+- [x] S01 开放 `.wqpack.json` v1 标准与 CLI 校验器：`schemas/wqpack.v1.schema.json`（Draft 2020-12）、`docs/WQPACK_SPEC.md`、`jsonSchemaSubset.ts`、`packValidatorReport.ts`（40 测试）、`scripts/validate-pack.mjs`（`npm run validate:pack -- --builtin --strict`：6/6 有效、0 硬错误、28/28 金印槽；最初的 33 条可选 `distractorFeedback` 建议项已于 V6 清零至 0/0）
 - [x] S02 安全 CSV & Anki TSV 课程互通：`packInterop.ts`（RFC-4180 CSV + Anki 2.1.54+ TSV 导出/导入、OWASP 公式注入中和、零 PII 邮箱/手机号拦截、结构化防越权固定降级为 `practice · educator-edited`，42 测试）与 `PackInteropPanel.tsx`（接入 `EducatorPackStudio.tsx`）+ `WQPACK_SPEC.md` §15
 - [x] S03 交互式合成评测沙箱：`evaluatorSandbox.ts` + `EvaluatorSandboxModal.tsx`（3 个零 PII 确定性合成角色严格隔离在 `seat-turtle`，绝不触碰 `seat-default`，全程 `SYNTHETIC DEMO DATA` 水印，班级热图合成回执强制 `dataOrigin: 'synthetic-simulation'`，支持 `/demo?sandbox=open` 一键直达）
 - [x] S04 自动化隐私、标准与打包体积 CI 守卫：`budgetAudit.ts` + `scripts/audit-budgets.mjs`（`npm run audit:budgets`，5/5 审计项：零未批准外链/追踪器、严格 8 键回执白名单、`public/sw.js` 策略一致、内置 6 章 `.wqpack.json` v1 标准 + 28/28 槽位 + 建议项不退化上限、Next.js 静态 JS 体积预算）

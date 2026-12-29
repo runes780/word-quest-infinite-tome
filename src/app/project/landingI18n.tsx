@@ -255,8 +255,8 @@ export const landingCopy = {
         },
       ],
       readAlong: {
-        title: 'Interactive Read-Along',
-        body: 'Restored pages read aloud one sentence at a time with 0.75× Slow Story pacing and a zero-penalty "I Read It Aloud" self-check. An optional Chinese peek resets on every page.',
+        title: 'Interactive Read-Along & Living Word Notes',
+        body: 'Restored pages unveil live as you solve them, read aloud sentence by sentence (with 0.75× Slow Story pacing and a zero-penalty "I Read It Aloud" check), let you tap any highlighted word for an offline bilingual word note, and unlock a private, ungraded Page 6 where you write and hear your own ending.',
       },
       goldSeal: {
         title: '100% Offline Gold-Seal Earnability',
@@ -706,8 +706,8 @@ export const landingCopy = {
         },
       ],
       readAlong: {
-        title: '逐句跟读',
-        body: '已修复的故事页会逐句朗读并高亮当前句子，支持 0.75× 慢速故事，以及零惩罚的"我大声读过了"自我检查。可选的中文对照每翻一页自动收起。',
+        title: '逐句跟读与活绘本点查词卡',
+        body: '答对瞬间即点亮并展开当页故事；支持 0.75× 慢速故事逐句跟读与零惩罚“我大声读过了”自检，轻点任意高亮词可打开离线双语词卡听发音，还可写下并朗读属于自己的私密不打分“第 6 页”。',
       },
       goldSeal: {
         title: '100% 离线可获得黄金印章',
