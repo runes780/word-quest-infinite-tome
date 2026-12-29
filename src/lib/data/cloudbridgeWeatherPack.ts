@@ -196,10 +196,12 @@ const CLOUDBRIDGE_WEATHER_ITEMS: StarterItem[] = [
         }
     },
     {
-        // Irregular past #3 as a Listen First retrieval: hear `kept` before reading it.
+        // Irregular past #3 as a Listen First retrieval: hear `kept` before reading it. Red-Team P2-1: the stem
+        // pairs the finished adverb `Last week` with a finished completion (`up to date`), not with the habitual
+        // `every morning`, so the past form is the only form that fits the whole sentence.
         id: 'cloudbridge-past-kept-listen',
         type: 'grammar',
-        question: 'Last week, Rowan ___ (keep) the wind vane log every morning. Which verb completes the sentence?',
+        question: 'Last week, Rowan ___ (keep) the wind vane log up to date. Which verb completes the sentence?',
         options: ['kept', 'keeped', 'keep', 'keeps'],
         correctAnswer: 'kept',
         explanation: 'Last week signals the past. Keep is a shape-shifting irregular verb, so its past form is kept, never keeped.',
@@ -208,16 +210,16 @@ const CLOUDBRIDGE_WEATHER_ITEMS: StarterItem[] = [
         questionMode: 'choice',
         learningObjectiveId: 'past_tense_basic',
         assessmentRole: 'practice',
-        sourceContextSpan: 'Last week, Rowan kept the wind vane log every morning.',
+        sourceContextSpan: 'Last week, Rowan kept the wind vane log up to date.',
         itemFamilyId: 'family_past_irregular_kept',
         contextId: 'cloudbridge_past_kept_context_1',
         equivalenceGroup: 'equiv_past_irregular_keep_kept',
         gremlinId: 'clock-thief',
-        interactionPayload: { kind: 'listen-first', spokenText: 'Last week, Rowan kept the wind vane log every morning.', transcriptHint: 'Last week, Rowan ___ (keep) the wind vane log every morning.', hideTextByDefault: true },
+        interactionPayload: { kind: 'listen-first', spokenText: 'Last week, Rowan kept the wind vane log up to date.', transcriptHint: 'Last week, Rowan ___ (keep) the wind vane log up to date.', hideTextByDefault: true },
         distractorFeedback: {
             keeped: { causeTag: 'distractor_trap', tip: 'Keeped looks logical — you used the -ed rule! But keep is a shape-shifter and never takes -ed. Its past form is a whole new word. Whisper it: keep, kept.', tipZh: 'keeped 看起来很合理——你用上了 -ed 规则！但 keep 是会变形的动词，从不加 -ed。它的过去式是一个全新的词。轻声读一读：keep, kept。' },
             keep: { causeTag: 'tense_confusion', tip: 'Keep is the base form. Last week is a past-time clue, so the verb must change — and keep changes shape instead of adding -ed.', tipZh: 'keep 是动词原形。Last week 是过去时间线索，动词必须变化——keep 是变形，而不是加 -ed。' },
-            keeps: { causeTag: 'tense_confusion', tip: 'Keeps is the present habit form for one person (Rowan keeps the log every week). Last week points to finished mornings, so keeps cannot fit.', tipZh: 'keeps 是第三人称单数的现在习惯形式（Rowan keeps the log every week）。Last week 指向已经结束的那些早晨，所以 keeps 不合适。' }
+            keeps: { causeTag: 'tense_confusion', tip: 'Keeps is the present habit form for one person (Rowan keeps the log every week). Last week points to a finished week, so keeps cannot fit.', tipZh: 'keeps 是第三人称单数的现在习惯形式（Rowan keeps the log every week）。Last week 指向已经结束的那一周，所以 keeps 不合适。' }
         }
     },
     {

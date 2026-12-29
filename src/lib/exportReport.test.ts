@@ -67,4 +67,13 @@ describe('privacy-safe report export', () => {
         expect(html).not.toContain('tracker.css');
         expect(printWindow.print).toHaveBeenCalled();
     });
+
+    test('strips inline style attributes containing external url() references (Red-Team P2-6)', () => {
+        const source = document.createElement('div');
+        source.innerHTML = '<div data-testid="safe" style="background:url(https://tracker.invalid/px.png)">ok</div>';
+        const clone = createPrivacySafeExportClone(source);
+        const child = clone.querySelector('[data-testid="safe"]') as HTMLElement;
+        expect(child.getAttribute('style')).toBeNull();
+        expect(child.textContent).toBe('ok');
+    });
 });

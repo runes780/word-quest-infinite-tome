@@ -240,9 +240,9 @@ const ITEMS: GoldenItem[] = [
         gremlinId: 'signpost',
         interactionPayload: { kind: 'spot-fix', tokens: ['The', 'library', 'opens', 'in', 'nine', 'o’clock', '.'], bugIndex: 3, correctFix: 'at', fixOptions: ['at', 'in', 'on', 'under'], clueIndex: 5, gremlinId: 'signpost' },
         distractorFeedback: {
-            in: { causeTag: 'preposition', tip: 'In is for longer periods: in June, in summer, in the morning. Nine o’clock is an exact clock time, and clock times take at.', tipZh: 'in 用于较长的时间段：in June、in summer、in the morning。nine o’clock 是具体的钟点，钟点用 at。' },
-            on: { causeTag: 'preposition', tip: 'On is for days and dates: on Monday, on June 5th. Nine o’clock is a clock time, not a day, so it takes at.', tipZh: 'on 用于星期和日期：on Monday、on June 5th。nine o’clock 是钟点，不是日期，所以用 at。' },
-            under: { causeTag: 'preposition', tip: 'Under tells where something is (under the desk), not when. This sentence is about time, and clock times take at.', tipZh: 'under 表示位置（under the desk），不表示时间。这句话说的是时间，钟点用 at。' }
+            in: { causeTag: 'preposition_place_time', tip: 'In is for longer periods: in June, in summer, in the morning. Nine o’clock is an exact clock time, and clock times take at.', tipZh: 'in 用于较长的时间段：in June、in summer、in the morning。nine o’clock 是具体的钟点，钟点用 at。' },
+            on: { causeTag: 'preposition_place_time', tip: 'On is for days and dates: on Monday, on June 5th. Nine o’clock is a clock time, not a day, so it takes at.', tipZh: 'on 用于星期和日期：on Monday、on June 5th。nine o’clock 是钟点，不是日期，所以用 at。' },
+            under: { causeTag: 'preposition_place_time', tip: 'Under tells where something is (under the desk), not when. This sentence is about time, and clock times take at.', tipZh: 'under 表示位置（under the desk），不表示时间。这句话说的是时间，钟点用 at。' }
         }
     },
 
@@ -266,9 +266,9 @@ const ITEMS: GoldenItem[] = [
         gremlinId: 'signpost',
         interactionPayload: { kind: 'evidence-highlight', passageSegments: ['Mia’s birthday is in June.', 'Leo’s birthday is in July.', 'The summer fair is in August.'], evidenceIndices: [0, 1, 2], scaffoldCandidateIndices: [0, 1, 2], followUpPrompt: 'Which preposition goes before a month?' },
         distractorFeedback: {
-            on: { causeTag: 'preposition', tip: 'On is for single days and dates: on Monday, on June 5th. A whole month is a longer period, and months take in.', tipZh: 'on 用于具体的某一天或日期：on Monday、on June 5th。整个月是更长的时间段，月份用 in。' },
-            at: { causeTag: 'preposition', tip: 'At is for exact clock times: at nine o’clock. A month is a wide stretch of time, and wide stretches take in.', tipZh: 'at 用于具体的钟点：at nine o’clock。月份是一段较长的时间，较长的时间段用 in。' },
-            under: { causeTag: 'preposition', tip: 'Under tells where something is (under the desk), not when. The story says in June, in July, in August: months take in.', tipZh: 'under 表示位置（under the desk），不表示时间。故事里说 in June、in July、in August：月份用 in。' }
+            on: { causeTag: 'preposition_place_time', tip: 'On is for single days and dates: on Monday, on June 5th. A whole month is a longer period, and months take in.', tipZh: 'on 用于具体的某一天或日期：on Monday、on June 5th。整个月是更长的时间段，月份用 in。' },
+            at: { causeTag: 'preposition_place_time', tip: 'At is for exact clock times: at nine o’clock. A month is a wide stretch of time, and wide stretches take in.', tipZh: 'at 用于具体的钟点：at nine o’clock。月份是一段较长的时间，较长的时间段用 in。' },
+            under: { causeTag: 'preposition_place_time', tip: 'Under tells where something is (under the desk), not when. The story says in June, in July, in August: months take in.', tipZh: 'under 表示位置（under the desk），不表示时间。故事里说 in June、in July、in August：月份用 in。' }
         }
     },
     {
@@ -492,9 +492,9 @@ const ITEMS: GoldenItem[] = [
         // every tile. Two traps is the authored maximum.
         interactionPayload: { kind: 'sentence-build', tiles: ['nine', 'opens', 'The', 'at', 'library', 'o’clock', '.'], correctOrder: ['The', 'library', 'opens', 'at', 'nine', 'o’clock', '.'], distractorTiles: ['in', 'on'] },
         distractorFeedback: {
-            'The library opens in nine o’clock.': { causeTag: 'preposition', tip: 'In is for longer periods such as months or seasons. An exact clock time takes at.', tipZh: 'in 用于月份或季节等较长时间段。具体的钟点前面要用 at。' },
+            'The library opens in nine o’clock.': { causeTag: 'preposition_place_time', tip: 'In is for longer periods such as months or seasons. An exact clock time takes at.', tipZh: 'in 用于月份或季节等较长时间段。具体的钟点前面要用 at。' },
             'At nine o’clock the library opens.': { causeTag: 'spelling_or_form', tip: 'Start with the subject (The library) and verb (opens), then finish with the clock-time phrase.', tipZh: '先写主语（The library）和动词（opens），最后再接钟点时间短语。' },
-            'The library opens on nine o’clock.': { causeTag: 'preposition', tip: 'On is for days and dates (on Monday). Exact clock times use at instead of on.', tipZh: 'on 用于星期和日期（on Monday）。具体钟点要用 at，不用 on。' }
+            'The library opens on nine o’clock.': { causeTag: 'preposition_place_time', tip: 'On is for days and dates (on Monday). Exact clock times use at instead of on.', tipZh: 'on 用于星期和日期（on Monday）。具体钟点要用 at，不用 on。' }
         }
     },
 

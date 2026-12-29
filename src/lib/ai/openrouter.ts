@@ -160,12 +160,12 @@ export class OpenRouterClient {
                         lastStatusCode = response.status;
 
                         if (!response.ok) {
-                            const errorText = await response.text();
-                            console.error(`[AI] API Error: ${response.status} - ${errorText}`);
+                            const errorText = (await response.text()).slice(0, 160).replace(/[\r\n]+/g, ' ');
+                            console.error(`[AI] API Error: ${response.status}`);
 
                             // Fatal errors - don't retry
                             if (response.status === 401 || response.status === 400) {
-                                throw new Error(`OpenRouter API Error: ${response.status} - ${errorText}`);
+                                throw new Error(`OpenRouter API Error: ${response.status} (${errorText})`);
                             }
 
                             // Rate limit - wait longer before retry
@@ -176,11 +176,11 @@ export class OpenRouterClient {
                                 await new Promise(r => setTimeout(r, waitTime));
                             }
 
-                            lastError = new Error(`OpenRouter API Error: ${response.status} - ${errorText}`);
+                            lastError = new Error(`OpenRouter API Error: ${response.status}`);
                             continue;
                         }
 
-                        // Stream reading using ReadableStream
+                        // Stream reading using ReadableStream with an idle-chunk abort guard (Red-Team P1-6)
                         console.log(`[AI] Reading streaming response...`);
 
                         const reader = response.body?.getReader();
@@ -192,14 +192,29 @@ export class OpenRouterClient {
                         let fullContent = '';
                         let buffer = '';
                         let chunkCount = 0;
+                        const streamIdleTimeoutMs = this.isFreeModel ? 45000 : 25000;
+                        const armStreamTimeout = () => {
+                            if (fetchTimeoutId) clearTimeout(fetchTimeoutId);
+                            fetchTimeoutId = setTimeout(() => {
+                                console.error(`[AI] Stream idle timeout after ${streamIdleTimeoutMs / 1000}s`);
+                                controller.abort();
+                                void reader.cancel().catch(() => {});
+                            }, streamIdleTimeoutMs);
+                        };
+                        armStreamTimeout();
 
                         while (true) {
                             const { done, value } = await reader.read();
 
                             if (done) {
+                                if (fetchTimeoutId) {
+                                    clearTimeout(fetchTimeoutId);
+                                    fetchTimeoutId = undefined;
+                                }
                                 console.log(`[AI] Stream complete. Total chunks: ${chunkCount}`);
                                 break;
                             }
+                            armStreamTimeout();
 
                             buffer += decoder.decode(value, { stream: true });
 

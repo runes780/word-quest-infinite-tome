@@ -156,10 +156,17 @@ export function MentorOverlay({ isOpen, onClose, question, wrongAnswer, onReveng
                     explanation: t.mentor.revengeComplete
                 };
 
-                setAnalysis(data.analysis);
+                const sanitizeMentorText = (value: unknown, maxChars: number): string =>
+                    typeof value === 'string'
+                        ? value.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxChars)
+                        : '';
+                const safeAnalysis = sanitizeMentorText(data.analysis, 600);
+                const safeNextAction = sanitizeMentorText(data.next_action, 200);
+
+                setAnalysis(safeAnalysis);
                 const normalizedCause = normalizeCauseTag(data.cause_tag);
-                setCauseTag(normalizedCause || data.cause_tag || '');
-                setNextAction(data.next_action || '');
+                setCauseTag(normalizedCause || sanitizeMentorText(data.cause_tag, 40));
+                setNextAction(safeNextAction);
                 const normalizedRevenge = normalizeRevengeQuestionPayload(
                     revengePayload,
                     question,
@@ -176,9 +183,9 @@ export function MentorOverlay({ isOpen, onClose, question, wrongAnswer, onReveng
                     wrongAnswer,
                     correctAnswer: question.options[question.correct_index],
                     explanation: question.explanation,
-                    analysis: data.analysis,
-                    causeTag: normalizedCause || data.cause_tag,
-                    nextAction: data.next_action,
+                    analysis: safeAnalysis,
+                    causeTag: normalizedCause || sanitizeMentorText(data.cause_tag, 40),
+                    nextAction: safeNextAction,
                     mentorExplanation: question.explanation,
                     options: question.options,
                     correctIndex: question.correct_index,

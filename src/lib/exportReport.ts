@@ -31,6 +31,9 @@ export function createPrivacySafeExportClone(node: HTMLElement) {
             if (name === 'href' && !attribute.value.startsWith('#')) {
                 element.removeAttribute(attribute.name);
             }
+            if (name === 'style' && /url\s*\(/i.test(attribute.value)) {
+                element.removeAttribute(attribute.name);
+            }
         }
     });
     return clone;

@@ -186,9 +186,9 @@ const LANTERN_MARKET_ITEMS: StarterItem[] = [
         gremlinId: 'signpost',
         interactionPayload: { kind: 'sentence-build', tiles: ['gates', 'opens', 'The', 'between', 'Lantern', 'old', 'two', 'Market', 'the', '.'], correctOrder: ['The', 'Lantern', 'Market', 'opens', 'between', 'the', 'two', 'old', 'gates', '.'], distractorTiles: ['in', 'on'] },
         distractorFeedback: {
-            'The Lantern Market opens on the two old gates.': { causeTag: 'preposition', tip: 'On means resting on top of a surface. A market set in the middle of two gates uses between.', tipZh: 'on 表示在表面之上。集市开在两扇大门中间，要用 between。' },
-            'The Lantern Market opens in the two old gates.': { causeTag: 'preposition', tip: 'In means enclosed inside something. When one gate sits on each side, use between.', tipZh: 'in 表示在某个空间内部。左右各有一扇门、在两者中间时要用 between。' },
-            'The Lantern Market opens under the two old gates.': { causeTag: 'preposition', tip: 'Under means directly below something. The clue "two old gates" asks for the middle space: between.', tipZh: 'under 表示在正下方。线索“two old gates”指向两者中间的空间，要用 between。' }
+            'The Lantern Market opens on the two old gates.': { causeTag: 'preposition_place_time', tip: 'On means resting on top of a surface. A market set in the middle of two gates uses between.', tipZh: 'on 表示在表面之上。集市开在两扇大门中间，要用 between。' },
+            'The Lantern Market opens in the two old gates.': { causeTag: 'preposition_place_time', tip: 'In means enclosed inside something. When one gate sits on each side, use between.', tipZh: 'in 表示在某个空间内部。左右各有一扇门、在两者中间时要用 between。' },
+            'The Lantern Market opens under the two old gates.': { causeTag: 'preposition_place_time', tip: 'Under means directly below something. The clue "two old gates" asks for the middle space: between.', tipZh: 'under 表示在正下方。线索“two old gates”指向两者中间的空间，要用 between。' }
         }
     },
     {
@@ -236,8 +236,8 @@ const LANTERN_MARKET_ITEMS: StarterItem[] = [
         gremlinId: 'fog-clue',
         interactionPayload: { kind: 'evidence-highlight', passageSegments: ['The tea stall stood beside the lantern arch.', 'Its sign was painted green, and a small copper bell hung above the counter.', 'Kai read the sign twice.'], evidenceIndices: [1], scaffoldCandidateIndices: [0, 1, 2] },
         distractorFeedback: {
-            'a green paper lantern': { causeTag: 'reading_detail', tip: 'The green thing at the tea stall is the sign, and the paper lantern is Kai’s, from the ink stall. The sentence about the counter names what hung above it.', tipZh: '茶摊上绿色的东西是招牌，纸灯笼是凯在墨水摊做的。写柜台的句子说明了挂在上面的是什么。' },
-            'a red ribbon': { causeTag: 'reading_detail', tip: 'The red ribbon is Hana’s wish ribbon, tied to the ribbon bridge, not hung at the tea stall. Go back to the sentence about the counter.', tipZh: '红丝带是哈娜的心愿丝带，系在丝带桥上，不是挂在茶摊。回到写柜台的那一句。' },
+            'a green paper lantern': { causeTag: 'reading_detail', tip: 'The green thing at the tea stall is the sign, and the paper lantern is Kai’s, from the ink stall. The sentence about the counter names what hung above it.', tipZh: '茶摊上绿色的东西是招牌，纸灯笼是 Kai 在墨水摊做的。写柜台的句子说明了挂在上面的是什么。' },
+            'a red ribbon': { causeTag: 'reading_detail', tip: 'The red ribbon is Hana’s wish ribbon, tied to the ribbon bridge, not hung at the tea stall. Go back to the sentence about the counter.', tipZh: '红丝带是 Hana 的心愿丝带，系在丝带桥上，不是挂在茶摊。回到写柜台的那一句。' },
             'a stone gate': { causeTag: 'reading_detail', tip: 'The stone gates are where the market opens, not above a counter. The second sentence names what hung there.', tipZh: '石门是集市开市的地方，不是柜台上方。第二句说明了挂在上面的是什么。' }
         }
     },

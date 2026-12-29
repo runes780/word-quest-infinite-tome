@@ -25,6 +25,7 @@ import {
     SANDBOX_STATE_CHANGED_EVENT,
     SYNTHETIC_DEMO_STAMP_EN,
     SYNTHETIC_DEMO_STAMP_ZH,
+    SandboxSeatOccupiedError,
     applySandboxPersona,
     exitSandboxToDefaultDesk,
     getActiveSandboxState,
@@ -46,7 +47,11 @@ export const SANDBOX_COPY = {
         bannerExit: 'Exit Sandbox',
         title: '60-Second Evaluator Sandbox',
         subtitle: 'Experience the full 4-week Word Quest loop in one click using 100% synthetic data.',
-        isolationNotice: 'Runs exclusively on the isolated Turtle Seat (seat-turtle). Your real Default Desk and other seats are never modified. Zero real student names, zero API keys, zero cloud calls.',
+        isolationNotice: 'Runs exclusively on the dedicated Turtle Seat (seat-turtle) and overwrites Turtle Seat only. Your real Default Desk and Seats B–E are never modified. Zero real student names, zero API keys, zero cloud calls.',
+        confirmReplaceTurtleTitle: 'Turtle Seat already has {count} local practice record(s).',
+        confirmReplaceTurtleBody: 'Loading a sandbox persona will wipe Turtle Seat (Default Desk and Seats B–E remain untouched). Confirm to continue.',
+        confirmReplaceTurtleAction: 'Overwrite Turtle Seat & Load Persona',
+        cancelReplace: 'Cancel',
         loadPersona: 'Load Persona',
         loadingPersona: 'Loading synthetic persona…',
         activeTag: 'Active on Turtle Seat',
@@ -68,7 +73,11 @@ export const SANDBOX_COPY = {
         bannerExit: '退出沙箱',
         title: '60 秒合成评测沙箱',
         subtitle: '一键加载 100% 合成数据，在 60 秒内完整体验四周学习闭环与课堂热图。',
-        isolationNotice: '严格运行在隔离的「海龟席位（seat-turtle）」上，绝不会修改您的默认书桌或其他席位。不含真实学生姓名，无需 API 密钥，零云端请求。',
+        isolationNotice: '严格运行在专用的「海龟席位（seat-turtle）」上，仅覆盖海龟席位；您的默认书桌与 B–E 席位绝不会被修改。不含真实学生姓名，无需 API 密钥，零云端请求。',
+        confirmReplaceTurtleTitle: '海龟席位当前已有 {count} 条本地练习记录。',
+        confirmReplaceTurtleBody: '加载合成演示角色将清空海龟席位（默认书桌与 B–E 席位完全不受影响）。确认后才会覆盖。',
+        confirmReplaceTurtleAction: '确认覆盖海龟席位并加载',
+        cancelReplace: '取消',
         loadPersona: '加载此角色',
         loadingPersona: '正在加载合成数据…',
         activeTag: '当前在海龟席位生效',
@@ -261,14 +270,17 @@ export function EvaluatorSandboxModal({ open, language, onClose, returnFocusTo }
         }
     };
 
-    const handleLoadPersona = async (personaId: SandboxPersonaId) => {
+    const [pendingConfirm, setPendingConfirm] = useState<{ personaId: SandboxPersonaId; count: number } | null>(null);
+
+    const handleLoadPersona = async (personaId: SandboxPersonaId, confirmReplaceRealTurtleSeat = false) => {
         if (busyPersona) return;
         setBusyPersona(personaId);
         setErrorMessage(null);
         setStatusMessage(null);
+        setPendingConfirm(null);
         try {
             resetGame();
-            const result = await applySandboxPersona(personaId);
+            const result = await applySandboxPersona(personaId, { confirmReplaceRealTurtleSeat });
             await hydrateLearningRun();
             setLastLoaded(result);
             const meta = getSandboxPersonaMeta(personaId);
@@ -279,8 +291,12 @@ export function EvaluatorSandboxModal({ open, language, onClose, returnFocusTo }
                 receipts: String(result.receiptCount)
             }));
         } catch (error) {
-            console.error(error);
-            setErrorMessage(copy.errorNotice);
+            if (error instanceof SandboxSeatOccupiedError) {
+                setPendingConfirm({ personaId, count: error.existingRecordCount });
+            } else {
+                console.error(error);
+                setErrorMessage(copy.errorNotice);
+            }
         } finally {
             setBusyPersona(null);
         }
@@ -364,6 +380,42 @@ export function EvaluatorSandboxModal({ open, language, onClose, returnFocusTo }
                     <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                     <p>{copy.isolationNotice}</p>
                 </div>
+
+                {pendingConfirm && (
+                    <div
+                        role="alert"
+                        data-testid="sandbox-turtle-occupied-confirm"
+                        className="mt-3 space-y-2.5 rounded-2xl border-2 border-amber-600/50 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-950 dark:border-amber-400/50 dark:bg-amber-950/60 dark:text-amber-100"
+                    >
+                        <p className="font-black">
+                            {fill(copy.confirmReplaceTurtleTitle, { count: String(pendingConfirm.count) })}
+                        </p>
+                        <p>{copy.confirmReplaceTurtleBody}</p>
+                        <div className="flex flex-wrap gap-2 pt-1">
+                            <button
+                                type="button"
+                                data-testid="sandbox-confirm-overwrite-turtle"
+                                onClick={() => void handleLoadPersona(pendingConfirm.personaId, true)}
+                                className={cn(
+                                    'inline-flex min-h-[44px] items-center rounded-xl bg-amber-900 px-3.5 py-2 text-xs font-black text-white hover:bg-amber-800 dark:bg-amber-300 dark:text-amber-950 dark:hover:bg-amber-200',
+                                    FOCUS_RING
+                                )}
+                            >
+                                {copy.confirmReplaceTurtleAction}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setPendingConfirm(null)}
+                                className={cn(
+                                    'inline-flex min-h-[44px] items-center rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-bold text-foreground hover:bg-secondary',
+                                    FOCUS_RING
+                                )}
+                            >
+                                {copy.cancelReplace}
+                            </button>
+                        </div>
+                    </div>
+                )}
 
                 <div className="mt-4 space-y-3">
                     {SANDBOX_PERSONAS.map((persona) => {

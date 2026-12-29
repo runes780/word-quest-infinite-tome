@@ -1,6 +1,8 @@
 import type { LearningRunState } from '@/lib/data/learningRunEngine';
 import type { LearningEventSource } from '@/db/db';
 import type { GameState, Monster, PlayerStats, StoreGet, StoreSet } from '@/store/types';
+import { goldenUnitPackMonsters } from '@/lib/data/goldenUnitPack';
+import type { UnitPackMonster } from '@/lib/data/unitPack';
 import {
     planCorrectAnswerTransition,
     planWrongAnswerTransition,
@@ -435,6 +437,24 @@ describe('submitAnswer', () => {
         expect(reviewCard).toHaveBeenCalledWith('hash_apple', 'again', expect.objectContaining({ skillTag: 'vocab_core' }));
         expect(updateSkillMastery).toHaveBeenCalledWith('vocab_core', 'wrong');
         expect(order).toEqual(['mistake', 'review', 'objective', 'event']);
+    });
+
+    test('a Golden Pack miss carries its authored trap tag onto the session answer and the learning event with no mentor call (P0-1)', async () => {
+        const went = goldenUnitPackMonsters().find((monster) => (monster as UnitPackMonster).packItemId === 'past-went-spot-fix') as Monster;
+        expect(went.causeTag).toBeUndefined();
+        const store = createStore({ questions: [went] });
+
+        const result = submitAnswer({ ...store, readBlessingEffect: () => null }, went.options.indexOf('goed'), { responseLatencyMs: 700 });
+        await flush();
+
+        expect(result.correct).toBe(false);
+        expect(store.sets[0]).toEqual(expect.objectContaining({
+            userAnswers: [expect.objectContaining({ userChoice: 'goed', isCorrect: false, causeTag: 'distractor_trap' })]
+        }));
+        expect(logLearningEvent).toHaveBeenCalledTimes(1);
+        expect(logLearningEvent).toHaveBeenCalledWith(expect.objectContaining({ eventType: 'answer', result: 'wrong', causeTag: 'distractor_trap' }));
+        // The mentor path is untouched: only the plain mistake is written, exactly as before.
+        expect(logMistake).toHaveBeenCalledWith(expect.objectContaining({ wrongAnswer: 'goed', correctAnswer: 'went' }));
     });
 
     test('twinRepairQueued is present only when a twin was actually scheduled', () => {

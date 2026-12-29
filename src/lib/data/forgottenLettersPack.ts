@@ -102,7 +102,7 @@ const FORGOTTEN_LETTERS_ITEMS: StarterItem[] = [
         options: ['blurred and hard to read', 'written in red ink', 'sealed with wax', 'folded many times'],
         correctAnswer: 'blurred and hard to read',
         explanation: 'Clara held the postcard close to the lamp to read it, so smudged means blurred and hard to read.',
-        hint: 'Why would Clara need the lamp to read the town?',
+        hint: 'Why would Clara need the lamp to read the address?',
         skillTag: 'vocab_context:smudged',
         questionMode: 'choice',
         learningObjectiveId: 'vocab_context_meaning',
@@ -214,8 +214,8 @@ const FORGOTTEN_LETTERS_ITEMS: StarterItem[] = [
         gremlinId: 'fog-clue',
         interactionPayload: { kind: 'evidence-highlight', passageSegments: ['The sorting desk held three trays.', 'The first tray was marked Tuesday, and the second was marked Friday.', 'Clara found the harbor postcard in the Tuesday tray, but its stamp said Friday.'], evidenceIndices: [2], scaffoldCandidateIndices: [0, 1, 2] },
         distractorFeedback: {
-            Tuesday: { causeTag: 'reading_detail', tip: 'Tuesday is the tray the postcard was found in, not what its stamp said. Read the last clause again.', tipZh: 'Tuesday 是明信片被找到的托盘，不是邮票上写的日子。再读一遍最后一个分句。' },
-            Wednesday: { causeTag: 'reading_detail', tip: 'No tray or stamp is marked Wednesday in this story. The third sentence names the day on the stamp.', tipZh: '这个故事里没有托盘或邮票标着 Wednesday。第三句说明了邮票上的日子。' },
+            Tuesday: { causeTag: 'reading_detail', tip: 'Tuesday is the tray the postcard was found in, not what its stamp said. Read the last clause again.', tipZh: 'Tuesday 是明信片被找到的托盘，不是邮戳上写的日子。再读一遍最后一个分句。' },
+            Wednesday: { causeTag: 'reading_detail', tip: 'No tray or stamp is marked Wednesday in this story. The third sentence names the day on the stamp.', tipZh: '这个故事里没有托盘或邮戳标着 Wednesday。第三句说明了邮戳上的日子。' },
             Saturday: { causeTag: 'reading_detail', tip: 'Nothing in the story mentions Saturday. Go back to the sentence about the harbor postcard.', tipZh: '故事里没有提到 Saturday。回到写海港明信片的那一句。' }
         }
     },
@@ -245,14 +245,15 @@ const FORGOTTEN_LETTERS_ITEMS: StarterItem[] = [
         }
     },
     {
-        // Reading inference: no train, no taxi, walking boots, a water bottle.
+        // Reading inference: no train, no taxi, walking boots, a water bottle. The third sentence is a scaffold
+        // candidate only (never evidence): Taro locks up and leaves, which fits the walk home instead of dangling.
         id: 'archive-infer-missedtrain-evidence',
         type: 'reading',
-        question: 'Read: "The last train had left, and the taxi rank by the station stood empty. Taro picked up his walking boots and filled a water bottle. The archive lamp was still burning." What can you infer?',
+        question: 'Read: "The last train had left, and the taxi rank by the station stood empty. Taro picked up his walking boots and filled a water bottle. Taro locked the archive door and stepped out into the dusk." What can you infer?',
         options: ['Taro expects to walk home.', 'Taro thinks the trains are too slow.', 'Taro has lost his boots.', 'The taxi rank is being repaired.'],
         correctAnswer: 'Taro expects to walk home.',
         explanation: 'No train, no taxi, plus walking boots and a water bottle are clues that Taro expects to walk home.',
-        hint: 'Connect the empty station and the walking boots.',
+        hint: 'Connect the empty taxi rank and the walking boots.',
         skillTag: 'reading_inference:missed_train',
         questionMode: 'choice',
         learningObjectiveId: 'reading_inference',
@@ -262,7 +263,7 @@ const FORGOTTEN_LETTERS_ITEMS: StarterItem[] = [
         contextId: 'archive_infer_walk_context_1',
         equivalenceGroup: 'equiv_no_train_boots_walk',
         gremlinId: 'fog-clue',
-        interactionPayload: { kind: 'evidence-highlight', passageSegments: ['The last train had left, and the taxi rank by the station stood empty.', 'Taro picked up his walking boots and filled a water bottle.', 'The archive lamp was still burning.'], evidenceIndices: [0, 1], scaffoldCandidateIndices: [0, 1, 2] },
+        interactionPayload: { kind: 'evidence-highlight', passageSegments: ['The last train had left, and the taxi rank by the station stood empty.', 'Taro picked up his walking boots and filled a water bottle.', 'Taro locked the archive door and stepped out into the dusk.'], evidenceIndices: [0, 1], scaffoldCandidateIndices: [0, 1, 2] },
         distractorFeedback: {
             'Taro thinks the trains are too slow.': { causeTag: 'inference_gap', tip: 'The last train had already left; nobody is judging its speed. The clues are the boots and the water bottle: he will walk.', tipZh: '末班车已经开走了，没有人在评判它的速度。线索是靴子和水壶：他要走路。' },
             'Taro has lost his boots.': { causeTag: 'inference_gap', tip: 'Taro picked up his boots, so he has them. The clues point to a long walk, not a loss.', tipZh: 'Taro 拿起了靴子，说明靴子在他手里。线索指向一段长路，而不是丢失。' },
@@ -509,13 +510,15 @@ const FORGOTTEN_LETTERS_ITEMS: StarterItem[] = [
         }
     },
     {
-        // Place-preposition transfer: `behind` in a fresh coat-and-door context (near transfer).
+        // Place-preposition transfer: `behind` in a fresh umbrella-and-door context (near transfer). Red-Team P2-1:
+        // the stem is one only `behind` can complete. (The earlier coat-on-a-hook stem also accepted `on`.) An
+        // umbrella stand cannot stand *on* or *in* a door, and `between` would need a second landmark.
         id: 'archive-prep-behind-transfer',
         type: 'grammar',
-        question: 'Old Marlow hung his coat ___ the archive door before lighting the lamp. Choose the preposition for the place.',
+        question: 'Old Marlow\'s spare umbrella stood ___ the archive door. Choose the preposition for the place.',
         options: ['behind', 'between', 'on', 'in'],
         correctAnswer: 'behind',
-        explanation: 'The coat hung at the back of the archive door, out of sight, so behind fits.',
+        explanation: 'The umbrella stood at the back of the archive door, out of sight, so behind fits.',
         hint: 'Think about where something hides out of sight.',
         skillTag: 'preposition_place:behind',
         questionMode: 'choice',
@@ -524,15 +527,15 @@ const FORGOTTEN_LETTERS_ITEMS: StarterItem[] = [
         transferDistance: 'near',
         reviewerStatus: 'system-reviewed',
         supportLevel: 0,
-        sourceContextSpan: 'Old Marlow hung his coat behind the archive door before lighting the lamp.',
+        sourceContextSpan: 'Old Marlow\'s spare umbrella stood behind the archive door.',
         itemFamilyId: 'family_preposition_place_behind',
         contextId: 'archive_prep_behind_context_3',
         equivalenceGroup: 'equiv_behind_place',
         gremlinId: 'signpost',
         distractorFeedback: {
-            between: { causeTag: 'preposition_place_time', tip: 'Between needs one thing on each side, but only the archive door is named. The coat hung at its back, so behind fits.', tipZh: 'between 需要两边各有一个东西，但这里只提到档案馆的门。外套挂在门后，所以用 behind。' },
-            on: { causeTag: 'preposition_place_time', tip: 'On is for resting on a surface (on the table). A coat may hang on a hook, but this sentence hides it at the back of the door, so behind fits.', tipZh: 'on 表示在……上面（on the table）。外套可以挂在钩子上，但这句话把它藏在门后，所以用 behind。' },
-            in: { causeTag: 'preposition_place_time', tip: 'In is for being inside something (in the jar). The coat is not inside the door; it hangs at the back of it, so behind fits.', tipZh: 'in 表示在……里面（in the jar）。外套不在门里面，而是挂在门后，所以用 behind。' }
+            between: { causeTag: 'preposition_place_time', tip: 'Between needs one thing on each side, but only the archive door is named. The umbrella stood at its back, so behind fits.', tipZh: 'between 需要两边各有一个东西，但这里只提到档案馆的门。雨伞立在门后，所以用 behind。' },
+            on: { causeTag: 'preposition_place_time', tip: 'On is for resting on a surface (on the table). An umbrella stands on the floor, not on a door; it waited at the back of the door, so behind fits.', tipZh: 'on 表示在……上面（on the table）。雨伞立在地上，不会立在门上面；它在门后面，所以用 behind。' },
+            in: { causeTag: 'preposition_place_time', tip: 'In is for being inside something (in the jar). The umbrella is not inside the door; it stands at the back of it, so behind fits.', tipZh: 'in 表示在……里面（in the jar）。雨伞不在门里面，而是立在门后面，所以用 behind。' }
         }
     },
     {
@@ -543,7 +546,7 @@ const FORGOTTEN_LETTERS_ITEMS: StarterItem[] = [
         options: ['Clara expects to walk home in the rain.', 'Clara thinks the ferry is too slow.', 'Clara has forgotten her coat.', 'The coast road is closed.'],
         correctAnswer: 'Clara expects to walk home in the rain.',
         explanation: 'No ferry, a full bus, a raincoat, and the coast road are clues that Clara expects to walk home in the rain.',
-        hint: 'Connect the empty ferry, the full bus, and the raincoat.',
+        hint: 'Connect the stopped ferry, the full bus, and the raincoat.',
         skillTag: 'reading_inference:missed_train',
         questionMode: 'choice',
         learningObjectiveId: 'reading_inference',

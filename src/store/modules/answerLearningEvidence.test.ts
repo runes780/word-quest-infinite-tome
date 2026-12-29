@@ -1,5 +1,11 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { LearningEvent } from '@/db/db';
 import type { Monster } from '@/store/gameStore';
-import { buildAnswerLearningEvidence, buildUserAnswer, effectiveHintUsed } from './answerLearningEvidence';
+import { aggregateClassroomReceipts, buildClassroomReceipt } from '@/lib/data/classroomReceipt';
+import { goldenUnitPackMonsters } from '@/lib/data/goldenUnitPack';
+import type { UnitPackMonster } from '@/lib/data/unitPack';
+import { buildAnswerLearningEvidence, buildUserAnswer, effectiveHintUsed, resolveAnswerCauseTag } from './answerLearningEvidence';
 
 const question: Monster = {
     id: 42,
@@ -460,5 +466,116 @@ describe('Strategy Pouch and Twin Verification Check telemetry (P06)', () => {
         expect(effectiveHintUsed(true, undefined)).toBe(true);
         expect(effectiveHintUsed(false, 'echo-read')).toBe(true);
         expect(effectiveHintUsed(undefined, 'echo-read')).toBe(true);
+    });
+});
+
+describe('authored distractor cause tags reach the learning evidence (Red-Team P0-1 · CauseTag plumbing)', () => {
+    const FIXED_NOW = Date.parse('2026-12-02T10:00:00.000Z');
+    const goldenMonster = (packItemId: string): Monster => {
+        const monster = goldenUnitPackMonsters().find((candidate) => (candidate as UnitPackMonster).packItemId === packItemId);
+        if (!monster) throw new Error(`Golden Pack fixture missing: ${packItemId}`);
+        return monster as Monster;
+    };
+    const went = goldenMonster('past-went-spot-fix');
+    const miss = (monster: Monster, selectedOption: string) => buildAnswerLearningEvidence({
+        question: monster,
+        selectedOption,
+        result: 'wrong',
+        questionHash: `hash_${(monster as UnitPackMonster).packItemId ?? monster.id}`,
+        responseLatencyMs: 1500,
+        source: 'battle',
+        isCritical: false
+    });
+
+    test('fixture honesty: the Golden Pack trap item carries no question-level tag; its diagnosis lives only in the authored bilingual coaching', () => {
+        expect(went.causeTag).toBeUndefined();
+        expect(went.options).toContain('goed');
+        expect(went.distractorFeedback?.goed?.causeTag).toBe('distractor_trap');
+        expect(went.distractorFeedback?.goed?.tipZh).toBeTruthy();
+    });
+
+    test('answering a Golden Pack item wrong with `goed` records causeTag `distractor_trap` on the user answer and the learning event, with zero manual tag injection', () => {
+        const answer = buildUserAnswer({ question: went, selectedOption: 'goed', result: 'wrong', questionHash: 'hash_went_goed' });
+        const evidence = miss(went, 'goed');
+
+        expect(answer).toEqual(expect.objectContaining({
+            userChoice: 'goed',
+            correctChoice: 'went',
+            isCorrect: false,
+            causeTag: 'distractor_trap'
+        }));
+        expect(evidence.learningEvent).toEqual(expect.objectContaining({
+            eventType: 'answer',
+            result: 'wrong',
+            learningObjectiveId: 'past_tense_basic',
+            causeTag: 'distractor_trap'
+        }));
+        // The diagnosis never rides on the FSRS card or the mistake record, and the question is never mutated.
+        expect(evidence.review.questionData).not.toHaveProperty('causeTag');
+        expect(evidence.mistake).toEqual(expect.objectContaining({ wrongAnswer: 'goed', correctAnswer: 'went' }));
+        expect(evidence.mistake).not.toHaveProperty('causeTag');
+        expect(went.causeTag).toBeUndefined();
+    });
+
+    test('the authored trap tag flows into buildClassroomReceipt causeTagCounts and onto the Clock-Thief heatmap row, leaking no coaching text', () => {
+        const evidence = miss(went, 'goed');
+        const events: LearningEvent[] = [{ ...evidence.learningEvent, id: 1, timestamp: FIXED_NOW } as LearningEvent];
+
+        const receipt = buildClassroomReceipt({ events, packId: 'golden-lost-clockwork-library', now: FIXED_NOW });
+        expect(receipt.totalAttempts).toBe(1);
+        expect(receipt.objectives.past_tense_basic).toEqual({ supported: 0, independent: 1, delayed: 0, transfer: 0, correct: 0, total: 1 });
+        expect(receipt.causeTagCounts).toEqual({ distractor_trap: 1 });
+        expect(aggregateClassroomReceipts([receipt]).topGremlins).toEqual([{ gremlinId: 'clock-thief', count: 1 }]);
+
+        const serialized = JSON.stringify(receipt);
+        expect(serialized).not.toMatch(/goed|went|shape-shift|-ed/);
+    });
+
+    test('the whole zero-AI storybook path is pure: the evidence module imports no AI provider and calls no mentor', () => {
+        const source = readFileSync(join(__dirname, 'answerLearningEvidence.ts'), 'utf8');
+        expect(source).not.toMatch(/from\s+'@\/lib\/ai\//);
+        expect(source).not.toMatch(/cacheMentorAnalysis|generateMentor|callProvider|fetch\(/);
+    });
+
+    test('a correct answer stays clean: no tag is ever invented for `went`', () => {
+        const evidence = buildAnswerLearningEvidence({
+            question: went,
+            selectedOption: 'went',
+            result: 'correct',
+            questionHash: 'hash_went_went',
+            responseLatencyMs: 1500,
+            source: 'battle',
+            isCritical: false
+        });
+        expect(evidence.learningEvent.causeTag).toBeUndefined();
+        expect(buildUserAnswer({ question: went, selectedOption: 'went', result: 'correct', questionHash: 'hash_went_went' }).causeTag).toBeUndefined();
+        expect(resolveAnswerCauseTag(went, 'went', 'correct')).toBeUndefined();
+    });
+
+    test('each wrong option reports its own authored diagnosis, matched case-insensitively and whitespace-tolerantly', () => {
+        expect(resolveAnswerCauseTag(went, 'goed', 'wrong')).toBe('distractor_trap');
+        expect(resolveAnswerCauseTag(went, 'Goed', 'wrong')).toBe('distractor_trap');
+        expect(resolveAnswerCauseTag(went, '  goed ', 'wrong')).toBe('distractor_trap');
+        expect(resolveAnswerCauseTag(went, 'go', 'wrong')).toBe('tense_confusion');
+        expect(resolveAnswerCauseTag(went, 'goes', 'wrong')).toBe('tense_confusion');
+        // A different authored item, a different Gremlin: the pronoun trap reads `pronoun_reference`.
+        expect(resolveAnswerCauseTag(goldenMonster('pronoun-she-evidence'), 'the brass key', 'wrong')).toBe('pronoun_reference');
+    });
+
+    test('an authored question-level causeTag always wins over the coaching map (the mentor contract is unchanged)', () => {
+        const tagged: Monster = { ...went, causeTag: 'mentor_assigned_tag' };
+        expect(resolveAnswerCauseTag(tagged, 'goed', 'wrong')).toBe('mentor_assigned_tag');
+        expect(resolveAnswerCauseTag(tagged, 'goed', 'correct')).toBe('mentor_assigned_tag');
+        expect(miss(tagged, 'goed').learningEvent.causeTag).toBe('mentor_assigned_tag');
+    });
+
+    test('a miss the coaching map does not cover falls back to the Gremlin owning the objective, and to nothing when no Gremlin does', () => {
+        // Free-typed text that is not an option: no authored entry, so the objective\'s Gremlin (Clock-Thief) owns the miss.
+        expect(resolveAnswerCauseTag(went, 'goedd', 'wrong')).toBe('tense_confusion');
+        // The present-routine item belongs to the Echo-Skip, whose canonical tag is spelling_or_form.
+        expect(resolveAnswerCauseTag(goldenMonster('present-reads-spot-fix'), 'not-an-option', 'wrong')).toBe('spelling_or_form');
+        const unowned: Monster = { ...went, distractorFeedback: undefined, learningObjectiveId: undefined };
+        expect(resolveAnswerCauseTag(unowned, 'goed', 'wrong')).toBeUndefined();
+        expect(miss(unowned, 'goed').learningEvent.causeTag).toBeUndefined();
     });
 });

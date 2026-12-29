@@ -70,9 +70,38 @@ describe('misconception gremlin registry', () => {
         expect(gremlinForCauseTag(normalizeCauseTag('vocab meaning'))?.id).toBe('word-swap');
         expect(gremlinForCauseTag('preposition_under')?.id).toBe('signpost');
         expect(gremlinForCauseTag('collocation_mixup')?.id).toBe('signpost');
-        expect(gremlinForCauseTag('distractor_trap')).toBeUndefined();
         expect(gremlinForCauseTag('some_random_tag')).toBeUndefined();
         expect(gremlinForCauseTag(undefined)).toBeUndefined();
+    });
+
+    test('unified taxonomy (P1-5): distractor_trap is the Clock-Thief\'s, so authored trap counts never drop off a heatmap', () => {
+        expect(gremlinForCauseTag('distractor_trap')?.id).toBe('clock-thief');
+        expect(gremlinForCauseTag(normalizeCauseTag('distractor trap'))?.id).toBe('clock-thief');
+        expect(gremlinForCauseTag(normalizeCauseTag('trap option'))?.id).toBe('clock-thief');
+        expect(getGremlin('clock-thief')?.causeTags).toEqual(['tense_confusion', 'distractor_trap']);
+    });
+
+    test('unified taxonomy (P1-5): every canonical curriculum cause tag resolves to exactly one Gremlin, and no tag is shared', () => {
+        // The closed allowlist a classroom receipt may tally (mirrors `classroomReceipt.ts` and the pack tests).
+        const canonicalTags = [
+            'tense_confusion', 'vocab_meaning', 'distractor_trap', 'pronoun_reference', 'inference_gap',
+            'spelling_or_form', 'collocation_mixup', 'preposition_place_time', 'reading_detail', 'detail',
+            // Legacy spellings older receipts may still carry.
+            'preposition'
+        ];
+        const ownerIds = canonicalTags.map((tag) => {
+            const owners = GREMLINS.filter((gremlin) => gremlin.causeTags.includes(tag));
+            // Every canonical tag (the legacy `preposition` spelling included) has exactly one registry owner.
+            expect(owners.length).toBe(1);
+            expect(gremlinForCauseTag(tag)?.id).toBe(owners[0].id);
+            return owners[0].id;
+        });
+        expect(ownerIds).toEqual([
+            'clock-thief', 'word-swap', 'clock-thief', 'mirror-trick', 'fog-clue',
+            'echo-skip', 'signpost', 'signpost', 'fog-clue', 'fog-clue', 'signpost'
+        ]);
+        const claimed = GREMLINS.flatMap((gremlin) => gremlin.causeTags);
+        expect(new Set(claimed).size).toBe(claimed.length);
     });
 
     test('returns localized names, taglines, and strategy tips', () => {
@@ -125,7 +154,7 @@ describe('misconception gremlin registry', () => {
             glyph: '-ed',
             accent: { hex: '#D55E00', token: 'text-orange-700' },
             objectiveIds: ['past_tense_basic'],
-            causeTags: ['tense_confusion']
+            causeTags: ['tense_confusion', 'distractor_trap']
         }));
     });
 

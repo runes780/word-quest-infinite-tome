@@ -17,6 +17,8 @@ import {
 } from '@/lib/data/learningEvidenceContract';
 import { applyTaskContractToEvidenceStrength, canUpdateObjectiveMastery } from '@/lib/data/learningTaskContract';
 import type { LinguisticStrategyId } from '@/lib/data/linguisticStrategies';
+import { lookupBilingualDistractorFeedback } from '@/lib/data/distractorFeedback';
+import { gremlinForObjective } from '@/lib/data/gremlins';
 
 type LearningEventInput = Parameters<typeof logLearningEvent>[0];
 type ObjectiveMasteryInput = Parameters<typeof updateObjectiveMastery>[0];
@@ -95,6 +97,33 @@ export function priorAnswerForSameTarget(
     return priorAnswers.some((answer) => answer.itemFamilyId === familyId);
 }
 
+/**
+ * The misconception tag recorded for one answer (Red-Team P0-1 · CauseTag plumbing).
+ *
+ * A correct answer stays clean: it carries only an explicitly authored question-level tag, never a
+ * diagnosis it did not earn. A wrong answer resolves, in order:
+ *
+ *   1. `question.causeTag` — an authored or mentor-assigned tag always wins (unchanged contract);
+ *   2. the bilingual `distractorFeedback` entry for the exact wrong option the learner chose, so an
+ *      authored trap (`goed` -> `distractor_trap`) reaches the learning event with zero AI mentor
+ *      calls and zero manual tag injection;
+ *   3. the first canonical `causeTags` entry of the Gremlin owning the item's objective, so an
+ *      un-coached miss on a reviewed objective still lands on its Gremlin instead of being dropped
+ *      from classroom heatmaps and Casebooks.
+ *
+ * Pure: no storage, no AI, no normalization beyond what the sanitized coaching map already carries.
+ */
+export function resolveAnswerCauseTag(
+    question: Monster,
+    selectedOption: string,
+    result: LearningEventResult
+): string | undefined {
+    if (result !== 'wrong') return question.causeTag;
+    return question.causeTag
+        ?? lookupBilingualDistractorFeedback(question.distractorFeedback, selectedOption)?.causeTag
+        ?? gremlinForObjective(question.learningObjectiveId)?.causeTags[0];
+}
+
 export function buildUserAnswer({
     question,
     selectedOption,
@@ -138,7 +167,7 @@ export function buildUserAnswer({
         evidenceStrength,
         attemptKind: question.attemptKind,
         supportLevel: question.supportLevel,
-        causeTag: question.causeTag,
+        causeTag: resolveAnswerCauseTag(question, selectedOption, result),
         selfConfidence,
         questionHash,
         ...(supported ? { hintUsed: true } : {}),
@@ -207,7 +236,7 @@ export function buildAnswerLearningEvidence({
         sourceContextSpan: question.sourceContextSpan,
         attemptKind: question.attemptKind,
         supportLevel: question.supportLevel,
-        causeTag: question.causeTag,
+        causeTag: resolveAnswerCauseTag(question, selectedOption, result),
         mode: question.questionMode,
         selfConfidence,
         progressRewardKind: progressReward?.kind,

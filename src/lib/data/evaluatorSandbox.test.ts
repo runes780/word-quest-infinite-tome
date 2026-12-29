@@ -8,6 +8,7 @@ import {
     SANDBOX_PERSONA_IDS,
     SANDBOX_PERSONAS,
     SANDBOX_SEAT_ID,
+    SandboxSeatOccupiedError,
     applySandboxPersona,
     buildSandboxDataset,
     clearActiveSandboxState,
@@ -186,5 +187,34 @@ describe('Evaluator Sandbox (Open Pedagogy V5 / S03)', () => {
         await switchActiveSeat(SANDBOX_SEAT_ID);
         expect(await db.learningEvents.count()).toBe(0);
         expect(await db.mistakes.count()).toBe(0);
+    });
+
+    test('Red-Team P0-2: refuses to silently wipe real non-sandbox learner data on seat-turtle unless explicitly confirmed', async () => {
+        await switchActiveSeat(SANDBOX_SEAT_ID);
+        await resetActiveSeatData();
+        await db.learningEvents.add({
+            timestamp: Date.now(),
+            eventType: 'answer',
+            source: 'battle',
+            result: 'correct',
+            skillTag: 'past_tense:regular',
+            learningObjectiveId: 'past_tense_basic',
+            questionHash: 'real-turtle-learner-record'
+        });
+
+        await switchActiveSeat(DEFAULT_SEAT_ID);
+
+        await expect(applySandboxPersona('day-1-fresh')).rejects.toThrow(SandboxSeatOccupiedError);
+        // Refusal restores the previous seat and preserves the real Turtle Seat record.
+        expect(getActiveSeatId()).toBe(DEFAULT_SEAT_ID);
+        await switchActiveSeat(SANDBOX_SEAT_ID);
+        const preserved = await db.learningEvents.toArray();
+        expect(preserved).toHaveLength(1);
+        expect(preserved[0].questionHash).toBe('real-turtle-learner-record');
+
+        // Explicit confirmation proceeds cleanly.
+        const applied = await applySandboxPersona('day-1-fresh', { confirmReplaceRealTurtleSeat: true });
+        expect(applied.seatId).toBe(SANDBOX_SEAT_ID);
+        await exitSandboxToDefaultDesk({ clearSandboxSeat: true });
     });
 });

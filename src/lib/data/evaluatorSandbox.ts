@@ -353,7 +353,7 @@ function buildDay8Dataset(now: number): SandboxDataset {
             evidenceStrength: 'supported',
             supportLevel: 1,
             hintUsed: true,
-            causeTag: 'preposition'
+            causeTag: 'preposition_place_time'
         }),
         makeAnswerEvent(prepAt, now - 17 * DAY_MS + 3 * 60 * 1000, {
             result: 'correct',
@@ -632,7 +632,7 @@ function buildSyntheticClassroomReceipts(now: number): ClassroomReceipt[] {
                 result: prepCorrect ? 'correct' : 'wrong',
                 evidenceStrength: seatIdx % 3 === 1 ? 'supported' : 'independent',
                 hintUsed: seatIdx % 3 === 1,
-                causeTag: prepCorrect ? undefined : 'preposition'
+                causeTag: prepCorrect ? undefined : 'preposition_place_time'
             }),
             makeAnswerEvent(presentWalks, bucketNow - 25 * 60 * 1000, {
                 result: presentCorrect ? 'correct' : 'wrong',
@@ -847,19 +847,54 @@ export function clearActiveSandboxState(): void {
 }
 
 /**
+ * Raised when `seat-turtle` already holds non-sandbox learner records and the caller
+ * did not pass `{ confirmReplaceRealTurtleSeat: true }` (Red-Team P0-2 guard).
+ */
+export class SandboxSeatOccupiedError extends Error {
+    readonly existingRecordCount: number;
+    constructor(existingRecordCount: number) {
+        super(`Turtle Seat already contains ${existingRecordCount} non-sandbox learner record(s). Confirm replacement before loading a sandbox persona.`);
+        this.name = 'SandboxSeatOccupiedError';
+        this.existingRecordCount = existingRecordCount;
+    }
+}
+
+/**
  * Switches the desk to the isolated `seat-turtle` sandbox database, wipes ONLY `seat-turtle`,
  * seeds the chosen 100%-synthetic persona dataset, and refreshes listeners.
  * NEVER reads, modifies, or clears `seat-default` (`WordQuestDB`) or seats B–E.
+ *
+ * Red-Team P0-2 guard: if `seat-turtle` is NOT currently marked as an active sandbox seat and
+ * already contains non-sandbox learner records, refuses to wipe it unless
+ * `options.confirmReplaceRealTurtleSeat` is explicitly `true` (and restores the previous seat).
  */
 export async function applySandboxPersona(
     personaId: SandboxPersonaId,
-    options: { now?: number } = {}
+    options: { now?: number; confirmReplaceRealTurtleSeat?: boolean } = {}
 ): Promise<SandboxApplyResult> {
     const now = options.now ?? Date.now();
     const dataset = buildSandboxDataset(personaId, now);
+    const previousSeatId = getActiveSeatId();
+    const alreadySandbox = getActiveSandboxState()?.seatId === SANDBOX_SEAT_ID;
 
     // 1. Hand off to `seat-turtle` BEFORE resetting or writing anything, so `seat-default` is untouched.
     await switchActiveSeat(SANDBOX_SEAT_ID);
+
+    if (!alreadySandbox && !options.confirmReplaceRealTurtleSeat) {
+        const [eventCount, historyCount, mistakeCount] = await Promise.all([
+            db.learningEvents.count(),
+            db.history.count(),
+            db.mistakes.count()
+        ]);
+        const existingCount = eventCount + historyCount + mistakeCount;
+        if (existingCount > 0) {
+            if (previousSeatId !== SANDBOX_SEAT_ID) {
+                await switchActiveSeat(previousSeatId);
+            }
+            throw new SandboxSeatOccupiedError(existingCount);
+        }
+    }
+
     await resetActiveSeatData();
 
     // 2. Seed synthetic Dexie records exclusively inside `WordQuestDB__seat-turtle`.

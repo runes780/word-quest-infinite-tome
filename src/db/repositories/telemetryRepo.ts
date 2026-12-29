@@ -75,9 +75,24 @@ export async function logGuardianDashboardEvent(
     });
 }
 
+const CONTROL_CHAR_REGEX = /[\u0000-\u001F\u007F]/g;
+
+/**
+ * Strips raw echoed provider payloads and caps persisted telemetry errors at 240 chars
+ * so prompt fragments echoed in a provider 4xx/5xx body never land in local metrics (Red-Team P1-4).
+ */
+export function sanitizeTelemetryErrorMessage(raw: string | undefined): string | undefined {
+    if (typeof raw !== 'string') return undefined;
+    const cleaned = raw.replace(CONTROL_CHAR_REGEX, ' ').replace(/\s+/g, ' ').trim();
+    if (!cleaned) return undefined;
+    const withoutEchoedBody = cleaned.replace(/\s-\s[\s\S]*$/, '').trim();
+    return (withoutEchoedBody || cleaned).slice(0, 240);
+}
+
 export async function logAIRequestMetric(input: Omit<AIRequestMetric, 'id' | 'timestamp'> & { timestamp?: number; }): Promise<void> {
     await db.aiRequestMetrics.add({
         ...input,
+        errorMessage: sanitizeTelemetryErrorMessage(input.errorMessage),
         timestamp: input.timestamp ?? Date.now()
     });
 }

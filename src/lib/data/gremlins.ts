@@ -55,7 +55,11 @@ export const GREMLINS: readonly GremlinProfile[] = [
         strategyTip: 'Hunt for the past-time word (yesterday, last week, ago), then give a regular verb its -ed back (visit -> visited). Irregular verbs shape-shift instead (go -> went, see -> saw), so never just add -ed to them.',
         strategyTipZh: '先找过去时间词（yesterday、last week、ago），规则动词把 -ed 还给它（visit → visited）；不规则动词会变形（go → went、see → saw），千万别直接加 -ed。',
         objectiveIds: ['past_tense_basic'],
-        causeTags: ['tense_confusion'],
+        // Taxonomy unification (Red-Team P1-5): every authored `distractor_trap` in the built-in curriculum is the
+        // -ed-overgeneralization trap on a shape-shifting irregular verb (*goed, *seed, *finded, *taked ...), which is
+        // this Gremlin's second trick by its own tagline. Owning the tag keeps the 27 authored trap counts on the
+        // Clock-Thief's row of a classroom heatmap instead of silently dropping them.
+        causeTags: ['tense_confusion', 'distractor_trap'],
         glyph: '-ed',
         accent: { hex: '#D55E00', token: 'text-orange-700' }
     },
@@ -149,8 +153,11 @@ export function gremlinForObjective(objectiveId?: string | null): GremlinProfile
 }
 
 /**
- * The Gremlin behind a recorded `causeTag`. Unknown or non-misconception tags
- * (e.g. `distractor_trap`) return `undefined` so callers never invent a villain.
+ * The Gremlin behind a recorded `causeTag`. Unknown tags return `undefined` so callers never invent a
+ * villain. Every canonical tag the built-in curriculum authors resolves to exactly one Gremlin:
+ * `distractor_trap` (the -ed-on-a-shape-shifter trap) is owned by the Clock-Thief, and preposition
+ * tags pass through the normaliser verbatim (`preposition_place_time`, `preposition_under`, ...) to
+ * the Signpost.
  */
 export function gremlinForCauseTag(causeTag?: string | null): GremlinProfile | undefined {
     const normalized = normalizeCauseTag(causeTag);

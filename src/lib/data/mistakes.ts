@@ -133,15 +133,24 @@ export interface RepeatedCauseIntensityAlert {
     message: string;
 }
 
+function clampMentorField(value: string | undefined, maxChars: number): string | undefined {
+    if (typeof value !== 'string') return undefined;
+    const cleaned = value.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
+    return cleaned ? cleaned.slice(0, maxChars) : undefined;
+}
+
 export async function cacheMentorAnalysis(args: CacheMentorArgs) {
     if (!isBrowser) return;
+    const safeAnalysis = clampMentorField(args.analysis, 600);
+    const safeCauseTag = clampMentorField(args.causeTag, 40);
+    const safeNextAction = clampMentorField(args.nextAction, 200);
     try {
         const existing = await findMistake(args.questionId, args.wrongAnswer);
         if (existing?.id) {
             await db.mistakes.update(existing.id, {
-                mentorAnalysis: args.analysis,
-                mentorCauseTag: args.causeTag,
-                mentorNextAction: args.nextAction,
+                mentorAnalysis: safeAnalysis,
+                mentorCauseTag: safeCauseTag,
+                mentorNextAction: safeNextAction,
                 revengeQuestion: args.revengeQuestion,
                 explanation: args.mentorExplanation || existing.explanation,
                 options: existing.options || args.options,
@@ -161,9 +170,9 @@ export async function cacheMentorAnalysis(args: CacheMentorArgs) {
                 correctIndex: args.correctIndex,
                 type: args.type,
                 skillTag: args.skillTag,
-                mentorAnalysis: args.analysis,
-                mentorCauseTag: args.causeTag,
-                mentorNextAction: args.nextAction,
+                mentorAnalysis: safeAnalysis,
+                mentorCauseTag: safeCauseTag,
+                mentorNextAction: safeNextAction,
                 revengeQuestion: args.revengeQuestion,
                 timestamp: Date.now()
             });

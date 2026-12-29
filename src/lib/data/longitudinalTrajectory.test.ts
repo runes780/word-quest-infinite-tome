@@ -317,8 +317,8 @@ describe('deriveLongitudinalTrajectory', () => {
             // Fog-Clue: 2 earlier (by objective), 4 recent (by cause tag) → still active.
             slip(26, '', 'reading_inference'), slip(15, '', 'reading_inference'),
             slip(11, 'inference_gap', 'reading_inference'), slip(9, 'inference_gap', 'reading_inference'), slip(4, 'inference_gap', 'reading_inference'), slip(1, 'inference_gap', 'reading_inference'),
-            // A slip that resolves to no Gremlin (unknown tag, no objective) is not attributed to anyone.
-            answer({ timestamp: daysAgo(2), result: 'wrong', evidenceStrength: 'independent', supportLevel: 1, causeTag: 'distractor_trap', learningObjectiveId: undefined })
+            // A slip that resolves to no Gremlin (a tag no Gremlin owns, no objective) is not attributed to anyone.
+            answer({ timestamp: daysAgo(2), result: 'wrong', evidenceStrength: 'independent', supportLevel: 1, causeTag: 'some_random_tag', learningObjectiveId: undefined })
         ], NOW);
         expect(digest.gremlinTimeline).toEqual([
             { gremlinId: 'fog-clue', earlierSlips: 2, recentSlips: 4, status: 'active' },

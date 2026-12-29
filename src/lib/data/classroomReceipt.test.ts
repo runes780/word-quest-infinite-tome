@@ -287,4 +287,24 @@ describe('aggregateClassroomReceipts', () => {
         expect(formatLessonFocus(aggregate, 'en')).toContain('No class receipts yet');
         expect(PRIVACY_FLOOR).toBe(3);
     });
+
+    test('the heatmap never drops an authored trap count: distractor_trap lands on the Clock-Thief and both preposition spellings stay on the Signpost (P1-5)', () => {
+        const aggregate = aggregateClassroomReceipts([buildClassroomReceipt({
+            now: NOW,
+            events: [
+                answer({ learningObjectiveId: 'past_tense_basic', timestamp: NOW, result: 'wrong', evidenceStrength: 'independent', causeTag: 'distractor_trap' }),
+                answer({ learningObjectiveId: 'past_tense_basic', timestamp: NOW, result: 'wrong', evidenceStrength: 'independent', causeTag: 'distractor_trap' }),
+                // A legacy receipt written before the taxonomy was unified.
+                answer({ learningObjectiveId: 'preposition_place_time', timestamp: NOW, result: 'wrong', evidenceStrength: 'independent', causeTag: 'preposition' }),
+                answer({ learningObjectiveId: 'preposition_place_time', timestamp: NOW, result: 'wrong', evidenceStrength: 'independent', causeTag: 'preposition_place_time' })
+            ]
+        })]);
+
+        expect(aggregate.topGremlins).toEqual([
+            { gremlinId: 'clock-thief', count: 2 },
+            { gremlinId: 'signpost', count: 2 }
+        ]);
+        expect(formatLessonFocus(aggregate, 'en')).toContain('the Clock-Thief Gremlin (2 slips)');
+        expect(formatLessonFocus(aggregate, 'zh')).toContain('时光偷词怪（2 次失误）');
+    });
 });

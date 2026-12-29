@@ -922,9 +922,15 @@ export async function resetActiveSeatData(): Promise<void> {
     try {
         await instance.delete();
     } catch (error) {
-        activeDbInstance = new WordQuestDB(databaseName);
+        if (getActiveSeatId() === seatId) {
+            activeDbInstance = new WordQuestDB(databaseName);
+        }
         throw error;
     }
-    activeDbInstance = new WordQuestDB(databaseName);
+    // Red-Team P2-2: guard against a concurrent `switchActiveSeat` during `await instance.delete()`
+    // so the global proxy never points back at the old seat's database.
+    if (getActiveSeatId() === seatId) {
+        activeDbInstance = new WordQuestDB(databaseName);
+    }
     dispatchLearningEvidenceUpdated();
 }

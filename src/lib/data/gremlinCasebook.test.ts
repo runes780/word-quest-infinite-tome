@@ -134,8 +134,10 @@ describe('classifyMistakeGremlin', () => {
         expectations.forEach(([mentorCauseTag, expected]) => {
             expect({ mentorCauseTag, classified: classifyMistakeGremlin(record({ mentorCauseTag, explanation: '' })) }).toEqual({ mentorCauseTag, classified: expected });
         });
-        // A non-misconception tag invents no villain; the record falls through to its other signals.
-        expect(classifyMistakeGremlin(record({ mentorCauseTag: 'distractor_trap', explanation: '' }))).toBe('general');
+        // `distractor_trap` is the -ed-on-a-shape-shifter trap, so it is filed under the Clock-Thief that owns it (P1-5).
+        expect(classifyMistakeGremlin(record({ mentorCauseTag: 'distractor_trap', explanation: '' }))).toBe('clock-thief');
+        // A tag no Gremlin owns invents no villain; the record falls through to its other signals.
+        expect(classifyMistakeGremlin(record({ mentorCauseTag: 'some_random_tag', explanation: '' }))).toBe('general');
     });
 
     test('reads the explanation / mentor analysis keywords when no structured signal exists', () => {

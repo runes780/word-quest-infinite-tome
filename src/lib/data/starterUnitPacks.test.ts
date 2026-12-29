@@ -30,7 +30,7 @@ import type { EvidenceHighlightPayload, ListenFirstPayload, SentenceBuildPayload
 import { GRAMMAR_FORM_OBJECTIVE_IDS, questionStemLeaksAnswer } from './controlledContentPack';
 import { evaluateGeneratedQuestion } from './generatedContentEval';
 import { lookupDistractorFeedback, MAX_DISTRACTOR_TIP_CHARS, sanitizeDistractorFeedback } from './distractorFeedback';
-import { isGremlinId } from './gremlins';
+import { GREMLINS, gremlinForCauseTag, gremlinForObjective, isGremlinId } from './gremlins';
 import { evidenceStrengthForAttempt } from './learningEvidenceContract';
 import { LEARNING_OBJECTIVES } from './learningObjectives';
 import { normalizeMissionMonsters } from './missionSanitizer';
@@ -1120,5 +1120,159 @@ describe('starter packs through the monster pipeline', () => {
                 expect(monster.learningObjectiveId).toBeTruthy();
             });
         });
+    });
+});
+
+describe('unified Gremlin cause-tag taxonomy across the built-in curriculum (Red-Team P1-5)', () => {
+    /** Every `(pack, item, option, entry)` coaching tuple the six chapters author. */
+    const coachingEntries = ALL_PACKS.flatMap((pack) => pack.items.flatMap((item) =>
+        Object.entries(item.distractorFeedback ?? {}).map(([option, entry]) => ({ pack, item, option, entry }))
+    ));
+
+    test('every authored coaching entry carries a cause tag that resolves to exactly one Gremlin, so no heatmap row is ever dropped', () => {
+        expect(coachingEntries.length).toBeGreaterThanOrEqual(372);
+        const unresolved = coachingEntries
+            .filter(({ entry }) => !entry.causeTag || !gremlinForCauseTag(entry.causeTag))
+            .map(({ pack, item, option }) => `${pack.packId}:${item.id}:${option}`);
+        expect(unresolved).toEqual([]);
+        coachingEntries.forEach(({ entry }) => {
+            const owners = GREMLINS.filter((gremlin) => gremlin.causeTags.includes(entry.causeTag as string));
+            expect(owners.length).toBe(1);
+        });
+    });
+
+    test('preposition coaching uses the single canonical `preposition_place_time` tag; the legacy `preposition` spelling no longer splits the Signpost', () => {
+        const legacy = coachingEntries.filter(({ entry }) => entry.causeTag === 'preposition');
+        expect(legacy).toEqual([]);
+        const canonical = coachingEntries.filter(({ entry }) => entry.causeTag === 'preposition_place_time');
+        expect(canonical.length).toBe(57);
+        canonical.forEach(({ item }) => {
+            expect(gremlinForCauseTag('preposition_place_time')?.id).toBe('signpost');
+            expect(gremlinForObjective(item.learningObjectiveId)?.id).toBe('signpost');
+        });
+    });
+
+    test('the 27 authored `distractor_trap` entries are all the -ed-on-a-shape-shifter trap, which the Clock-Thief owns', () => {
+        const traps = coachingEntries.filter(({ entry }) => entry.causeTag === 'distractor_trap');
+        expect(traps).toHaveLength(27);
+        traps.forEach(({ entry }) => {
+            expect(entry.tip).toMatch(/shape-shift/i);
+            expect(gremlinForCauseTag(entry.causeTag)?.id).toBe('clock-thief');
+        });
+        // 26 sit on past-tense items the Clock-Thief already owns; the one exception (`readed` on the Golden
+        // present-routine Spot & Fix) is still the same overgeneralized -ed trap, so the tag stays coherent.
+        const byObjective = traps.map(({ item }) => item.learningObjectiveId).reduce((counts, objectiveId) => ({ ...counts, [objectiveId]: (counts[objectiveId] ?? 0) + 1 }), {} as Record<string, number>);
+        expect(byObjective).toEqual({ past_tense_basic: 26, present_simple: 1 });
+        const presentTenseTrap = traps.filter(({ item }) => item.learningObjectiveId === 'present_simple');
+        expect(presentTenseTrap.map(({ item, option }) => `${item.id}:${option}`)).toEqual(['present-reads-spot-fix:readed']);
+        traps.filter(({ item }) => item.learningObjectiveId === 'past_tense_basic').forEach(({ item }) => {
+            expect(item.gremlinId ?? gremlinForObjective(item.learningObjectiveId)?.id).toBe('clock-thief');
+        });
+    });
+});
+
+describe('built-in curriculum linguistic & answer-key polish (Red-Team P2-1)', () => {
+    const EMAIL_LIKE = /@/;
+
+    test('archive-prep-behind-transfer is a stem only `behind` can complete, with a leak-free span, explanation, and coaching that all agree', () => {
+        const item = forgottenLettersItem('archive-prep-behind-transfer');
+        // ids, roles, and invariants untouched.
+        expect(item).toEqual(expect.objectContaining({
+            id: 'archive-prep-behind-transfer',
+            contextId: 'archive_prep_behind_context_3',
+            itemFamilyId: 'family_preposition_place_behind',
+            equivalenceGroup: 'equiv_behind_place',
+            skillTag: 'preposition_place:behind',
+            learningObjectiveId: 'preposition_place_time',
+            assessmentRole: 'transfer',
+            transferDistance: 'near',
+            supportLevel: 0,
+            reviewerStatus: 'system-reviewed',
+            gremlinId: 'signpost',
+            options: ['behind', 'between', 'on', 'in'],
+            correctAnswer: 'behind'
+        }));
+        // The ambiguous coat-on-a-hook stem (where `on` is also grammatical) is gone: an umbrella stand cannot stand on or in a door.
+        expect(item.question).toBe('Old Marlow\'s spare umbrella stood ___ the archive door. Choose the preposition for the place.');
+        expect(item.question).not.toMatch(/hung his coat|hook/);
+        expect(questionStemLeaksAnswer(item.question, 'behind')).toBe(false);
+        expect(questionStemLeaksAnswer(item.hint ?? '', 'behind')).toBe(false);
+        // Span = the completed stem; the explanation and every coaching entry describe the same umbrella scene.
+        expect(item.sourceContextSpan).toBe('Old Marlow\'s spare umbrella stood behind the archive door.');
+        expect(questionStemLeaksAnswer(item.sourceContextSpan, 'behind')).toBe(true);
+        expect(item.explanation).toMatch(/umbrella/i);
+        expect(item.explanation).not.toMatch(/coat/i);
+        Object.values(item.distractorFeedback as Record<string, { tip: string; tipZh: string }>).forEach((entry) => {
+            expect(entry.tip).toMatch(/umbrella/i);
+            expect(entry.tip).not.toMatch(/\bcoat\b|hook/i);
+            expect(entry.tipZh).toMatch(/雨伞/);
+            expect(entry.tipZh).not.toMatch(/外套/);
+            expect(entry.tip.length).toBeLessThanOrEqual(MAX_DISTRACTOR_TIP_CHARS);
+            expect(`${entry.tip}${entry.tipZh}`).not.toMatch(EMAIL_LIKE);
+        });
+        // `on` is coached as wrong outright; nothing concedes that `on` could also be right.
+        expect(item.distractorFeedback?.on?.tip).toMatch(/not on a door/);
+    });
+
+    test('archive-infer-missedtrain-evidence ends on a sentence consistent with locking up and leaving, mirrored by stem and passage segments', () => {
+        const item = forgottenLettersItem('archive-infer-missedtrain-evidence');
+        const payload = item.interactionPayload as EvidenceHighlightPayload;
+        expect(payload.passageSegments).toHaveLength(3);
+        expect(payload.passageSegments[2]).toBe('Taro locked the archive door and stepped out into the dusk.');
+        expect(item.question).toContain(payload.passageSegments.join(' '));
+        expect(item.question).not.toContain('lamp was still burning');
+        expect(payload.passageSegments.join(' ')).not.toMatch(/lamp/);
+        // The inference still rests on the first two sentences only.
+        expect(payload.evidenceIndices).toEqual([0, 1]);
+        expect(payload.scaffoldCandidateIndices).toEqual([0, 1, 2]);
+        expect(item.sourceContextSpan).toBe(payload.passageSegments.slice(0, 2).join(' '));
+        // The hint names what the passage says stood empty: the taxi rank, not the station.
+        expect(item.hint).toBe('Connect the empty taxi rank and the walking boots.');
+    });
+
+    test('the Chapter 6 hints name what their passages actually say (address, stopped ferry)', () => {
+        const smudged = forgottenLettersItem('archive-vocab-smudged-listen');
+        expect(smudged.hint).toBe('Why would Clara need the lamp to read the address?');
+        expect(smudged.sourceContextSpan).toContain('The address had smudged');
+        expect(smudged.hint).not.toMatch(/town/);
+        expect(questionStemLeaksAnswer(smudged.hint ?? '', smudged.correctAnswer)).toBe(false);
+
+        const transfer = forgottenLettersItem('archive-infer-missedtrain-transfer');
+        expect(transfer.hint).toBe('Connect the stopped ferry, the full bus, and the raincoat.');
+        expect(transfer.sourceContextSpan).toContain('The ferry had stopped running for the night');
+        expect(transfer.hint).not.toMatch(/empty ferry/);
+    });
+
+    test('archive-detail-postmark-evidence coaches the postmark (邮戳), never a postage stamp (邮票)', () => {
+        const item = forgottenLettersItem('archive-detail-postmark-evidence');
+        const tipsZh = Object.values(item.distractorFeedback as Record<string, { tipZh: string }>).map((entry) => entry.tipZh).join('\n');
+        expect(tipsZh).toContain('邮戳');
+        expect(tipsZh).not.toContain('邮票');
+    });
+
+    test('cloudbridge-past-kept-listen no longer stacks a finished adverb on a habitual one, and stem, span, audio, transcript, and coaching agree', () => {
+        const item = cloudbridgeItem('cloudbridge-past-kept-listen');
+        const payload = item.interactionPayload as ListenFirstPayload;
+        expect(item.question).toBe('Last week, Rowan ___ (keep) the wind vane log up to date. Which verb completes the sentence?');
+        expect(item.sourceContextSpan).toBe('Last week, Rowan kept the wind vane log up to date.');
+        expect(payload.spokenText).toBe(item.sourceContextSpan);
+        expect(payload.transcriptHint).toBe('Last week, Rowan ___ (keep) the wind vane log up to date.');
+        expect(payload.transcriptHint).not.toContain('kept');
+        const everything = [item.question, item.sourceContextSpan, item.explanation, item.hint ?? '', payload.spokenText, payload.transcriptHint,
+            ...Object.values(item.distractorFeedback as Record<string, { tip: string; tipZh: string }>).flatMap((entry) => [entry.tip, entry.tipZh])].join('\n');
+        expect(everything).not.toMatch(/every morning/);
+        expect(everything).not.toMatch(/每天早晨/);
+        expect(questionStemLeaksAnswer(item.question, 'kept')).toBe(false);
+        expect(questionStemLeaksAnswer(item.sourceContextSpan, 'kept')).toBe(true);
+        expect(item.distractorFeedback?.keeps?.tipZh).toContain('Last week 指向已经结束的那一周');
+    });
+
+    test('no Chinese coaching transliterates a character name anymore: Kai and Hana are spelled as in every other item', () => {
+        const tipsZh = ALL_ITEMS.flatMap((item) => Object.values(item.distractorFeedback ?? {}).map((entry) => entry.tipZh ?? ''));
+        expect(tipsZh.length).toBeGreaterThanOrEqual(372);
+        expect(tipsZh.join('\n')).not.toMatch(/凯|哈娜|琳|诺拉|山姆|米娅|利奥|艾娃|塔罗|克拉拉|罗温/);
+        const bell = lanternItem('lantern-detail-bell-evidence');
+        expect(bell.distractorFeedback?.['a green paper lantern']?.tipZh).toContain('Kai 在墨水摊');
+        expect(bell.distractorFeedback?.['a red ribbon']?.tipZh).toContain('Hana 的心愿丝带');
     });
 });

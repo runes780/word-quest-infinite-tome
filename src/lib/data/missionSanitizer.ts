@@ -435,7 +435,10 @@ export function normalizeMissionMonsters(input: unknown[], options: MissionSanit
             correct_index: safeCorrectIndex,
             explanation: normalizeSupportText(explanationText, supportDifficulty, fallbackExplanation),
             hint: normalizeSupportText(hintText, supportDifficulty, fallbackHint),
-            skillTag: source.skillTag || `${type}_core`,
+            skillTag: (() => {
+                const candidate = cleanText(source.skillTag).slice(0, 48);
+                return candidate && isEnglishOnly(candidate) ? candidate : `${type}_core`;
+            })(),
             difficulty: validationDifficulty || fallback.difficulty,
             questionMode: requestedMode,
             correctAnswer: sanitizedOptions[safeCorrectIndex] || '',
