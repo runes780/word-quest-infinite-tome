@@ -56,13 +56,18 @@ async function main() {
         return;
     }
 
-    const { runSyntheticCohortCalibration, formatCalibrationMarkdown } = await import(
-        pathToFileURL(path.join(ROOT, 'src', 'lib', 'data', 'syntheticCohortCalibration.ts')).href
-    );
+    const [{ runSyntheticCohortCalibration, formatCalibrationMarkdown }, { runAdaptiveCohortComparison, formatAdaptiveComparisonMarkdown }] = await Promise.all([
+        import(pathToFileURL(path.join(ROOT, 'src', 'lib', 'data', 'syntheticCohortCalibration.ts')).href),
+        import(pathToFileURL(path.join(ROOT, 'src', 'lib', 'data', 'adaptiveCohortSimulation.ts')).href)
+    ]);
     const report = runSyntheticCohortCalibration(options.seeds === undefined ? {} : { seedsPerChapter: options.seeds });
-    const output = options.json ? `${JSON.stringify(report, null, 2)}\n` : formatCalibrationMarkdown(report);
+    const adaptiveSeeds = options.seeds === undefined ? undefined : Math.min(1000, options.seeds);
+    const adaptiveReport = runAdaptiveCohortComparison(adaptiveSeeds === undefined ? {} : { seedsPerCell: adaptiveSeeds });
+    const output = options.json
+        ? `${JSON.stringify({ ...report, adaptiveComparison: adaptiveReport }, null, 2)}\n`
+        : `${formatCalibrationMarkdown(report)}\n\n${formatAdaptiveComparisonMarkdown(adaptiveReport)}`;
     process.stdout.write(output);
-    if (!report.passed) {
+    if (!report.passed || !adaptiveReport.passed) {
         process.stderr.write('Synthetic cohort calibration FAILED: a pedagogical invariant did not hold (see report above).\n');
         process.exitCode = 1;
     }

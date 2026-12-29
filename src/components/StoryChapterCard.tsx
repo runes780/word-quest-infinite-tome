@@ -21,6 +21,9 @@ export interface StoryChapterCardProps {
     t: Translations['en'];
     /** Honours the Narration (TTS) setting; hosts pass their store value. Defaults to `true`. */
     ttsEnabled?: boolean;
+    /** Page 6 was inscribed or cleared inside the card (see `MyStoryPageCard`). Optional; hosts that only need the
+     * desk's badges to refresh need nothing, because the card broadcasts the desk's local-data refresh event itself. */
+    onMyPageChanged?: () => void;
 }
 
 /** Both language tables share one shape, so hosts cast the active one like every other component does. */
@@ -69,7 +72,7 @@ function formatCopy(template: string, values: Record<string, string | number>): 
  * from the theme tokens in both modes, and every decorative animation (page fade,
  * breathing glow) disabled under `prefers-reduced-motion`.
  */
-export function StoryChapterCard({ progress, language, t, ttsEnabled = true }: StoryChapterCardProps) {
+export function StoryChapterCard({ progress, language, t, ttsEnabled = true, onMyPageChanged }: StoryChapterCardProps) {
     const copy = t.storyChapter;
     const isZh = language === 'zh';
     const reduceMotion = useReducedMotion();
@@ -414,7 +417,7 @@ export function StoryChapterCard({ progress, language, t, ttsEnabled = true }: S
 
             <p className={cn('mt-3 text-xs font-semibold leading-relaxed', SECONDARY_TEXT)}>{note}</p>
 
-            <MyStoryPageCard progress={progress} language={language} ttsEnabled={ttsEnabled} />
+            <MyStoryPageCard progress={progress} language={language} ttsEnabled={ttsEnabled} onMyPageChanged={onMyPageChanged} />
         </section>
     );
 }

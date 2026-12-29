@@ -1,6 +1,6 @@
 import type { LearningEvent } from '@/db/db';
 import { STARTER_UNIT_PACKS, type StarterPackMeta } from './starterUnitPacks';
-import { getStoryChapterForPack } from './storyChapter';
+import { getStoryChapterForPack, litPagesForCorrectCount } from './storyChapter';
 import type { MyStoryPageEntry } from './tomeMyPages';
 
 /**
@@ -104,10 +104,11 @@ export function deriveTomeLibraryProgress(input: {
         }
 
         const hasMyPage = Boolean(myPages[meta.pack.packId]?.text?.trim());
-        // Map distinct solved practice families honestly onto the chapter's 5 story pages.
-        const litPages = totalPracticeFamilies === 0
-            ? 0
-            : Math.min(totalPages, solvedFamilies.size);
+        // One curve for every surface: the desk feeds the chapter's distinct solved practice families into the
+        // same `litPagesForCorrectCount` mapping the session report uses, so five solved families read `4/5`
+        // on the cover exactly as five correct answers read `4/5 pages restored` in the mission report
+        // (and a sixth is what lights the last page on both).
+        const litPages = litPagesForCorrectCount(totalPages, solvedFamilies.size);
         const started = touchedFamilies.size > 0 || hasMyPage;
 
         let needsGentleRevisit = false;

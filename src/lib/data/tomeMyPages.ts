@@ -151,3 +151,17 @@ export function clearMyStoryPage(packId: string, seatId: LocalSeatId = getActive
     delete all[packId];
     writeAllMyPages(all, seatId);
 }
+
+/**
+ * The desk's local-data refresh bus: `InputSection` re-reads local evidence on it, so the whole-book
+ * `authoredMyPagesCount` and the shelf's `Page 6` badges update the moment a page is inscribed or cleared
+ * (Living Tome V6 closure). Deliberately the existing event rather than a new one — the desk keeps exactly
+ * one refresh path — and Page 6 itself still never feeds mastery, FSRS, rewards, or receipts.
+ */
+export const MY_STORY_PAGES_REFRESH_EVENT = 'wordquest:learning-evidence-updated';
+
+/** Broadcasts that a Page 6 entry changed. Safe server-side and in tests without listeners. */
+export function announceMyStoryPagesChanged(): void {
+    if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
+    window.dispatchEvent(new Event(MY_STORY_PAGES_REFRESH_EVENT));
+}

@@ -27,9 +27,15 @@ import { selectSessionItems } from './unitPack';
  *      - Mechanic variety preservation: balances Spot & Fix, Evidence Highlight,
  *        Sentence Builder, and Listen First so sessions stay tactile and multi-modal.
  * 3. **ZPD Emotional & Cognitive Arc Ordering** (Vygotsky ZPD + Rohrer & Taylor Interleaving):
- *      - Opening Confidence Slot (Slot 1): opens with an approachable item (prefers `easy`
- *        or lowest-struggle item) to build behavioral momentum rather than cold-starting
- *        on a hard error.
+ *      - Opening Confidence Slot (Slot 1): opens with an approachable item for behavioral momentum rather
+ *        than cold-starting on a hard error. Candidates are compared lexicographically by
+ *        (1) memory-state friendliness — a family the learner already solved independently (`decaying-memory`,
+ *        `recent-consolidation`) or has never met (`unseen`) opens; `needs-independent` waits; an
+ *        `unresolved-miss` never opens while any non-miss candidate was selected; then (2) no free-input
+ *        typing while a gentler mechanic exists (`questionMode === 'typing'` or `allowFreeInput`);
+ *        then (3) `difficulty` (easy < medium < hard); then (4) the author's order. This matters because the
+ *        built-in chapters author every item at `medium`, so difficulty alone used to collapse Slot 1
+ *        onto the first chosen item, whatever its memory state.
  *      - Interleaved Core (Slots 2..N): avoids repeating the same `learningObjectiveId`
  *        (and secondarily the same interaction mechanic) back-to-back whenever alternatives
  *        exist, forcing discriminative retrieval instead of massed pattern-copying.
@@ -45,6 +51,8 @@ export interface AdaptivePackItemLike {
     contextId?: string;
     learningObjectiveId?: LearningObjectiveId;
     difficulty?: 'easy' | 'medium' | 'hard';
+    /** The pack item's answer mode. A `typing` item asks for free production, so it is a cold start to avoid in Slot 1. */
+    questionMode?: 'choice' | 'typing' | 'fill-blank' | string;
     assessmentRole?: string;
     interactionPayload?: QuestionInteractionPayload;
 }
@@ -113,10 +121,13 @@ function buildFamilyMemoryMap(
         if (item.itemFamilyId) packFamilies.add(item.itemFamilyId);
     }
 
-    // Match events belonging to this pack (by contextId when present, else itemFamilyId).
+    // Match practice-only events belonging to this pack (by contextId when present, else itemFamilyId).
+    // Red-Team P1-8: measurement events (`delayed-probe`, `transfer`) never drive or cool down
+    // the free-practice queue, keeping assessment and practice pools strictly isolated.
     const relevant = events
         .filter((event) => {
             if (event.eventType !== 'answer') return false;
+            if (event.assessmentRole === 'delayed-probe' || event.assessmentRole === 'transfer') return false;
             if (event.contextId && packContexts.has(event.contextId)) return true;
             if (!event.contextId && event.itemFamilyId && packFamilies.has(event.itemFamilyId)) return true;
             // Also include same-family pack events when contextId matches a sibling in the pack.
@@ -188,7 +199,11 @@ export function scoreFamilyForAdaptiveSession(
         Math.max(0, state.consecutiveIndependentSuccesses - 1)
     );
     const halfLifeMs = HALF_LIFE_HOURS_LADDER[ladderIndex] * HOUR_MS;
-    const elapsedMs = Math.max(0, now - (state.lastIndependentAt ?? state.latestTimestamp));
+    const referenceAt = state.lastIndependentAt ?? state.latestTimestamp;
+    // Red-Team P1-8: if the device clock moved backwards by more than 1h, do not trap the family
+    // in permanent cooldown (`elapsed = 0`); treat it conservatively as one half-life elapsed.
+    const rawDelta = now - referenceAt;
+    const elapsedMs = rawDelta < -HOUR_MS ? halfLifeMs : Math.max(0, rawDelta);
     const decayRatio = elapsedMs / halfLifeMs;
 
     if (decayRatio < 0.25) {
@@ -210,31 +225,99 @@ function difficultyRank(difficulty?: 'easy' | 'medium' | 'hard'): number {
     return 1;
 }
 
+/** Lower opens first. See `openerFriendlinessRank`. */
+const OPENER_FRIENDLINESS: Readonly<Record<AdaptiveSelectionReason, number>> = {
+    'decaying-memory': 0,
+    'recent-consolidation': 1,
+    unseen: 2,
+    'needs-independent': 3,
+    'unresolved-miss': 4
+};
+
+/**
+ * How friendly a candidate's memory state is as a cold open (lower opens first). A family the learner has
+ * already answered independently is the surest warm-up; a family never met carries no failure history;
+ * a family only ever solved with help may still be shaky; a family whose last attempt was a miss is the
+ * one experience a session opener must avoid (behavioral momentum: start with a success, repair later).
+ * An unknown reason ranks with `unseen`, so callers that predate the field keep their old ordering.
+ */
+function openerFriendlinessRank(reason: AdaptiveSelectionReason | undefined): number {
+    return reason ? (OPENER_FRIENDLINESS[reason] ?? OPENER_FRIENDLINESS.unseen) : OPENER_FRIENDLINESS.unseen;
+}
+
+/** True when answering the item asks the learner to type the answer from memory (the highest-production mechanic). */
+export function isFreeTypingItem(item: AdaptivePackItemLike): boolean {
+    return item.questionMode === 'typing' || (item.interactionPayload?.kind === 'spot-fix' && item.interactionPayload.allowFreeInput === true);
+}
+
+/**
+ * The planner's own view of every practice family in a pack right now: its inspectable priority and reason
+ * under `scoreFamilyForAdaptiveSession`. Pure; lets a caller (the synthetic cohort comparison, a debug panel)
+ * label what a session is about to serve without re-deriving memory states.
+ */
+export function scorePackFamilies<T extends AdaptivePackItemLike>(
+    items: readonly T[],
+    events: readonly LearningEvent[],
+    now: number
+): Map<string, { priority: number; reason: AdaptiveSelectionReason }> {
+    const practiceOnly = items.filter(isPracticeEligible);
+    const memory = buildFamilyMemoryMap(practiceOnly, events);
+    const scored = new Map<string, { priority: number; reason: AdaptiveSelectionReason }>();
+    practiceOnly.forEach((item, index) => {
+        const key = familyKeyOf(item, index);
+        if (!scored.has(key)) scored.set(key, scoreFamilyForAdaptiveSession(memory.get(key), now));
+    });
+    return scored;
+}
+
+/** One comparable opener key per candidate: memory friendliness, then free typing, then difficulty, then author order. */
+function openerKey(entry: ZpdFlowEntry<AdaptivePackItemLike>): [number, number, number, number] {
+    return [
+        openerFriendlinessRank(entry.reason),
+        isFreeTypingItem(entry.item) ? 1 : 0,
+        difficultyRank(entry.item.difficulty),
+        entry.originalIndex
+    ];
+}
+
+function openerKeyIsBetter(candidate: [number, number, number, number], best: [number, number, number, number]): boolean {
+    for (let index = 0; index < candidate.length; index += 1) {
+        if (candidate[index] !== best[index]) return candidate[index] < best[index];
+    }
+    return false;
+}
+
+export interface ZpdFlowEntry<T> {
+    item: T;
+    priority: number;
+    originalIndex: number;
+    /** The family's pedagogical reason; when present it decides Slot 1 before difficulty does. */
+    reason?: AdaptiveSelectionReason;
+}
+
 /**
  * Orders a selected set of returning-session items along a ZPD + Interleaving arc:
- *  - Slot 1: approachable confidence opener (prefers `easy` and non-hard items) for behavioral momentum.
+ *  - Slot 1: the approachable confidence opener — friendliest memory state, no free typing while a gentler
+ *    mechanic exists, then `easy` over `medium` over `hard`, then author order — for behavioral momentum.
  *  - Slots 2..N: greedy interleaving that avoids consecutive identical `learningObjectiveId`
  *    (primary) and avoids consecutive identical interaction mechanics (secondary), while
  *    keeping higher-priority learning targets in the middle focus peak.
  */
 export function orderSessionForZpdFlow<T extends AdaptivePackItemLike>(
-    selected: ReadonlyArray<{ item: T; priority: number; originalIndex: number }>
+    selected: ReadonlyArray<ZpdFlowEntry<T>>
 ): T[] {
     if (selected.length <= 1) return selected.map((entry) => entry.item);
 
     const remaining = [...selected];
 
-    // Slot 1: pick the most approachable item (easy > medium > hard), breaking ties by
-    // preferring unseen/moderate priority over a fresh miss, then original order.
+    // Slot 1: pick the most approachable item by the lexicographic opener key (see `openerKey`).
     let openerIdx = 0;
+    let openerKeyBest = openerKey(remaining[0]);
     for (let i = 1; i < remaining.length; i += 1) {
-        const best = remaining[openerIdx];
-        const candidate = remaining[i];
-        const diffDelta = difficultyRank(candidate.item.difficulty) - difficultyRank(best.item.difficulty);
-        if (diffDelta < 0) {
+        const candidateKey = openerKey(remaining[i]);
+        if (openerKeyIsBetter(candidateKey, openerKeyBest)) {
             openerIdx = i;
-        } else if (diffDelta === 0 && candidate.originalIndex < best.originalIndex) {
-            openerIdx = i;
+            openerKeyBest = candidateKey;
         }
     }
 
@@ -277,6 +360,7 @@ export function orderSessionForZpdFlow<T extends AdaptivePackItemLike>(
  * - Returning learner on this pack: selects up to `limit` distinct families weighted by
  *   unseen status, unresolved misses, scaffolded-only recovery, forgetting-curve decay,
  *   and mechanic variety, then orders them along a ZPD warm-up + interleaved arc (`mode: 'adaptive'`).
+ *   `traces[0]` is always the opener, so a caller (or test) can read straight off the plan why Slot 1 opened.
  */
 export function selectAdaptiveSessionItems<T extends AdaptivePackItemLike>(input: {
     items: readonly T[];

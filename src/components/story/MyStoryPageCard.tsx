@@ -6,6 +6,7 @@ import type { StoryChapterProgress } from '@/lib/data/storyChapter';
 import { speakText } from '@/lib/tts';
 import {
     MAX_MY_PAGE_CHARS,
+    announceMyStoryPagesChanged,
     clearMyStoryPage,
     collectChapterWordSparks,
     countWovenWordSparks,
@@ -19,6 +20,12 @@ interface MyStoryPageCardProps {
     language: 'en' | 'zh';
     /** Honours the Narration (TTS) setting for self-voice read-aloud. Defaults to `false`. */
     ttsEnabled?: boolean;
+    /**
+     * Page 6 was just inscribed or cleared on this seat. The card also broadcasts the desk's local-data
+     * refresh event on its own (so the whole-book `Page 6` badges update at once wherever it is rendered);
+     * this is an explicit hook for a host that wants to react directly.
+     */
+    onMyPageChanged?: () => void;
 }
 
 /**
@@ -28,7 +35,7 @@ interface MyStoryPageCardProps {
  * and invites the learner to write 1–2 sentences of their own English ending using Word Sparks
  * from the chapter. Purely private (`data-export-private`), seat-isolated, ungraded, zero AI.
  */
-export function MyStoryPageCard({ progress, language, ttsEnabled = false }: MyStoryPageCardProps) {
+export function MyStoryPageCard({ progress, language, ttsEnabled = false, onMyPageChanged }: MyStoryPageCardProps) {
     const isZh = language === 'zh';
     const inputId = useId();
     const packId = progress.chapter.packId;
@@ -86,6 +93,8 @@ export function MyStoryPageCard({ progress, language, ttsEnabled = false }: MySt
         setSavedEntry(result.entry);
         setDraft(result.entry.text);
         setIsEditing(false);
+        announceMyStoryPagesChanged();
+        onMyPageChanged?.();
     };
 
     const handleClear = () => {
@@ -94,6 +103,8 @@ export function MyStoryPageCard({ progress, language, ttsEnabled = false }: MySt
         setDraft('');
         setIsEditing(false);
         setErrorMessage('');
+        announceMyStoryPagesChanged();
+        onMyPageChanged?.();
     };
 
     const wovenSparkCount = savedEntry ? countWovenWordSparks(savedEntry.text, sparks) : 0;

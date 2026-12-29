@@ -46,6 +46,7 @@ import { buildOfflineEvidencePlan, cardsToMonsters, readFileAsText } from './inp
 import { useMaterialAttachments } from './input/useMaterialAttachments';
 import { LearnerFocusToggle } from './input/LearnerFocusToggle';
 import { ContinueTomeCard } from './input/ContinueTomeCard';
+import { TomeChapterReaderModal } from './story/TomeChapterReaderModal';
 import { PracticePlanPanel } from './input/PracticePlanPanel';
 import { PackShortcutsSection } from './input/PackShortcutsSection';
 import { MaterialComposerPanel } from './input/MaterialComposerPanel';
@@ -82,8 +83,12 @@ export function InputSection() {
     const [memoryEcho, setMemoryEcho] = useState<MemoryEchoLaunch | null>(null);
     const [deskEvents, setDeskEvents] = useState<LearningEvent[]>([]);
     const [myPages, setMyPages] = useState<Record<string, MyStoryPageEntry>>({});
+    // Read My Tome (Living Tome V6 closure): the built-in chapter currently open in the reader dialog, or null,
+    // plus the button that opened it so focus can go back to it on close (a mobile tap does not always focus a button).
+    const [readingPackId, setReadingPackId] = useState<string | null>(null);
+    const [readerTrigger, setReaderTrigger] = useState<HTMLElement | null>(null);
     const { startGame, startLearningRun } = useGameStore();
-    const { apiKey, apiProvider, model, setSettingsOpen, language, learnerFocusMode, setLearnerFocusMode } = useSettingsStore();
+    const { apiKey, apiProvider, model, setSettingsOpen, language, learnerFocusMode, setLearnerFocusMode, ttsEnabled } = useSettingsStore();
     const t = translations[language];
     const {
         attachments,
@@ -259,6 +264,16 @@ export function InputSection() {
     const handleStartLocalQuest = () => {
         void handleStartLearningRun();
     };
+
+    // Read My Tome (Living Tome V6 closure): opens a built-in chapter in the reader dialog on exactly the pages the
+    // whole-book model shows lit. Reading is never scored; the only write inside is Page 6 (local, seat-isolated),
+    // and the card itself broadcasts the desk refresh event so `authoredMyPagesCount` and the `Page 6` badges update at once.
+    const handleReadPack = useCallback((pack: ReviewedUnitPack, trigger: HTMLElement) => {
+        setReaderTrigger(trigger);
+        setReadingPackId(pack.packId);
+    }, []);
+    const handleCloseReader = useCallback(() => setReadingPackId(null), []);
+    const readingChapterState = readingPackId ? tomeContinuation.libraryProgress.byPackId[readingPackId] : undefined;
 
     // Local material analysis is pure and deterministic; it re-runs as the
     // learner edits the composer and never contacts an AI provider.
@@ -510,6 +525,7 @@ export function InputSection() {
                     language={language}
                     onLaunchChapter={startSessionFromPack}
                     onLaunchMemoryEcho={handleLaunchMemoryEcho}
+                    onReadChapter={handleReadPack}
                 />
 
                 {dailyFlameStatus && (
@@ -544,6 +560,7 @@ export function InputSection() {
                     packError={packError}
                     sharedPack={sharedPack}
                     libraryProgress={tomeContinuation.libraryProgress}
+                    onReadPack={handleReadPack}
                 />
 
                 {/* Kid Focus Mode swaps the whole studio card for a calm Lumi greeting; both are presentation only. */}
@@ -629,6 +646,18 @@ export function InputSection() {
                 language={language}
                 onClose={() => setShowEvaluatorSandbox(false)}
                 returnFocusTo={sandboxTriggerRef}
+            />
+
+            {/* Read My Tome (Living Tome V6 closure): the desk re-renders it from the live whole-book state, so a Page 6
+                inscribed or cleared inside is reflected the moment the dialog closes. */}
+            <TomeChapterReaderModal
+                open={readingPackId !== null}
+                packId={readingPackId}
+                language={language}
+                litPages={readingChapterState?.litPages ?? 0}
+                ttsEnabled={Boolean(ttsEnabled)}
+                onClose={handleCloseReader}
+                returnFocusTo={readerTrigger}
             />
 
             {showCodex && codex && (

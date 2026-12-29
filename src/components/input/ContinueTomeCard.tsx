@@ -2,6 +2,7 @@
 
 import { BookOpen, Feather, Sparkles } from 'lucide-react';
 import { StorySceneIllustration } from '@/components/story/StorySceneArt';
+import { tomeReaderCopy } from '@/components/story/tomeReaderCopy';
 import type { TomeContinuationSuggestion } from '@/lib/data/tomeContinuity';
 import type { ReviewedUnitPack } from '@/lib/data/unitPack';
 import type { MemoryEchoLaunch } from '@/lib/data/retentionProbeResolver';
@@ -11,6 +12,13 @@ interface ContinueTomeCardProps {
     language: 'en' | 'zh';
     onLaunchChapter: (pack: ReviewedUnitPack) => void;
     onLaunchMemoryEcho: (launch: MemoryEchoLaunch) => void;
+    /**
+     * Optional (Living Tome V6 closure): opens the suggested chapter's Read My Tome dialog. When provided, a calm
+     * secondary "Read My Tome / 翻阅书页" button sits beside the primary Continue CTA for a chapter that already
+     * has a lit page or a written Page 6. The primary `continue-tome-cta` keeps its test id and behaviour.
+     * The button element is handed back as `trigger` so the host can return focus to it when the reader closes.
+     */
+    onReadChapter?: (pack: ReviewedUnitPack, trigger: HTMLElement) => void;
 }
 
 /**
@@ -19,17 +27,29 @@ interface ContinueTomeCardProps {
  * Synthesizes Duolingo's single clear next step and Pok Pok's illustrated hardcover feel:
  * shows Lumi's narrative continuity greeting beside the chapter's offline inline SVG cover
  * and offers one >= 44px button to open the story or lift returning mist. Purely presentational.
+ * A quiet secondary Read My Tome button (outline, not a filled block) lets a learner re-read what they
+ * already lit without starting a session, and never competes with the one primary next step.
  */
 export function ContinueTomeCard({
     suggestion,
     language,
     onLaunchChapter,
-    onLaunchMemoryEcho
+    onLaunchMemoryEcho,
+    onReadChapter
 }: ContinueTomeCardProps) {
     const isZh = language === 'zh';
     const chapterTitle = isZh ? suggestion.chapter.shortTitleZh : suggestion.chapter.shortTitle;
     const chapterBadge = isZh ? suggestion.chapter.badgeZh : suggestion.chapter.badge;
     const isEcho = suggestion.kind === 'memory-echo';
+    const suggestedChapterState = suggestion.libraryProgress.byPackId[suggestion.chapter.pack.packId];
+    // An unopened chapter's cover sits in gentle twilight mist, exactly as it does on the shelf; it warms up once visited.
+    const coverLit = !isEcho && Boolean(suggestedChapterState?.started);
+    const canRead = Boolean(
+        onReadChapter &&
+        suggestedChapterState &&
+        (suggestedChapterState.litPages >= 1 || suggestedChapterState.hasMyPage)
+    );
+    const readLabel = tomeReaderCopy(language).readAction;
 
     const handleContinue = () => {
         if (isEcho && suggestion.memoryEcho) {
@@ -49,7 +69,7 @@ export function ContinueTomeCard({
             <div className="grid items-center gap-4 sm:grid-cols-[180px_1fr]">
                 <StorySceneIllustration
                     sceneId={suggestion.sceneId}
-                    restored={!isEcho}
+                    restored={coverLit}
                     testId="continue-tome-cover"
                 />
 
@@ -96,7 +116,7 @@ export function ContinueTomeCard({
                         {isZh ? suggestion.lumiLine.zh : suggestion.lumiLine.en}
                     </p>
 
-                    <div className="pt-1">
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
                         <button
                             type="button"
                             onClick={handleContinue}
@@ -106,6 +126,18 @@ export function ContinueTomeCard({
                             <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
                             <span>{isZh ? suggestion.ctaLabel.zh : suggestion.ctaLabel.en}</span>
                         </button>
+                        {canRead && onReadChapter && (
+                            <button
+                                type="button"
+                                onClick={(event) => onReadChapter(suggestion.chapter.pack, event.currentTarget)}
+                                data-testid="read-tome-cta"
+                                aria-label={`${readLabel} · ${chapterTitle}`}
+                                className="inline-flex min-h-[44px] min-w-0 items-center justify-center gap-2 rounded-xl border-2 border-border bg-background/70 px-4 py-2.5 text-sm font-bold text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                            >
+                                <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                <span>{readLabel}</span>
+                            </button>
+                        )}
                     </div>
                 </div>
             </div>

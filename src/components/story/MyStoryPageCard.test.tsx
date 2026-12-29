@@ -66,3 +66,44 @@ describe('MyStoryPageCard (Living Tome V6.3 + V6.4)', () => {
         expect(screen.queryByTestId('my-page-listen')).not.toBeInTheDocument();
     });
 });
+
+describe('MyStoryPageCard · desk refresh notification (Living Tome V6 closure)', () => {
+    beforeEach(() => {
+        localStorage.clear();
+        speakTextMock.mockReset();
+    });
+
+    test('announces a saved or cleared Page 6 to the desk (refresh event + optional host callback) and stays silent on a refused save', () => {
+        const refreshListener = jest.fn();
+        window.addEventListener('wordquest:learning-evidence-updated', refreshListener);
+        const onMyPageChanged = jest.fn();
+        try {
+            const progress = deriveStoryChapterProgress(GOLDEN_STORY_CHAPTER, { restoredCount: 1 });
+            render(<MyStoryPageCard progress={progress} language="en" onMyPageChanged={onMyPageChanged} />);
+            fireEvent.click(screen.getByTestId('my-page-toggle'));
+
+            // Refused (empty): nothing to announce.
+            fireEvent.click(screen.getByTestId('my-page-save'));
+            expect(refreshListener).not.toHaveBeenCalled();
+            expect(onMyPageChanged).not.toHaveBeenCalled();
+
+            fireEvent.change(screen.getByTestId('my-page-textarea'), { target: { value: 'Ava visited the lantern hall at nine o’clock.' } });
+            fireEvent.click(screen.getByTestId('my-page-save'));
+            expect(refreshListener).toHaveBeenCalledTimes(1);
+            expect(onMyPageChanged).toHaveBeenCalledTimes(1);
+
+            // Editing without saving announces nothing.
+            fireEvent.click(screen.getByTestId('my-page-edit'));
+            fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+            expect(refreshListener).toHaveBeenCalledTimes(1);
+
+            fireEvent.click(screen.getByTestId('my-page-clear'));
+            expect(refreshListener).toHaveBeenCalledTimes(2);
+            expect(onMyPageChanged).toHaveBeenCalledTimes(2);
+            // Nothing was ever spoken, scored, or sent anywhere.
+            expect(speakTextMock).not.toHaveBeenCalled();
+        } finally {
+            window.removeEventListener('wordquest:learning-evidence-updated', refreshListener);
+        }
+    });
+});

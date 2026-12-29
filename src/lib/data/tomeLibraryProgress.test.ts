@@ -1,6 +1,7 @@
 import type { LearningEvent } from '@/db/db';
 import { GOLDEN_UNIT_PACK } from './goldenUnitPack';
 import { STARTER_UNIT_PACKS } from './starterUnitPacks';
+import { STORY_CHAPTERS, deriveStoryChapterProgress, getStoryChapterForPack } from './storyChapter';
 import { deriveTomeLibraryProgress } from './tomeLibraryProgress';
 
 const NOW = Date.UTC(2026, 11, 23, 12, 0, 0);
@@ -57,10 +58,12 @@ describe('tomeLibraryProgress · Living Tome V6.4', () => {
         expect(progress.chaptersStarted).toBe(1);
     });
 
-    it('marks a chapter as fully lit at 5/5 pages, detects gentle revisit needs, and counts Page 6 entries', () => {
+    it('marks a chapter as fully lit only at 5/5 pages, detects gentle revisit needs, and counts Page 6 entries', () => {
         const ch1Practice = STARTER_UNIT_PACKS[0].pack.items.filter((item) => item.assessmentRole === 'practice');
         const distinctFamilies = Array.from(new Set(ch1Practice.map((item) => item.itemFamilyId)));
-        const events = distinctFamilies.slice(0, 5).map((familyId, idx) => {
+        // Six distinct solved families light the fifth page: the same sixth correct answer that restores the
+        // last page of a session report.
+        const events = distinctFamilies.slice(0, 6).map((familyId, idx) => {
             const item = ch1Practice.find((candidate) => candidate.itemFamilyId === familyId)!;
             return {
                 eventType: 'answer' as const,
@@ -69,7 +72,7 @@ describe('tomeLibraryProgress · Living Tome V6.4', () => {
                 result: 'correct' as const,
                 skillTag: item.skillTag,
                 learningObjectiveId: item.learningObjectiveId,
-                evidenceStrength: idx === 4 ? ('supported' as const) : ('independent' as const),
+                evidenceStrength: idx === 5 ? ('supported' as const) : ('independent' as const),
                 assessmentRole: 'practice' as const,
                 itemFamilyId: item.itemFamilyId,
                 contextId: item.contextId
@@ -95,5 +98,62 @@ describe('tomeLibraryProgress · Living Tome V6.4', () => {
         expect(progress.chaptersFullyLit).toBe(1);
         expect(progress.authoredMyPagesCount).toBe(1);
         expect(progress.totalLitPages).toBe(5);
+    });
+
+    // ----------------------------------------------------------------------------------------------
+    // Living Tome V6 closure · one illumination curve for the mission report and the whole-book desk
+    // ----------------------------------------------------------------------------------------------
+    describe('page illumination uses the same curve as the session report', () => {
+        const packAnswer = (packIndex: number, practiceIndex: number, idx: number): LearningEvent =>
+            makePackAnswerEvent(packIndex, practiceIndex, { timestamp: NOW + idx * 1000 });
+
+        /** `count` correct answers on `count` DISTINCT practice families of one pack, in pack order. */
+        const distinctFamilyAnswers = (packIndex: number, count: number): LearningEvent[] => {
+            const practice = STARTER_UNIT_PACKS[packIndex].pack.items.filter((item) => item.assessmentRole === 'practice');
+            const seen = new Set<string>();
+            const picked: number[] = []
+            practice.forEach((item, practiceIndex) => {
+                if (!seen.has(item.itemFamilyId) && picked.length < count) {
+                    seen.add(item.itemFamilyId);
+                    picked.push(practiceIndex);
+                }
+            });
+            expect(picked).toHaveLength(count);
+            return picked.map((practiceIndex, idx) => packAnswer(packIndex, practiceIndex, idx));
+        };
+
+        it.each(STORY_CHAPTERS.map((chapter, index) => [chapter.title, index] as const))(
+            '%s: N distinct solved families light exactly the pages N correct answers restore in a session',
+            (_title, packIndex) => {
+                const chapter = getStoryChapterForPack(STARTER_UNIT_PACKS[packIndex].pack.packId)!;
+                for (let count = 0; count <= 8; count += 1) {
+                    const events = distinctFamilyAnswers(packIndex, count);
+                    const desk = deriveTomeLibraryProgress({ events }).byPackId[chapter.packId];
+                    const report = deriveStoryChapterProgress(chapter, { restoredCount: count });
+                    expect(`${count} → desk ${desk.litPages}`).toBe(`${count} → desk ${report.restoredPageCount}`);
+                }
+            }
+        );
+
+        it('reads 4/5 on the cover for five solved families — the 4/5 the mission report shows for five correct answers — and 5/5 only from the sixth', () => {
+            const five = deriveTomeLibraryProgress({ events: distinctFamilyAnswers(0, 5) });
+            const golden = five.byPackId[GOLDEN_UNIT_PACK.packId];
+            expect(golden.litPages).toBe(4);
+            expect(golden.status).toBe('in-progress');
+            expect(five.chaptersFullyLit).toBe(0);
+            expect(five.totalLitPages).toBe(4);
+
+            const six = deriveTomeLibraryProgress({ events: distinctFamilyAnswers(0, 6) });
+            expect(six.byPackId[GOLDEN_UNIT_PACK.packId]).toMatchObject({ litPages: 5, status: 'lit' });
+            expect(six.chaptersFullyLit).toBe(1);
+            expect(six.totalLitPages).toBe(5);
+        });
+
+        it('never un-lights a page: a later miss or a repeated family keeps the highest page count the learner reached', () => {
+            const solved = distinctFamilyAnswers(0, 6);
+            const laterMiss = makePackAnswerEvent(0, 0, { timestamp: NOW + 20_000, result: 'wrong', evidenceStrength: 'supported' });
+            const progress = deriveTomeLibraryProgress({ events: [...solved, laterMiss, laterMiss] });
+            expect(progress.byPackId[GOLDEN_UNIT_PACK.packId]).toMatchObject({ litPages: 5, needsGentleRevisit: true });
+        });
     });
 });

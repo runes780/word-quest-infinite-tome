@@ -1616,3 +1616,132 @@ describe('InputSection zero-server share-link import (V4 / R02: #wqpack= hash re
         expect(getActiveUnitPack()).toBeNull();
     });
 });
+
+describe('InputSection Read My Tome (Living Tome V6 closure: read a lit chapter without starting a session)', () => {
+    const localDb = db as unknown as { learningEvents: { toArray: jest.Mock } };
+    const GOLDEN_PRACTICE = GOLDEN_UNIT_PACK.items.filter((item) => item.assessmentRole === 'practice');
+    const MOONLIT_PRACTICE = MOONLIT_OBSERVATORY_PACK.items.filter((item) => item.assessmentRole === 'practice');
+
+    /** `count` independent correct answers on the first `count` distinct practice families of a pack, an hour ago. */
+    const solvedEvents = (practice: typeof GOLDEN_PRACTICE, count: number): LearningEvent[] => {
+        const seen = new Set<string>();
+        return practice.filter((item) => (seen.has(item.itemFamilyId) ? false : Boolean(seen.add(item.itemFamilyId)))).slice(0, count).map((item) => ({
+            eventType: 'answer' as const,
+            source: 'battle' as const,
+            result: 'correct' as const,
+            learningObjectiveId: item.learningObjectiveId,
+            skillTag: item.skillTag,
+            itemFamilyId: item.itemFamilyId,
+            contextId: item.contextId,
+            assessmentRole: 'practice' as const,
+            evidenceStrength: 'independent' as const,
+            hintUsed: false,
+            supportLevel: 1 as const,
+            timestamp: Date.now() - 60 * 60 * 1000
+        }));
+    };
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        localStorage.clear();
+        setActiveUnitPack(null);
+        mockApiKey = '';
+        mockLanguage = 'en';
+        mockLearnerFocusMode = false;
+        localDb.learningEvents.toArray.mockReset().mockResolvedValue([]);
+    });
+
+    afterEach(() => {
+        localStorage.clear();
+        localDb.learningEvents.toArray.mockReset().mockResolvedValue([]);
+    });
+
+    test('the Continue card offers a separate Read My Tome button for a lit chapter; it opens the reader on exactly the lit pages and never starts a session', async () => {
+        localDb.learningEvents.toArray.mockResolvedValue(solvedEvents(GOLDEN_PRACTICE, 2));
+        render(<InputSection />);
+
+        const read = await screen.findByTestId('read-tome-cta');
+        // The primary continuation CTA is intact beside it, and both are real >= 44px buttons that are not nested.
+        const cta = screen.getByTestId('continue-tome-cta');
+        expect(cta).toBeEnabled();
+        expect(read).toHaveClass('min-h-[44px]');
+        expect(read.tagName).toBe('BUTTON');
+        expect(cta.querySelector('button')).toBeNull();
+        expect(read.closest('button')).toBe(read);
+        expect(read).toHaveAccessibleName('Read My Tome · Lost Clockwork Library');
+        expect(screen.getByTestId('continue-tome-book-progress')).toHaveTextContent('2/30 pages lit');
+        // Chapter 2 has nothing lit yet, so its shelf card offers no reading.
+        expect(screen.queryByTestId('read-tome-starter-moonlit-observatory')).toBeNull();
+
+        fireEvent.click(read);
+        const dialog = screen.getByRole('dialog', { name: 'Read My Tome' });
+        expect(dialog).toHaveAttribute('data-pack-id', GOLDEN_UNIT_PACK_ID);
+        expect(dialog).toHaveAttribute('data-lit-pages', '2');
+        expect(screen.getByTestId('story-chapter-card')).toHaveAttribute('data-restored-pages', '2');
+        expect(document.activeElement).toBe(dialog);
+        expect(startGame).not.toHaveBeenCalled();
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByTestId('tome-reader-modal')).toBeNull());
+        expect(document.activeElement).toBe(read);
+        // Closing the reader changed nothing about the session state.
+        expect(getActiveUnitPack()).toBeNull();
+        expect(startGame).not.toHaveBeenCalled();
+    });
+
+    test('a shelf card adds its Read My Tome button only once the chapter has a lit page, beside (never inside) the play card', async () => {
+        localDb.learningEvents.toArray.mockResolvedValue(solvedEvents(MOONLIT_PRACTICE, 3));
+        render(<InputSection />);
+
+        const read = await screen.findByTestId('read-tome-starter-moonlit-observatory');
+        expect(screen.getByTestId('shelf-progress-starter-moonlit-observatory')).toHaveTextContent('2/5 lit');
+        const play = screen.getByTestId('play-starter-pack-starter-moonlit-observatory');
+        expect(play).toHaveAttribute('type', 'button');
+        expect(play).not.toHaveAttribute('aria-label', /./);
+        expect(play.querySelector('button')).toBeNull();
+        expect(read.closest('button')).toBe(read);
+        expect(read.parentElement).toBe(play.parentElement);
+        expect(read.tagName).toBe('BUTTON');
+        expect(read).toHaveClass('min-h-[44px]');
+        expect(read).toHaveTextContent('Read My Tome');
+        expect(read).toHaveAccessibleName('Read My Tome · Moonlit Botanical Observatory');
+        // Chapters with nothing lit keep their plain play card.
+        expect(screen.queryByTestId('read-tome-starter-whispering-harbor')).toBeNull();
+
+        fireEvent.click(read);
+        expect(screen.getByRole('dialog', { name: 'Read My Tome' })).toHaveAttribute('data-pack-id', MOONLIT_OBSERVATORY_PACK_ID);
+        expect(startGame).not.toHaveBeenCalled();
+
+        // Reading is separate from playing: the play card still launches the reviewed zero-AI session.
+        fireEvent.keyDown(window, { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByTestId('tome-reader-modal')).toBeNull());
+        fireEvent.click(play);
+        expect(startGame).toHaveBeenCalledTimes(1);
+        expect(getActiveUnitPack()?.packId).toBe(MOONLIT_OBSERVATORY_PACK_ID);
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+    });
+
+    test('inscribing Page 6 inside the reader refreshes the desk badges at once (no reload, no scoring)', async () => {
+        localDb.learningEvents.toArray.mockResolvedValue(solvedEvents(GOLDEN_PRACTICE, 2));
+        render(<InputSection />);
+        fireEvent.click(await screen.findByTestId('read-tome-cta'));
+
+        expect(screen.queryByTestId('continue-tome-my-pages')).toBeNull();
+        fireEvent.click(screen.getByTestId('my-page-toggle'));
+        fireEvent.change(screen.getByTestId('my-page-textarea'), {
+            target: { value: 'Every morning Mia walks beside the clock gate.' }
+        });
+        fireEvent.click(screen.getByTestId('my-page-save'));
+        expect(screen.getByTestId('my-page-inscribed')).toBeInTheDocument();
+
+        // The Continue card's personal-page badge appeared while the reader is still open.
+        await waitFor(() => expect(screen.getByTestId('continue-tome-my-pages')).toHaveTextContent('1 personal page'));
+        expect(screen.queryByTestId('read-tome-cta')).toBeInTheDocument();
+        expect(startGame).not.toHaveBeenCalled();
+
+        // Clearing it takes the badge away again.
+        fireEvent.click(screen.getByTestId('my-page-clear'));
+        await waitFor(() => expect(screen.queryByTestId('continue-tome-my-pages')).toBeNull());
+    });
+});

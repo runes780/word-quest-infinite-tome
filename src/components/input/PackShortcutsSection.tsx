@@ -28,6 +28,8 @@ interface PackShortcutsSectionProps {
     sharedPack?: ReviewedUnitPack | null;
     /** Whole-book illumination state for the illustrated bookshelf (Living Tome V6.4). */
     libraryProgress?: TomeLibraryProgress | null;
+    /** Opens a built-in chapter's Read My Tome dialog (Living Tome V6 closure); the shelf adds its secondary Read button when given. */
+    onReadPack?: (pack: ReviewedUnitPack, trigger: HTMLElement) => void;
 }
 
 export function PackShortcutsSection({
@@ -40,7 +42,8 @@ export function PackShortcutsSection({
     packNotice,
     packError,
     sharedPack = null,
-    libraryProgress = null
+    libraryProgress = null,
+    onReadPack
 }: PackShortcutsSectionProps) {
     return (
         <section
@@ -94,7 +97,7 @@ export function PackShortcutsSection({
             </div>
             {/* P11: the later built-in chapters launch through the same zero-AI path as the Golden button above,
                 so the shelf lives in this section and therefore stays on the desk in Kid Focus Mode too. */}
-            <StorybookShelf t={t} language={language} onLaunch={onLaunchPack} libraryProgress={libraryProgress} />
+            <StorybookShelf t={t} language={language} onLaunch={onLaunchPack} libraryProgress={libraryProgress} onRead={onReadPack} />
             {/* V4 / R02: a pack that arrived through a share link is not on the shelf, so it gets its own
                 one-tap play button right where the learner reads that it loaded. */}
             {sharedPack && (

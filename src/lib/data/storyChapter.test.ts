@@ -13,7 +13,9 @@ import {
     WHISPERING_HARBOR_CHAPTER,
     STORY_CHAPTERS,
     deriveStoryChapterProgress,
+    deriveStoryChapterProgressForLitPages,
     getStoryChapterForPack,
+    litPagesForCorrectCount,
     type StoryChapterDefinition,
     type StorySceneId
 } from './storyChapter';
@@ -460,5 +462,42 @@ describe('deriveStoryChapterProgress', () => {
             expect(pages(3).fullRestoredNarrationText).not.toContain(chapter.pages[2].paragraph);
             expect(pages(2).chapter).toBe(chapter);
         });
+    });
+});
+
+describe('one illumination curve for every surface (Living Tome V6 closure)', () => {
+    test('litPagesForCorrectCount is the exact curve the session report has always used', () => {
+        const curve = Array.from({ length: 9 }, (_, count) => litPagesForCorrectCount(5, count));
+        expect(curve).toEqual([0, 1, 2, 2, 3, 4, 5, 5, 5]);
+        expect(litPagesForCorrectCount(5, Number.NaN)).toBe(0);
+        expect(litPagesForCorrectCount(5, -1)).toBe(0);
+        expect(litPagesForCorrectCount(0, 3)).toBe(0);
+        expect(litPagesForCorrectCount(5, 2.9)).toBe(2);
+        STORY_CHAPTERS.forEach((chapter) => {
+            for (let count = 0; count <= 12; count += 1) {
+                expect(litPagesForCorrectCount(chapter.pages.length, count)).toBe(deriveStoryChapterProgress(chapter, { restoredCount: count }).restoredPageCount);
+            }
+        });
+    });
+
+    test('deriveStoryChapterProgressForLitPages opens the reader on exactly the lit pages, in reading order, narrating only those', () => {
+        const progress = deriveStoryChapterProgressForLitPages(GOLDEN_STORY_CHAPTER, 3);
+        expect(progress.restoredPageCount).toBe(3);
+        expect(progress.pages.map((entry) => entry.restored)).toEqual([true, true, true, false, false]);
+        expect(progress.fullRestoredNarrationText).toBe(deriveStoryChapterProgress(GOLDEN_STORY_CHAPTER, { restoredCount: 4 }).fullRestoredNarrationText);
+        expect(progress.allRestored).toBe(false);
+        expect(progress.chapter).toBe(GOLDEN_STORY_CHAPTER);
+
+        // The same reader object a session report would hold for a matching count, so no surface can drift.
+        expect(deriveStoryChapterProgressForLitPages(GOLDEN_STORY_CHAPTER, 5)).toEqual(deriveStoryChapterProgress(GOLDEN_STORY_CHAPTER, { restoredCount: 6 }));
+        expect(deriveStoryChapterProgressForLitPages(GOLDEN_STORY_CHAPTER, 5).allRestored).toBe(true);
+
+        // Clamped and fog-safe: too many, negative, fractional, and non-finite inputs never light an extra page.
+        expect(deriveStoryChapterProgressForLitPages(GOLDEN_STORY_CHAPTER, 99).restoredPageCount).toBe(5);
+        expect(deriveStoryChapterProgressForLitPages(GOLDEN_STORY_CHAPTER, -2).restoredPageCount).toBe(0);
+        expect(deriveStoryChapterProgressForLitPages(GOLDEN_STORY_CHAPTER, 2.9).restoredPageCount).toBe(2);
+        expect(deriveStoryChapterProgressForLitPages(GOLDEN_STORY_CHAPTER, Number.NaN).restoredPageCount).toBe(0);
+        expect(deriveStoryChapterProgressForLitPages(GOLDEN_STORY_CHAPTER, 0).fullRestoredNarrationText).toBe('');
+        expect(deriveStoryChapterProgressForLitPages(GOLDEN_STORY_CHAPTER, 0).pages.every((entry) => !entry.restored)).toBe(true);
     });
 });

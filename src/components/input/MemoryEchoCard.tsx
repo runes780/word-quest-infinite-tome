@@ -17,6 +17,11 @@
  * (`text-amber-900` on `bg-amber-50` in light, `dark:text-amber-200` on the dark card), a real
  * `>=44px` launch button, bilingual skill chips with `lang` attributes, and `min-w-0` +
  * `break-words` everywhere text can wrap so nothing overflows a 375px viewport.
+ *
+ * Desk hierarchy (Living Tome V6 closure): the Continue card above holds the ONE primary next step, so this
+ * card stays a calm second voice — a lighter amber wash, no heavy shadow, and an outlined launch button
+ * (still >= 44px and still the same test id, name, and zero-AI launch) instead of a solid block that
+ * would compete with it. Every `data-testid`, the copy, and the position above the pack shortcuts are unchanged.
  */
 
 import { useId } from 'react';
@@ -81,7 +86,7 @@ export function MemoryEchoCard({ launch, language, onLaunch }: MemoryEchoCardPro
             data-testid="memory-echo-card"
             data-stage-day-1={stageCounts['day-1'] > 0 ? 'true' : 'false'}
             data-stage-day-7={stageCounts['day-7'] > 0 ? 'true' : 'false'}
-            className="mb-5 min-w-0 rounded-3xl border border-amber-500/40 bg-amber-50/80 p-4 shadow-sm dark:bg-amber-500/10 sm:p-5"
+            className="mb-5 min-w-0 rounded-3xl border border-amber-500/30 bg-amber-50/60 p-4 dark:bg-amber-500/[0.07] sm:p-5"
         >
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
@@ -148,7 +153,7 @@ export function MemoryEchoCard({ launch, language, onLaunch }: MemoryEchoCardPro
                 type="button"
                 onClick={() => onLaunch(launch)}
                 data-testid="launch-memory-echo"
-                className="mt-4 inline-flex min-h-[44px] w-full min-w-0 items-center justify-center gap-2 rounded-2xl bg-amber-500 px-4 py-3 text-base font-black text-amber-950 transition-colors hover:bg-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 focus-visible:ring-offset-2 focus-visible:ring-offset-amber-50 dark:focus-visible:ring-amber-300 dark:focus-visible:ring-offset-card"
+                className="mt-4 inline-flex min-h-[44px] min-w-0 items-center justify-center gap-2 rounded-2xl border-2 border-amber-600/45 bg-amber-500/10 px-4 py-2.5 text-sm font-black text-amber-900 transition-colors hover:bg-amber-500/20 dark:border-amber-300/40 dark:text-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700 focus-visible:ring-offset-2 focus-visible:ring-offset-amber-50 dark:focus-visible:ring-amber-300 dark:focus-visible:ring-offset-card"
             >
                 <PlayCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
                 <span className="min-w-0 break-words">{fill(copy.launch, { count })}</span>

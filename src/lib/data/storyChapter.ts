@@ -538,12 +538,39 @@ export function getStoryChapterForPack(packId?: string | null): StoryChapterDefi
     return STORY_CHAPTERS.find((chapter) => chapter.packId === packId);
 }
 
-/** One more correct answer than there are pages lights the whole chapter (a 6–10 item session reaches every page). */
-function restoredPageCountFor(totalPages: number, restoredCount: number): number {
-    if (Number.isNaN(restoredCount) || restoredCount <= 0) return 0;
+/**
+ * The ONE illumination curve every surface shares (Living Tome V6 closure): the session report
+ * (`deriveStoryChapterProgress`) and the whole-book desk (`deriveTomeLibraryProgress`) both map a
+ * correct-answer count to lit pages through this function, so the same count can never read `4/5`
+ * on one surface and `5/5` on another.
+ *
+ * One more correct answer than there are pages lights the whole chapter (a 6–10 item session reaches
+ * every page). For a five-page chapter: 0 → 0 pages, 1 → 1, 2 → 2, 3 → 2, 4 → 3, 5 → 4, 6 or more → 5.
+ */
+export function litPagesForCorrectCount(totalPages: number, correctCount: number): number {
+    if (Number.isNaN(correctCount) || correctCount <= 0) return 0;
     if (totalPages <= 0) return 0;
-    if (restoredCount >= totalPages + 1) return totalPages;
-    return Math.min(totalPages, Math.max(1, Math.ceil(restoredCount / 1.5)));
+    if (correctCount >= totalPages + 1) return totalPages;
+    return Math.min(totalPages, Math.max(1, Math.ceil(correctCount / 1.5)));
+}
+
+function assembleChapterProgress(
+    chapter: StoryChapterDefinition,
+    totalPages: number,
+    restoredPageCount: number
+): StoryChapterProgress {
+    const pages = chapter.pages.map((page, index) => ({ page, restored: index < restoredPageCount }));
+    return {
+        chapter,
+        restoredPageCount,
+        totalPages,
+        allRestored: totalPages > 0 && restoredPageCount >= totalPages,
+        pages,
+        fullRestoredNarrationText: chapter.pages
+            .slice(0, restoredPageCount)
+            .map((page) => page.paragraph)
+            .join(' ')
+    };
 }
 
 /**
@@ -559,17 +586,20 @@ export function deriveStoryChapterProgress(
 ): StoryChapterProgress {
     const totalPages = chapter.pages.length;
     const count = Number.isFinite(input.restoredCount) ? Math.floor(input.restoredCount) : input.restoredCount;
-    const restoredPageCount = restoredPageCountFor(totalPages, count);
-    const pages = chapter.pages.map((page, index) => ({ page, restored: index < restoredPageCount }));
-    return {
-        chapter,
-        restoredPageCount,
-        totalPages,
-        allRestored: totalPages > 0 && restoredPageCount >= totalPages,
-        pages,
-        fullRestoredNarrationText: chapter.pages
-            .slice(0, restoredPageCount)
-            .map((page) => page.paragraph)
-            .join(' ')
-    };
+    return assembleChapterProgress(chapter, totalPages, litPagesForCorrectCount(totalPages, count));
+}
+
+/**
+ * The same reader view for a chapter whose page count is already known (Living Tome V6 closure):
+ * the desk's Read My Tome dialog opens with exactly the `litPages` the whole-book model shows on its
+ * cover, so the cover pill (`3/5 lit`) and the reader (`3/5 pages restored`) can never disagree.
+ * Out-of-range input is clamped; a non-finite count reads as fully fogged.
+ */
+export function deriveStoryChapterProgressForLitPages(
+    chapter: StoryChapterDefinition,
+    litPages: number
+): StoryChapterProgress {
+    const totalPages = chapter.pages.length;
+    const lit = Number.isFinite(litPages) ? Math.floor(litPages) : 0;
+    return assembleChapterProgress(chapter, totalPages, Math.min(totalPages, Math.max(0, lit)));
 }

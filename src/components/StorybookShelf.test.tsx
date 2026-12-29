@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { StorybookShelf, STORYBOOK_SHELF_CHAPTERS, storybookShelfChaptersFor } from './StorybookShelf';
 import { CURRICULUM_TRACK_LABELS, STARTER_UNIT_PACKS, type StarterPackMeta } from '@/lib/data/starterUnitPacks';
 import { translations } from '@/lib/translations';
+import { deriveTomeLibraryProgress } from '@/lib/data/tomeLibraryProgress';
 
 /**
  * Storybook Shelf · track filter (Classroom Ecosystem V4 / R05).
@@ -164,5 +165,118 @@ describe('StorybookShelf · track filter pills and track badges', () => {
         });
         expect(en.storybookShelfHint).toContain('Six built-in story chapters');
         expect(zhInput.storybookShelfHint).toContain('内置六章故事课程包');
+    });
+});
+
+// -------------------------------------------------------------------------------------------------------
+// Read My Tome (Living Tome V6 closure): a calm secondary button beside the play card, never inside it
+// -------------------------------------------------------------------------------------------------------
+
+describe('StorybookShelf · Read My Tome button', () => {
+    const NOW = Date.UTC(2026, 11, 23, 12, 0, 0);
+    const moonlit = STORYBOOK_SHELF_CHAPTERS[0];
+    const harbor = STORYBOOK_SHELF_CHAPTERS[1];
+
+    /** `count` independent correct answers on the first `count` distinct practice families of a pack. */
+    const solved = (meta: StarterPackMeta, count: number) => {
+        const practice = meta.pack.items.filter((item) => item.assessmentRole === 'practice');
+        const seen = new Set<string>();
+        return practice.filter((item) => (seen.has(item.itemFamilyId) ? false : Boolean(seen.add(item.itemFamilyId)))).slice(0, count).map((item, index) => ({
+            eventType: 'answer' as const,
+            source: 'battle' as const,
+            timestamp: NOW - (count - index) * 60_000,
+            result: 'correct' as const,
+            skillTag: item.skillTag,
+            learningObjectiveId: item.learningObjectiveId,
+            itemFamilyId: item.itemFamilyId,
+            contextId: item.contextId,
+            assessmentRole: 'practice' as const,
+            evidenceStrength: 'independent' as const,
+            hintUsed: false
+        }));
+    };
+
+    const progressWith = (events: ReturnType<typeof solved>, myPages: Record<string, { packId: string; text: string; updatedAt: number }> = {}) =>
+        deriveTomeLibraryProgress({ events, myPages });
+
+    test('appears only for a chapter with a lit page or a written Page 6, as a sibling of the play button, named with its chapter', () => {
+        const onLaunch = jest.fn();
+        const onRead = jest.fn();
+        const libraryProgress = progressWith(solved(moonlit, 2), {
+            [harbor.pack.packId]: { packId: harbor.pack.packId, text: 'Mia waved from the mist wharf.', updatedAt: NOW }
+        });
+        render(
+            <StorybookShelf
+                t={translations.en}
+                language="en"
+                onLaunch={onLaunch}
+                libraryProgress={libraryProgress}
+                onRead={onRead}
+            />
+        );
+
+        const moonlitRead = screen.getByTestId(`read-tome-${moonlit.pack.packId}`);
+        const moonlitPlay = screen.getByTestId(`play-starter-pack-${moonlit.pack.packId}`);
+        expect(moonlitRead).toHaveTextContent('Read My Tome');
+        expect(moonlitRead).toHaveAccessibleName('Read My Tome · Moonlit Botanical Observatory');
+        expect(moonlitRead.tagName).toBe('BUTTON');
+        expect(moonlitRead).toHaveAttribute('type', 'button');
+        expect(moonlitRead).toHaveClass('min-h-[44px]');
+        // Never nested: the Read button is a sibling inside the same list item, and neither card contains a button.
+        expect(moonlitRead.parentElement).toBe(moonlitPlay.parentElement);
+        expect(moonlitRead.closest('li')).toBe(moonlitPlay.closest('li'));
+        expect(moonlitPlay.querySelector('button')).toBeNull();
+        expect(moonlitRead.querySelector('button')).toBeNull();
+        expect(moonlitPlay).not.toHaveAttribute('aria-label', /./);
+        expect(moonlitPlay).toHaveTextContent('Play this chapter');
+        // A Page 6 alone is enough to read a chapter whose pages are still fogged.
+        expect(screen.getByTestId(`read-tome-${harbor.pack.packId}`)).toBeInTheDocument();
+        expect(screen.getByTestId(`shelf-progress-${harbor.pack.packId}`)).toHaveTextContent('Ready');
+        // Nothing lit, no Page 6: no Read button at all.
+        STORYBOOK_SHELF_CHAPTERS.slice(2).forEach((meta) => {
+            expect(screen.queryByTestId(`read-tome-${meta.pack.packId}`)).toBeNull();
+        });
+        expect(screen.getAllByTestId(/^read-tome-/)).toHaveLength(2);
+        // The shelf's own card count is untouched by the extra buttons.
+        expect(visibleCards()).toHaveLength(5);
+
+        fireEvent.click(moonlitRead);
+        expect(onRead).toHaveBeenCalledTimes(1);
+        expect(onRead.mock.calls[0][0]).toBe(moonlit.pack);
+        expect(onRead.mock.calls[0][1]).toBe(moonlitRead);
+        expect(onLaunch).not.toHaveBeenCalled();
+
+        fireEvent.click(moonlitPlay);
+        expect(onLaunch).toHaveBeenCalledWith(moonlit.pack);
+        expect(onRead).toHaveBeenCalledTimes(1);
+    });
+
+    test('shows no Read button without a reader to open, even when pages are lit', () => {
+        render(
+            <StorybookShelf
+                t={translations.en}
+                language="en"
+                onLaunch={jest.fn()}
+                libraryProgress={progressWith(solved(moonlit, 6))}
+            />
+        );
+        expect(screen.getByTestId(`shelf-progress-${moonlit.pack.packId}`)).toHaveTextContent('5/5 lit');
+        expect(screen.queryByTestId(/^read-tome-/)).toBeNull();
+    });
+
+    test('names the Read button in Chinese while the chapter title stays bilingual', () => {
+        render(
+            <StorybookShelf
+                t={zh}
+                language="zh"
+                onLaunch={jest.fn()}
+                libraryProgress={progressWith(solved(moonlit, 1))}
+                onRead={jest.fn()}
+            />
+        );
+        const read = screen.getByTestId(`read-tome-${moonlit.pack.packId}`);
+        expect(read).toHaveTextContent('翻阅书页');
+        expect(read).toHaveAccessibleName('翻阅书页 · 月光植物天文台');
+        expect(read).not.toHaveTextContent(/wrong|fail|locked|punish/i);
     });
 });

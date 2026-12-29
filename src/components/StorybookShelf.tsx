@@ -6,6 +6,7 @@ import { CURRICULUM_TRACK_LABELS, STARTER_UNIT_PACKS, type CurriculumTrack, type
 import { getStoryChapterForPack } from '@/lib/data/storyChapter';
 import type { TomeLibraryProgress } from '@/lib/data/tomeLibraryProgress';
 import { StorySceneIllustration } from '@/components/story/StorySceneArt';
+import { tomeReaderCopy } from '@/components/story/tomeReaderCopy';
 import type { ReviewedUnitPack } from '@/lib/data/unitPack';
 import type { translations } from '@/lib/translations';
 
@@ -16,6 +17,13 @@ interface StorybookShelfProps {
     onLaunch: (pack: ReviewedUnitPack) => void;
     /** Optional whole-book illumination progress so covers awaken as the learner restores pages. */
     libraryProgress?: TomeLibraryProgress | null;
+    /**
+     * Optional (Living Tome V6 closure): opens the chapter's Read My Tome dialog. When provided, a calm secondary
+     * "Read My Tome / 翻阅书页" button appears under the play card of every chapter that has at least one lit page
+     * or a written Page 6. It is a sibling of the play `<button>` inside the `<li>`, never nested inside it.
+     * The button element is handed back as `trigger` so the host can return focus to it when the reader closes.
+     */
+    onRead?: (pack: ReviewedUnitPack, trigger: HTMLElement) => void;
 }
 
 /** Which chapters the shelf lists right now: every later chapter, or one curriculum track. */
@@ -70,11 +78,15 @@ export function storybookShelfChaptersFor(filter: StorybookShelfTrackFilter): re
  * from it), `min-w-0` + `break-words` so a long bilingual title wraps instead of overflowing a 375px
  * viewport (one card per row on a phone, two columns from `sm`), and no animation, so nothing needs a
  * reduced-motion branch. The filter buttons are >= 44px too, sit in one labelled group, and wrap.
+ * The secondary Read My Tome button (Living Tome V6 closure) is a *sibling* of the play button inside
+ * the same `<li>` — interactive controls are never nested — and names its chapter for assistive technology
+ * while its visible text stays the start of that name (WCAG 2.5.3).
  */
-export function StorybookShelf({ t, language, onLaunch, libraryProgress = null }: StorybookShelfProps) {
+export function StorybookShelf({ t, language, onLaunch, libraryProgress = null, onRead }: StorybookShelfProps) {
     const headingId = useId();
     const [filter, setFilter] = useState<StorybookShelfTrackFilter>('all');
     const isZh = language === 'zh';
+    const readLabel = tomeReaderCopy(language).readAction;
     const shown = storybookShelfChaptersFor(filter);
     const foundations = storybookShelfChaptersFor('foundations');
     const bridge = storybookShelfChaptersFor('bridge');
@@ -125,87 +137,103 @@ export function StorybookShelf({ t, language, onLaunch, libraryProgress = null }
                     const coverSceneId = chapterArt?.pages[0]?.sceneId;
                     const chapterState = libraryProgress?.byPackId[meta.pack.packId] ?? null;
                     const coverIlluminated = chapterState ? chapterState.started : true;
+                    // Reading is offered as soon as there is something to read: a lit page or the learner's own Page 6.
+                    const canRead = Boolean(onRead && chapterState && (chapterState.litPages >= 1 || chapterState.hasMyPage));
                     return (
                         <li key={meta.pack.packId} className="min-w-0" data-track={meta.track}>
-                            <button
-                                type="button"
-                                onClick={() => onLaunch(meta.pack)}
-                                data-testid={`play-starter-pack-${meta.pack.packId}`}
-                                data-track={meta.track}
-                                className="flex min-h-[44px] w-full min-w-0 flex-col items-start gap-2 rounded-2xl border-2 border-primary/25 bg-card/85 p-3.5 text-left shadow-card transition-colors hover:border-primary/50 hover:bg-primary/5 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-                            >
-                                {coverSceneId && (
-                                    <div className="w-full">
-                                        <StorySceneIllustration
-                                            sceneId={coverSceneId}
-                                            restored={coverIlluminated}
-                                            testId={`shelf-cover-${meta.pack.packId}`}
-                                        />
-                                    </div>
-                                )}
-                                <span className="flex w-full min-w-0 flex-wrap items-center gap-2">
-                                    <span className="rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-foreground">
-                                        {isZh ? meta.badgeZh : meta.badge}
-                                    </span>
-                                    <span className="rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-bold tabular-nums text-muted-foreground">
-                                        {fill(t.input.storybookShelfItems, { count: meta.pack.items.length })}
+                            <div className="flex min-w-0 flex-col gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => onLaunch(meta.pack)}
+                                    data-testid={`play-starter-pack-${meta.pack.packId}`}
+                                    data-track={meta.track}
+                                    className="flex min-h-[44px] w-full min-w-0 flex-col items-start gap-2 rounded-2xl border-2 border-primary/25 bg-card/85 p-3.5 text-left shadow-card transition-colors hover:border-primary/50 hover:bg-primary/5 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                                >
+                                    {coverSceneId && (
+                                        <div className="w-full">
+                                            <StorySceneIllustration
+                                                sceneId={coverSceneId}
+                                                restored={coverIlluminated}
+                                                testId={`shelf-cover-${meta.pack.packId}`}
+                                            />
+                                        </div>
+                                    )}
+                                    <span className="flex w-full min-w-0 flex-wrap items-center gap-2">
+                                        <span className="rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-foreground">
+                                            {isZh ? meta.badgeZh : meta.badge}
+                                        </span>
+                                        <span className="rounded-full border border-border bg-card px-2 py-0.5 text-[11px] font-bold tabular-nums text-muted-foreground">
+                                            {fill(t.input.storybookShelfItems, { count: meta.pack.items.length })}
+                                        </span>
+                                        <span
+                                            lang={isZh ? 'zh-CN' : 'en'}
+                                            data-testid={`shelf-track-${meta.pack.packId}`}
+                                            className={`rounded-full border px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-foreground ${
+                                                meta.track === 'bridge' ? 'border-primary/50 bg-primary/10' : 'border-border bg-secondary'
+                                            }`}
+                                        >
+                                            {trackLabel}
+                                        </span>
+                                        {chapterState && (
+                                            <span
+                                                data-testid={`shelf-progress-${meta.pack.packId}`}
+                                                className={`rounded-full border px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                                                    chapterState.litPages > 0
+                                                        ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
+                                                        : 'border-border bg-card text-secondary-foreground'
+                                                }`}
+                                            >
+                                                {chapterState.litPages > 0
+                                                    ? (isZh ? `${chapterState.litPages}/${chapterState.totalPages} 页已亮` : `${chapterState.litPages}/${chapterState.totalPages} lit`)
+                                                    : (isZh ? '等待翻开' : 'Ready')}
+                                            </span>
+                                        )}
+                                        {chapterState?.hasMyPage && (
+                                            <span
+                                                data-testid={`shelf-mypage-${meta.pack.packId}`}
+                                                className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-200"
+                                            >
+                                                <Feather className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                                {isZh ? '第 6 页' : 'Page 6'}
+                                            </span>
+                                        )}
                                     </span>
                                     <span
                                         lang={isZh ? 'zh-CN' : 'en'}
-                                        data-testid={`shelf-track-${meta.pack.packId}`}
-                                        className={`rounded-full border px-2 py-0.5 text-[11px] font-black uppercase tracking-wide text-foreground ${
-                                            meta.track === 'bridge' ? 'border-primary/50 bg-primary/10' : 'border-border bg-secondary'
-                                        }`}
+                                        className="w-full min-w-0 break-words text-base font-black leading-snug text-foreground"
                                     >
-                                        {trackLabel}
+                                        {isZh ? meta.shortTitleZh : meta.shortTitle}
                                     </span>
-                                    {chapterState && (
-                                        <span
-                                            data-testid={`shelf-progress-${meta.pack.packId}`}
-                                            className={`rounded-full border px-2 py-0.5 text-[11px] font-bold tabular-nums ${
-                                                chapterState.litPages > 0
-                                                    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
-                                                    : 'border-border bg-card text-secondary-foreground'
-                                            }`}
-                                        >
-                                            {chapterState.litPages > 0
-                                                ? (isZh ? `${chapterState.litPages}/${chapterState.totalPages} 页已亮` : `${chapterState.litPages}/${chapterState.totalPages} lit`)
-                                                : (isZh ? '等待翻开' : 'Ready')}
-                                        </span>
-                                    )}
-                                    {chapterState?.hasMyPage && (
-                                        <span
-                                            data-testid={`shelf-mypage-${meta.pack.packId}`}
-                                            className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-200"
-                                        >
-                                            <Feather className="h-3 w-3 shrink-0" aria-hidden="true" />
-                                            {isZh ? '第 6 页' : 'Page 6'}
-                                        </span>
-                                    )}
-                                </span>
-                                <span
-                                    lang={isZh ? 'zh-CN' : 'en'}
-                                    className="w-full min-w-0 break-words text-base font-black leading-snug text-foreground"
-                                >
-                                    {isZh ? meta.shortTitleZh : meta.shortTitle}
-                                </span>
-                                <span
-                                    lang={isZh ? 'en' : 'zh-CN'}
-                                    className="w-full min-w-0 break-words text-sm font-semibold leading-snug text-muted-foreground"
-                                >
-                                    {isZh ? meta.shortTitle : meta.shortTitleZh}
-                                </span>
-                                <span
-                                    lang={isZh ? 'zh-CN' : 'en'}
-                                    className="w-full min-w-0 break-words text-xs font-semibold leading-relaxed text-muted-foreground"
-                                >
-                                    {isZh ? meta.focusSummaryZh : meta.focusSummary}
-                                </span>
-                                <span className="mt-1 inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-primary">
-                                    <PlayCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                                    {t.input.storybookShelfPlay}
-                                </span>
-                            </button>
+                                    <span
+                                        lang={isZh ? 'en' : 'zh-CN'}
+                                        className="w-full min-w-0 break-words text-sm font-semibold leading-snug text-muted-foreground"
+                                    >
+                                        {isZh ? meta.shortTitle : meta.shortTitleZh}
+                                    </span>
+                                    <span
+                                        lang={isZh ? 'zh-CN' : 'en'}
+                                        className="w-full min-w-0 break-words text-xs font-semibold leading-relaxed text-muted-foreground"
+                                    >
+                                        {isZh ? meta.focusSummaryZh : meta.focusSummary}
+                                    </span>
+                                    <span className="mt-1 inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wide text-primary">
+                                        <PlayCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                        {t.input.storybookShelfPlay}
+                                    </span>
+                                </button>
+                                {canRead && onRead && (
+                                    <button
+                                        type="button"
+                                        onClick={(event) => onRead(meta.pack, event.currentTarget)}
+                                        data-testid={`read-tome-${meta.pack.packId}`}
+                                        aria-label={`${readLabel} · ${isZh ? meta.shortTitleZh : meta.shortTitle}`}
+                                        className="inline-flex min-h-[44px] w-full min-w-0 items-center justify-center gap-2 rounded-2xl border-2 border-border bg-background/70 px-4 py-2 text-sm font-bold text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                                    >
+                                        <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                        <span className="min-w-0 break-words">{readLabel}</span>
+                                    </button>
+                                )}
+                            </div>
                         </li>
                     );
                 })}
