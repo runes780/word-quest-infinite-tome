@@ -363,6 +363,34 @@ describe('storyChapter registry', () => {
         expect(lantern.paragraph).toMatch(/Infinite Tome was safe/);
     });
 
+    test('Chapter 1 page polish (Red-Team P2-1): page 2 highlights the vocabulary its objective claims, and page 4 gives a clear reason for the errand', () => {
+        const [, shelves, , gear] = GOLDEN_STORY_CHAPTER.pages;
+
+        // Page 2 claims `vocab_context_meaning`, so two of its story words are underlined and tappable, both verbatim.
+        expect(shelves.objectiveIds).toContain('vocab_context_meaning');
+        expect(shelves.highlightWords).toEqual(['Yesterday', 'visited', 'went', 'dust', 'cog']);
+        expect(shelves.paragraph).toMatch(/soft grey dust/);
+        expect(shelves.paragraph).toMatch(/a tiny cog gave a sleepy click/);
+
+        // Page 4 keeps every highlighted phrase verbatim ...
+        expect(gear.highlightWords).toEqual(['beside the fountain', 'she', 'in June']);
+        expect(gear.paragraph).toContain('beside the fountain');
+        expect(gear.paragraph).toContain('in June');
+        expect(countOccurrences(gear.paragraph, 'she')).toBe(1);
+        expect(countOccurrences(gear.paragraph, 'She')).toBe(1);
+        // ... and the reason Ava pockets the gear now reads as cause and effect: the festival is when the
+        // clock must chime, so the clock must be whole before June. The old non sequitur is gone.
+        expect(gear.paragraph).toMatch(/She knew the great clock needed the gear before the town festival in June, when the tower chimes loudest\./);
+        expect(gear.paragraph).not.toMatch(/has her birthday|chimes loudest in June/);
+        expect(gear.paragraphZh).toContain('六月');
+        expect(gear.paragraphZh).toContain('钟楼');
+        expect(gear.paragraphZh).not.toContain('生日');
+        // Still three short, readable sentences.
+        const sentences = splitSentences(gear.paragraph);
+        expect(sentences).toHaveLength(3);
+        sentences.forEach((sentence) => expect(sentence.split(/\s+/).length).toBeLessThanOrEqual(30));
+    });
+
     test('finds a chapter by pack id and returns undefined for unknown or missing packs', () => {
         expect(getStoryChapterForPack(LANTERN_MARKET_PACK_ID)).toBe(LANTERN_MARKET_CHAPTER);
         expect(getStoryChapterForPack(MOONLIT_OBSERVATORY_PACK_ID)).toBe(MOONLIT_OBSERVATORY_CHAPTER);

@@ -1,12 +1,22 @@
+import 'fake-indexeddb/auto';
 import type { MistakeRecord } from '@/db/db';
+import { db } from '@/db/db';
 import {
     buildRepeatedCauseActionSuggestion,
     buildRepeatedCauseIntensityAlert,
+    cacheMentorAnalysis,
     computeRepeatedCauseSnapshot,
     computeRepeatedCauseTrends,
     evaluateRepeatedCauseGoal,
-    evaluateRepeatedCauseGoalAgainstBaseline
+    evaluateRepeatedCauseGoalAgainstBaseline,
+    getMistakes,
+    loadMentorCache,
+    logMistake
 } from './mistakes';
+
+if (typeof globalThis.structuredClone !== 'function') {
+    globalThis.structuredClone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+}
 
 function row(overrides: Partial<MistakeRecord>): MistakeRecord {
     return {
@@ -337,5 +347,92 @@ describe('buildRepeatedCauseIntensityAlert', () => {
             { targetedConsecutiveLowRuns: 5 }
         );
         expect(alert).toBeNull();
+    });
+});
+
+// --- Red-Team P1 · cached mentor output is clamped and control-char-free before it is persisted ----------------------
+
+describe('cacheMentorAnalysis (Red-Team P1 · clamped, control-char-free mentor fields)', () => {
+    /** A synthetic mistake as the battle records it; nothing here resembles a real learner. */
+    const mistake = {
+        questionId: 9101,
+        questionText: 'Read: "Yesterday Mia visited the library." Choose the past-tense verb.',
+        wrongAnswer: 'visit',
+        correctAnswer: 'visited',
+        explanation: 'Visited is the past form of visit.'
+    };
+
+    beforeEach(async () => {
+        await db.mistakes.clear();
+    });
+
+    afterEach(async () => {
+        await db.mistakes.clear();
+    });
+
+    test('clamps the analysis to 600, the next action to 200, and the cause tag to 40 characters', async () => {
+        await cacheMentorAnalysis({
+            ...mistake,
+            analysis: 'a'.repeat(700),
+            causeTag: 'c'.repeat(60),
+            nextAction: 'n'.repeat(250)
+        });
+
+        const records = await getMistakes();
+        expect(records).toHaveLength(1);
+        expect(records[0]).toMatchObject({ questionId: 9101, wrongAnswer: 'visit', correctAnswer: 'visited', explanation: 'Visited is the past form of visit.' });
+        expect(records[0].mentorAnalysis).toBe('a'.repeat(600));
+        expect(records[0].mentorNextAction).toBe('n'.repeat(200));
+        expect(records[0].mentorCauseTag).toBe('c'.repeat(40));
+    });
+
+    test('strips control characters and collapses whitespace in every mentor field before persisting', async () => {
+        await cacheMentorAnalysis({
+            ...mistake,
+            analysis: '  Mia\u0000chose\n\t"visit"  because\u001F she   read  yesterday. ',
+            causeTag: 'tense\n_confusion',
+            nextAction: 'Say\u0007the verb\u0000aloud,\nthen try again.'
+        });
+
+        const [record] = await getMistakes();
+        expect(record.mentorAnalysis).toBe('Mia chose "visit" because she read yesterday.');
+        expect(record.mentorCauseTag).toBe('tense _confusion');
+        expect(record.mentorNextAction).toBe('Say the verb aloud, then try again.');
+        // Nothing anywhere in the stored record carries a control character (U+0000–U+001F, U+007F).
+        expect(JSON.stringify(record)).not.toMatch(/\\u00(?:0[0-9A-F]|1[0-9A-F]|7F)/i);
+    });
+
+    test('a blank or control-only mentor field is left unset rather than stored as an empty string, and is no cache hit', async () => {
+        await cacheMentorAnalysis({ ...mistake, analysis: ' \u0000\n\t ', causeTag: '', nextAction: undefined });
+
+        const [record] = await getMistakes();
+        expect(record.mentorAnalysis).toBeUndefined();
+        expect(record.mentorCauseTag).toBeUndefined();
+        expect(record.mentorNextAction).toBeUndefined();
+        expect(await loadMentorCache(mistake.questionId, mistake.wrongAnswer)).toBeNull();
+    });
+
+    test('updates the existing mistake for the same question and wrong answer instead of adding a second row', async () => {
+        await logMistake({ ...mistake });
+        await cacheMentorAnalysis({ ...mistake, analysis: 'First pass.', causeTag: 'tense_confusion', nextAction: 'Read it again.' });
+        await cacheMentorAnalysis({
+            ...mistake,
+            analysis: 'x'.repeat(650),
+            causeTag: 'tense_confusion',
+            nextAction: 'y'.repeat(220),
+            mentorExplanation: 'Updated explanation.'
+        });
+
+        const records = await getMistakes();
+        expect(records).toHaveLength(1);
+        expect(records[0]).toMatchObject({
+            questionId: 9101,
+            mentorAnalysis: 'x'.repeat(600),
+            mentorNextAction: 'y'.repeat(200),
+            mentorCauseTag: 'tense_confusion',
+            explanation: 'Updated explanation.'
+        });
+        // The cached analysis reads back through the mentor cache exactly as it was clamped.
+        expect((await loadMentorCache(mistake.questionId, mistake.wrongAnswer))?.mentorAnalysis).toBe('x'.repeat(600));
     });
 });

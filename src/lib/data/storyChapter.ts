@@ -108,8 +108,9 @@ export const FORGOTTEN_LETTERS_STORY_PACK_ID = 'starter-forgotten-letters';
  * Chapter 1 · "Lost Clockwork Library" (Golden Pack: past tense & story clues).
  *
  * Mia, Leo, and Ava restore the stuck clock. Page 1 plants the present-habit forms and the
- * clock-time preposition the pack's diagnostic items target; pages 2–5 carry the regular
- * and irregular past forms (`visited`, `went`, `saw`, `played`) and the place/time
+ * clock-time preposition the pack's diagnostic items target; page 2 opens the past forms
+ * (`visited`, `went`) beside the library vocabulary (`dust`, `cog`) its context items look for; pages
+ * 3–5 carry the other regular and irregular past forms (`saw`, `played`) and the place/time
  * prepositions (`beside the fountain`, `in June`) that the pack practises. Every name and
  * event is invented; nothing resembles a real student or classroom.
  */
@@ -137,7 +138,7 @@ export const GOLDEN_STORY_CHAPTER: StoryChapterDefinition = {
             paragraph: 'Yesterday Mia visited the clockwork library and went up the clock tower stairs. Brass shelves lined the walls, and hundreds of little gears sat quiet under soft grey dust. She touched one shelf, and a tiny cog gave a sleepy click.',
             paragraphZh: '昨天，米娅参观了发条图书馆，走上了钟楼的楼梯。黄铜书架沿着墙壁排开，成百上千的小齿轮安静地躺在柔软的灰色尘埃下。她轻轻碰了碰一个书架，一枚小齿轮发出了困倦的咔嗒声。',
             sceneId: 'brass-shelves',
-            highlightWords: ['Yesterday', 'visited', 'went'],
+            highlightWords: ['Yesterday', 'visited', 'went', 'dust', 'cog'],
             objectiveIds: ['past_tense_basic', 'vocab_context_meaning']
         },
         {
@@ -154,8 +155,8 @@ export const GOLDEN_STORY_CHAPTER: StoryChapterDefinition = {
             pageNumber: 4,
             title: 'The Silver Gear',
             titleZh: '银色齿轮',
-            paragraph: 'In the morning Ava found a silver gear beside the fountain, and she put it carefully in her pocket. She knew the great clock needed it, because the clock chimes loudest in June, when Mia has her birthday. “This little gear belongs to the tower,” Ava said with a smile.',
-            paragraphZh: '早晨，艾娃在喷泉旁边发现了一枚银色的齿轮，她小心地把它放进口袋。她知道大钟需要它，因为大钟在六月敲得最响，那正是米娅过生日的时候。“这枚小齿轮属于钟楼，”艾娃笑着说。',
+            paragraph: 'In the morning Ava found a silver gear beside the fountain, and she put it carefully in her pocket. She knew the great clock needed the gear before the town festival in June, when the tower chimes loudest. “This little gear belongs to the tower,” Ava said with a smile.',
+            paragraphZh: '早晨，艾娃在喷泉旁边发现了一枚银色的齿轮，她小心地把它放进口袋。她知道，在六月小镇的节日到来之前，大钟需要这枚齿轮，因为每到那时，钟楼都会敲得最响。“这枚小齿轮属于钟楼，”艾娃笑着说。',
             sceneId: 'silver-gear',
             highlightWords: ['beside the fountain', 'she', 'in June'],
             objectiveIds: ['past_tense_basic', 'pronoun_reference', 'preposition_place_time']

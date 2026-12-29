@@ -572,3 +572,91 @@ describe('normalizeMissionMonsters', () => {
         });
     });
 });
+
+// --- Red-Team P1 · a model-supplied skillTag is bounded and always English ---------------------------------------
+
+describe('skillTag bounding (Red-Team P1)', () => {
+    /** A valid choice question whose only variable is the model-supplied `skillTag`. */
+    const questionWith = (skillTag: unknown, type: 'vocab' | 'grammar' | 'reading' = 'vocab') => ({
+        id: 77,
+        type,
+        question: 'Where do we study at school?',
+        options: ['A. classroom', 'B. kitchen', 'C. river', 'D. cloud'],
+        correct_index: 0,
+        questionMode: 'choice',
+        correctAnswer: 'classroom',
+        explanation: 'The correct place is classroom.',
+        hint: 'Think about lessons.',
+        skillTag
+    });
+    /** The question itself must have survived sanitising, so the tag under test is the sanitizer's own output. */
+    const sanitizeTag = (skillTag: unknown, type?: 'vocab' | 'grammar' | 'reading'): string => {
+        const [item] = normalizeMissionMonsters([questionWith(skillTag, type)]);
+        expect(item.id).toBe(77);
+        expect(item.question).toBe('Where do we study at school?');
+        expect(item.sourceContextSpan).not.toBe('sanitized_fallback');
+        return item.skillTag as string;
+    };
+
+    test('keeps a valid English tag verbatim', () => {
+        expect(sanitizeTag('vocab:classroom_place')).toBe('vocab:classroom_place');
+        expect(sanitizeTag('past_tense:regular_visited', 'grammar')).toBe('past_tense:regular_visited');
+    });
+
+    test('clamps an over-long English tag to 48 characters, after trimming and collapsing whitespace', () => {
+        const longTag = `vocab_${'x'.repeat(80)}`;
+        expect(sanitizeTag(longTag)).toBe(longTag.slice(0, 48));
+        expect(sanitizeTag(longTag)).toHaveLength(48);
+        // Cleaning happens before the cut, so the clamp applies to the cleaned tag, not the raw one.
+        expect(sanitizeTag(`  ${'y'.repeat(60)}  `)).toBe('y'.repeat(48));
+        // A tag of exactly 48 characters is kept whole.
+        expect(sanitizeTag('z'.repeat(48))).toBe('z'.repeat(48));
+    });
+
+    test('falls back to `${type}_core` for a Chinese, emoji-only, digit-only, blank, or missing tag', () => {
+        expect(sanitizeTag('词汇：教室地点')).toBe('vocab_core');
+        expect(sanitizeTag('语法')).toBe('vocab_core');
+        expect(sanitizeTag('🔥⭐✨')).toBe('vocab_core');
+        expect(sanitizeTag('12345 : 67890')).toBe('vocab_core');
+        expect(sanitizeTag('   ')).toBe('vocab_core');
+        expect(sanitizeTag('')).toBe('vocab_core');
+        expect(sanitizeTag(undefined)).toBe('vocab_core');
+    });
+
+    test('the fallback tag names the question type, for every type', () => {
+        expect(sanitizeTag('词汇', 'vocab')).toBe('vocab_core');
+        expect(sanitizeTag('语法', 'grammar')).toBe('grammar_core');
+        // A reading stem needs its context; the same fallback rule applies once the question is accepted.
+        const reading = {
+            id: 78,
+            type: 'reading' as const,
+            question: 'Read: "Mia saw dark clouds, so she took an umbrella." What can you infer?',
+            options: ['It might rain', 'It is lunchtime', 'The bag is heavy', 'The student is asleep'],
+            correct_index: 0,
+            questionMode: 'choice' as const,
+            correctAnswer: 'It might rain',
+            explanation: 'Dark clouds and an umbrella are clues about rain.',
+            hint: 'Connect the weather clue to the action.',
+            skillTag: '阅读',
+            learningObjectiveId: 'reading_inference'
+        };
+        const [item] = normalizeMissionMonsters([reading]);
+        expect(item.id).toBe(78);
+        expect(item.sourceContextSpan).not.toBe('sanitized_fallback');
+        expect(item.skillTag).toBe('reading_core');
+    });
+
+    test('every skillTag the sanitizer emits on a long mixed batch is non-empty, English-only, and at most 48 characters', () => {
+        // Fewer than five items, so the pack planner never reorders or drops them and every tag is inspected.
+        const tags = ['vocab:ok', '词'.repeat(100), 'a'.repeat(100), '  spaced   out  tag  '];
+        const normalized = normalizeMissionMonsters(tags.map((skillTag, index) => ({ ...questionWith(skillTag), id: 100 + index })));
+        expect(normalized).toHaveLength(tags.length);
+        normalized.forEach((item) => {
+            expect(item.skillTag).toBeTruthy();
+            expect(item.skillTag).toMatch(/^[A-Za-z]/);
+            expect(item.skillTag).not.toMatch(/[\u3400-\u9FFF]/);
+            expect(item.skillTag!.length).toBeLessThanOrEqual(48);
+            expect(item.skillTag).not.toMatch(/\s{2,}/);
+        });
+    });
+});

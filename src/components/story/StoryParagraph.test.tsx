@@ -381,9 +381,9 @@ describe('StoryParagraph', () => {
                 unmount();
             });
         });
-        // 139 marks across the 30 pages (some words are underlined twice), each one a trigger.
-        expect(triggerTotal).toBe(139);
-        expect(Object.keys(STORY_WORD_GLOSSARY)).toHaveLength(100);
+        // 141 marks across the 30 pages (some words are underlined twice; Chapter 1 page 2 adds `dust` and `cog`), each one a trigger.
+        expect(triggerTotal).toBe(141);
+        expect(Object.keys(STORY_WORD_GLOSSARY)).toHaveLength(102);
     });
 
     test('keeps a highlighted word that has no glossary note as the plain, non-interactive underline', () => {

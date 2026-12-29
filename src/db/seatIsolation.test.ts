@@ -388,6 +388,61 @@ describe('resetActiveSeatData', () => {
     });
 });
 
+// --- Red-Team P2-2 · a seat switch that lands in the middle of "Clear This Seat" ----------------------------------
+
+describe('resetActiveSeatData while a seat switch lands mid-reset (Red-Team P2-2)', () => {
+    test('keeps `db` wired to the newly selected seat instead of swinging back to the seat being cleared', async () => {
+        // The default desk holds one row; the owl's desk does not exist yet.
+        await db.history.put(historyRow(1));
+        expect(await readHistoryScores('WordQuestDB')).toEqual([1]);
+
+        // Witness the race precisely: `delete()` on the default desk is wrapped so the test can prove the
+        // seat switch landed while that delete was still in flight (it settles on later IndexedDB ticks).
+        const realDelete = Dexie.prototype.delete;
+        let deleteInFlight = false;
+        const deleteSpy = jest.spyOn(Dexie.prototype, 'delete').mockImplementation(function (this: Dexie) {
+            deleteInFlight = true;
+            return realDelete.call(this).then(
+                () => { deleteInFlight = false; },
+                (error: unknown) => { deleteInFlight = false; throw error; }
+            );
+        });
+
+        const reset = resetActiveSeatData();
+        expect(deleteInFlight).toBe(true);
+        expect(getActiveSeatId()).toBe(DEFAULT_SEAT_ID);
+
+        // The learner picks another seat while "Clear This Seat" is still deleting the default desk.
+        const profile = await switchActiveSeat('seat-owl');
+        expect(profile.id).toBe('seat-owl');
+        expect(deleteInFlight).toBe(true);
+        expect(db.name).toBe(OWL_DB);
+
+        await reset;
+        expect(deleteInFlight).toBe(false);
+        deleteSpy.mockRestore();
+
+        // The reset finished its own job: the default desk's database is gone, not reopened by anyone.
+        expect(await Dexie.exists('WordQuestDB')).toBe(false);
+        // The proxy still points at the seat the learner selected, never back at the cleared one.
+        expect(getActiveSeatId()).toBe('seat-owl');
+        expect(db.name).toBe(OWL_DB);
+        expect(localStorage.getItem(ACTIVE_SEAT_STORAGE_KEY)).toBe('seat-owl');
+
+        // Every call site that writes through `db` now lands in the owl's database and nothing else.
+        await db.history.put(historyRow(2));
+        expect(await db.history.toArray()).toEqual([expect.objectContaining({ score: 2 })]);
+        expect(await readHistoryScores(OWL_DB)).toEqual([2]);
+        expect(await Dexie.exists('WordQuestDB')).toBe(false);
+
+        // Switching back later is still a clean, ordinary switch.
+        await switchActiveSeat('seat-default');
+        expect(db.name).toBe('WordQuestDB');
+        expect(await db.history.count()).toBe(0);
+        expect(await readHistoryScores(OWL_DB)).toEqual([2]);
+    });
+});
+
 describe('learner-scoped localStorage readers through the real modules', () => {
     test('keep legacy keys on the default seat and read/write their own namespace on another seat', async () => {
         const entry = { id: 1, type: 'vocab' as const, question: 'Synthetic?', options: ['a', 'b'], correct_index: 0, explanation: 'e', sourceContextSpan: 'revenge' };

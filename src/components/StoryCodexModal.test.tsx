@@ -30,7 +30,7 @@ const richCodex = deriveStoryCodex({
     events: [
         answer({ learningObjectiveId: 'past_tense_basic', timestamp: NOW, evidenceStrength: 'independent', questionHash: 'a' }),
         answer({ learningObjectiveId: 'past_tense_basic', timestamp: NOW, evidenceStrength: 'supported', assessmentRole: 'immediate-repair', questionHash: 'b' }),
-        answer({ learningObjectiveId: 'reading_inference', timestamp: NOW, evidenceStrength: 'transfer-independent', assessmentRole: 'transfer', questionHash: 'c' }),
+        answer({ learningObjectiveId: 'reading_inference', timestamp: NOW, evidenceStrength: 'transfer-independent', assessmentRole: 'transfer', supportLevel: 0, questionHash: 'c' }),
         answer({ learningObjectiveId: 'vocab_context_meaning', timestamp: NOW - 24 * 60 * 60 * 1000, evidenceStrength: 'supported', result: 'wrong' })
     ]
 });

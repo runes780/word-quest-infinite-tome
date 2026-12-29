@@ -152,6 +152,22 @@ export const STORY_WORD_GLOSSARY: Readonly<Record<string, StoryWordNote>> = {
         grammarTipEn: 'go → went is an irregular pair: no -ed, so remember it as one piece.',
         grammarTipZh: 'go → went 是不规则变化，不加 -ed，要整体记住。'
     },
+    dust: {
+        term: 'dust',
+        partOfSpeech: 'noun',
+        meaningEn: 'dust = the fine, dry powder that slowly settles on things nobody touches for a while.',
+        meaningZh: 'dust = 灰尘；尘埃（落在久未触碰的东西上的细粉）。',
+        grammarTipEn: 'dust is uncountable: soft grey dust, a layer of dust. dusty = covered in dust, like a dusty shelf.',
+        grammarTipZh: 'dust 是不可数名词（不加 a）：soft grey dust（柔软的灰色灰尘）。dusty 表示“落满灰尘的”。'
+    },
+    cog: {
+        term: 'cog',
+        partOfSpeech: 'noun',
+        meaningEn: 'a cog = a small wheel with teeth that fits into another wheel so they turn together; a gear.',
+        meaningZh: 'cog = 齿轮（有齿的小轮子，和别的轮子咬合着一起转动）。',
+        grammarTipEn: 'cog and gear name the same toothed wheel. Clockwork is full of cogs, and a cog gives a click when it turns.',
+        grammarTipZh: 'cog 和 gear 都指“齿轮”。钟表里有许多小齿轮，转动时会发出咔嗒声。'
+    },
     'last night': {
         term: 'last night',
         partOfSpeech: 'clue phrase',

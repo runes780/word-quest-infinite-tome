@@ -6,7 +6,7 @@
 
 - [x] V6.0 Infinite Tome 暗黑/浅色视觉统一、`StorybookStage` 故事修复舞台、124/124 全量双语诊断错因覆盖（`--strict` 0 告警，`MAX_ADVISORY_SIGN_OFF_CEILING === 0`）、Bridge 轨英文优先错因偷看与 `/demo` `#418` SSR 水合修复
 - [x] V6.1 绘本封面书架（`StorybookShelf` 离线 SVG 封面 + 动态迷雾/暖灯点亮）与 Lumi 一键续读主卡（`tomeContinuity.ts` + `ContinueTomeCard.tsx`）
-- [x] V6.2 故事优先：答对瞬间展开当页英文故事段落与 44px 中文偷看（`StorybookStage.tsx`，作答前严格零透题）+ 全 30 页 135 个高亮词离线零惩罚点查双语词卡与单词朗读（`storyWordGlossary.ts` + `StoryParagraph.tsx`）
+- [x] V6.2 故事优先：答对瞬间展开当页英文故事段落与 44px 中文偷看（`StorybookStage.tsx`，作答前严格零透题）+ 全 30 页 137 个高亮词离线零惩罚点查双语词卡与单词朗读（`storyWordGlossary.ts` + `StoryParagraph.tsx`）
 - [x] V6.3 建构主义第 6 页共创与自我朗读（`tomeMyPages.ts` + `MyStoryPageCard.tsx`，座位隔离、PII 拦截、`data-export-private`）+ 桌面随手翻阅器（`TomeChapterReaderModal.tsx`）
 - [x] V6.4 自适应故事会话规划（`adaptiveSessionPlanner.ts`：首读作者序保真 + 复访遗忘曲线/ZPD 温和首题/目标交错 + 测量池零污染）、统一 30 页点亮口径（`tomeLibraryProgress.ts`）与 14 天多日合成对照仿真（`adaptiveCohortSimulation.ts` 接入 `npm run simulate:cohort`）
 - [x] 家长与教师离线 2 分钟引导脚本（`educatorCoachingScripts.ts` + `CoachingIdeasCard.tsx` 接入 `ParentDashboard` 与 `FamilyLearningNoteModal`，零 AI、零 PII、固定浅色 AA 合规）

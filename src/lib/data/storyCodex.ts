@@ -10,7 +10,9 @@ import { GREMLINS, gremlinForCauseTag, gremlinForObjective, type GremlinId } fro
  * persisted, nothing feeds back into mastery, and nothing can be farmed by
  * repeating an easy question: seals only rise on the evidence contract's own
  * strength values, Silver needs breadth (distinct items) or a real repair, and
- * Gremlin catches need a real repair success.
+ * Gremlin catches need a real repair success. Gold is never a lifetime badge:
+ * it follows the learner's latest Memory Echo or transfer check, so a newer miss
+ * calmly steps the seal back until retention is confirmed again.
  */
 export type SealTier = 'locked' | 'bronze' | 'silver' | 'gold';
 
@@ -63,6 +65,8 @@ const QUALIFYING_STRENGTHS: ReadonlySet<string> = new Set<QualifyingStrength>([
 ]);
 const INDEPENDENT_STRENGTHS: ReadonlySet<string> = new Set(['independent', 'delayed-independent', 'transfer-independent']);
 const RETENTION_STRENGTHS: ReadonlySet<string> = new Set(['delayed-independent', 'transfer-independent']);
+/** Roles that measure retention: a delayed Memory Echo or a fresh-context transfer check. */
+const RETENTION_ROLES: ReadonlySet<string> = new Set(['delayed-probe', 'transfer']);
 
 /** An answer that carries real evidence: not practice-only leakage, not no-credit. */
 export function isQualifyingAnswerEvent(event: LearningEvent): boolean {
@@ -132,6 +136,44 @@ export function distinctIndependentItemCount(events: readonly LearningEvent[]): 
     return identities.size;
 }
 
+/**
+ * A retention or transfer *check* on the objective: an answer recorded as a delayed probe or a
+ * transfer by role or by evidence strength. The latest such check decides whether Gold is still fresh.
+ */
+export function isRetentionCheckEvent(event: LearningEvent): boolean {
+    return RETENTION_ROLES.has(event.assessmentRole as string) || RETENTION_STRENGTHS.has(event.evidenceStrength as string);
+}
+
+/**
+ * A retention check that confirms Gold: answered correctly, recalled with no hint (`delayed-independent`
+ * or `transfer-independent`), and at zero support whenever the event records a support level. A probe
+ * answered with a scaffold at hand (`supportLevel` ≥ 1) is supported practice, not a clean confirmation.
+ * Events recorded before `supportLevel` existed carry none and are judged on role and strength alone.
+ */
+export function isPassingRetentionCheck(event: LearningEvent): boolean {
+    if (event.result !== 'correct') return false;
+    if (!RETENTION_STRENGTHS.has(event.evidenceStrength as string)) return false;
+    return event.supportLevel === undefined || event.supportLevel === 0;
+}
+
+function eventTimestamp(event: LearningEvent): number {
+    return Number.isFinite(event.timestamp) ? event.timestamp : 0;
+}
+
+/**
+ * True when the learner's most recent retention or transfer check was a miss (Red-Team P1-2 · freshness).
+ *
+ * Checks are ordered by `timestamp`, never by array order; if several land on the same instant, a miss
+ * among them counts as the latest outcome. A check answered correctly but with a hint is *not* a miss:
+ * it confirms nothing, so earlier passing evidence may still stand. No check on record is also not a miss.
+ */
+export function latestRetentionCheckFailed(retentionChecks: readonly LearningEvent[]): boolean {
+    if (retentionChecks.length === 0) return false;
+    let latestTimestamp = -Infinity;
+    for (const event of retentionChecks) latestTimestamp = Math.max(latestTimestamp, eventTimestamp(event));
+    return retentionChecks.some((event) => eventTimestamp(event) === latestTimestamp && event.result !== 'correct');
+}
+
 export function sealTierForObjective(
     objectiveId: LearningObjectiveId,
     events: readonly LearningEvent[],
@@ -143,12 +185,18 @@ export function sealTierForObjective(
     const correct = own.filter((event) => event.result === 'correct');
     const independentCorrect = correct.filter((event) => INDEPENDENT_STRENGTHS.has(event.evidenceStrength as string));
     const repairCompleted = own.some((event) => isRepairSuccessEvent(event));
-    const retentionCorrect = correct.filter((event) => RETENTION_STRENGTHS.has(event.evidenceStrength as string));
-    const masteryConfirmsRetention = Boolean(mastery && ((mastery.delayedProbeCorrect ?? 0) > 0 || mastery.transferCorrect > 0));
     const distinctIndependentItems = distinctIndependentItemCount(independentCorrect);
 
-    // Gold: genuine delayed-retention or fresh-context transfer evidence (never from repeated easy practice).
-    if (retentionCorrect.length > 0 || masteryConfirmsRetention) return 'gold';
+    // Gold follows the learner's *latest* retention check, never a lifetime counter (Red-Team P1-2).
+    // A passing delayed probe or fresh-context transfer earns Gold; a newer miss calmly steps the seal
+    // back to Silver or Bronze until a later check confirms retention again. The mastery record may
+    // corroborate retention when no check is on record (pruned or legacy events), but it is a lifetime
+    // tally, so it is ignored as soon as the events show a newer miss.
+    const retentionChecks = own.filter(isRetentionCheckEvent);
+    const retentionFresh = !latestRetentionCheckFailed(retentionChecks);
+    const retentionConfirmed = retentionChecks.some(isPassingRetentionCheck);
+    const masteryConfirmsRetention = Boolean(mastery && ((mastery.delayedProbeCorrect ?? 0) > 0 || mastery.transferCorrect > 0));
+    if (retentionFresh && (retentionConfirmed || masteryConfirmsRetention)) return 'gold';
     // Silver: breadth (two distinct items answered on their own, zero errors needed) OR depth (independent recall plus a completed Gremlin repair).
     if ((independentCorrect.length > 0 && repairCompleted) || distinctIndependentItems >= 2) return 'silver';
     // Bronze: completed supported or independent practice on the objective.

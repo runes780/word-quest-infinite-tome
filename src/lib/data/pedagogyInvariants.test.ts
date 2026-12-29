@@ -958,8 +958,9 @@ describe('Pedagogy & Safety Constitution · C. Evidence honesty & anti-farming',
         expect(distinctIndependentItemCount(breadth)).toBe(50);
         expect(sealTierForObjective(objective, breadth)).toBe('silver');
 
-        const delayed = { ...breadth[0], timestamp: 2_000, evidenceStrength: 'delayed-independent', assessmentRole: 'delayed-probe' } as LearningEvent;
-        const transfer = { ...breadth[1], timestamp: 3_000, evidenceStrength: 'transfer-independent', assessmentRole: 'transfer', transferDistance: 'near' } as LearningEvent;
+        // Real Memory Echoes and transfer items are served at zero support, so these checks carry `supportLevel: 0` like the evidence builder records them.
+        const delayed = { ...breadth[0], timestamp: 2_000, supportLevel: 0, evidenceStrength: 'delayed-independent', assessmentRole: 'delayed-probe' } as LearningEvent;
+        const transfer = { ...breadth[1], timestamp: 3_000, supportLevel: 0, evidenceStrength: 'transfer-independent', assessmentRole: 'transfer', transferDistance: 'near' } as LearningEvent;
         expect(sealTierForObjective(objective, [...breadth, delayed])).toBe('gold');
         expect(sealTierForObjective(objective, [...breadth, transfer])).toBe('gold');
 

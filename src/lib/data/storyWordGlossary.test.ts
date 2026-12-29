@@ -47,16 +47,35 @@ function allRenderedMarks(): Array<{ chapter: number; page: number; text: string
 }
 
 describe('Story Word Glossary · 100% offline coverage of every highlighted story word', () => {
-    test('has exactly the 30 pages, 135 highlight entries and 100 unique terms the six chapters define', () => {
+    test('has exactly the 30 pages, 137 highlight entries and 102 unique terms the six chapters define', () => {
         expect(STORY_CHAPTERS).toHaveLength(6);
         expect(STORY_CHAPTERS.flatMap((chapter) => chapter.pages)).toHaveLength(30);
         const entries = allHighlightEntries();
-        expect(entries).toHaveLength(135);
+        expect(entries).toHaveLength(137);
         const unique = new Set(entries.map((entry) => normalizeStoryWordKey(entry.word)));
-        expect(unique.size).toBe(100);
+        expect(unique.size).toBe(102);
         // One note per unique term, and no note without a term.
-        expect(Object.keys(STORY_WORD_GLOSSARY)).toHaveLength(100);
+        expect(Object.keys(STORY_WORD_GLOSSARY)).toHaveLength(102);
         expect([...Object.keys(STORY_WORD_GLOSSARY)].sort()).toEqual([...unique].sort());
+    });
+
+    test('Chapter 1 page 2 (Red-Team P2-1): the page that claims the vocabulary objective highlights its two story words, and both resolve', () => {
+        const shelves = STORY_CHAPTERS[0].pages[1];
+        expect(shelves.title).toBe('The Brass Shelves');
+        expect(shelves.objectiveIds).toContain('vocab_context_meaning');
+        expect(shelves.highlightWords).toEqual(['Yesterday', 'visited', 'went', 'dust', 'cog']);
+        // Both words are verbatim in the paragraph, so the reader underlines them and the tap opens a note.
+        expect(shelves.paragraph).toContain('grey dust');
+        expect(shelves.paragraph).toContain('tiny cog');
+        const dust = lookupStoryWordNote('dust');
+        const cog = lookupStoryWordNote('cog');
+        expect(dust).toEqual(expect.objectContaining({ term: 'dust', partOfSpeech: 'noun' }));
+        expect(cog).toEqual(expect.objectContaining({ term: 'cog', partOfSpeech: 'noun' }));
+        // Rendered in the sentence's own casing, both marks still find their note.
+        const pattern = buildHighlightPattern(shelves.highlightWords) as RegExp;
+        const marks = splitStorySentences(shelves.paragraph).flatMap((sentence) => sentence.split(pattern).filter((_part, index) => index % 2 === 1));
+        expect(marks).toEqual(expect.arrayContaining(['Yesterday', 'visited', 'went', 'dust', 'cog']));
+        marks.forEach((mark) => expect(lookupStoryWordNote(mark)).toBeDefined());
     });
 
     test('resolves every highlightWords entry on every page of every chapter to a note (100% coverage)', () => {
@@ -80,7 +99,7 @@ describe('Story Word Glossary · 100% offline coverage of every highlighted stor
     test('resolves every rendered mark variant too (She / she, It / it, Every morning / every morning)', () => {
         const marks = allRenderedMarks();
         // More marks than highlight entries: some words occur more than once, in different casings.
-        expect(marks.length).toBeGreaterThan(135);
+        expect(marks.length).toBeGreaterThan(137);
         const rendered = marks.map((mark) => mark.text);
         expect(rendered).toContain('She');
         expect(rendered).toContain('she');

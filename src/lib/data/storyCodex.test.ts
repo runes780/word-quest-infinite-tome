@@ -5,8 +5,11 @@ import {
     dateKeyFromTimestamp,
     deriveStoryCodex,
     distinctIndependentItemCount,
+    isPassingRetentionCheck,
     isQualifyingAnswerEvent,
     isRepairSuccessEvent,
+    isRetentionCheckEvent,
+    latestRetentionCheckFailed,
     sealTierForObjective
 } from './storyCodex';
 import { GREMLINS } from './gremlins';
@@ -177,8 +180,9 @@ describe('sealTierForObjective', () => {
 
     test('gold needs genuine delayed or transfer evidence, from events or the mastery record', () => {
         const independent = answer({ learningObjectiveId: objective, timestamp: NOW, evidenceStrength: 'independent' });
-        const delayed = answer({ learningObjectiveId: objective, timestamp: NOW + 1, evidenceStrength: 'delayed-independent', assessmentRole: 'delayed-probe' });
-        const transfer = answer({ learningObjectiveId: objective, timestamp: NOW + 2, evidenceStrength: 'transfer-independent', assessmentRole: 'transfer' });
+        // Real Memory Echoes and transfer items are always served at zero support, so a passing check carries `supportLevel: 0`.
+        const delayed = answer({ learningObjectiveId: objective, timestamp: NOW + 1, evidenceStrength: 'delayed-independent', assessmentRole: 'delayed-probe', supportLevel: 0 });
+        const transfer = answer({ learningObjectiveId: objective, timestamp: NOW + 2, evidenceStrength: 'transfer-independent', assessmentRole: 'transfer', supportLevel: 0 });
         expect(sealTierForObjective(objective, [independent, delayed])).toBe('gold');
         expect(sealTierForObjective(objective, [independent, transfer])).toBe('gold');
         // A wrong delayed probe is not retention evidence.
@@ -187,6 +191,117 @@ describe('sealTierForObjective', () => {
         expect(sealTierForObjective(objective, [independent], masteryFor(objective, { delayedProbeCorrect: 1 }))).toBe('gold');
         expect(sealTierForObjective(objective, [independent], masteryFor(objective, { transferCorrect: 2 }))).toBe('gold');
         expect(sealTierForObjective(objective, [independent], masteryFor(objective))).toBe('bronze');
+    });
+});
+
+describe('Gold seal freshness (Red-Team P1-2)', () => {
+    const objective = 'past_tense_basic';
+    /** A Memory Echo answer as the real evidence builder records it: zero support, `delayed-independent`. */
+    const probe = (index: number, overrides: Partial<LearningEvent> = {}): LearningEvent =>
+        answer({
+            learningObjectiveId: objective,
+            timestamp: NOW + index,
+            evidenceStrength: 'delayed-independent',
+            assessmentRole: 'delayed-probe',
+            supportLevel: 0,
+            questionHash: `echo-${index}`,
+            itemFamilyId: `family-echo-${index}`,
+            ...overrides
+        });
+    /** Two distinct items answered on their own: Silver breadth, so a seal stepping back from Gold lands on Silver, not Bronze. */
+    const breadth = ['family-a', 'family-b'].map((itemFamilyId, index) =>
+        answer({ learningObjectiveId: objective, timestamp: NOW - 10 + index, evidenceStrength: 'independent', itemFamilyId, questionHash: `q-${index}` }));
+
+    test('identifies a retention check by role or by evidence strength, and a passing one only at zero support', () => {
+        expect(isRetentionCheckEvent(probe(0))).toBe(true);
+        expect(isRetentionCheckEvent(answer({ learningObjectiveId: objective, timestamp: NOW, evidenceStrength: 'transfer-independent' }))).toBe(true);
+        expect(isRetentionCheckEvent(answer({ learningObjectiveId: objective, timestamp: NOW, assessmentRole: 'transfer', evidenceStrength: 'supported' }))).toBe(true);
+        expect(isRetentionCheckEvent(answer({ learningObjectiveId: objective, timestamp: NOW, evidenceStrength: 'independent' }))).toBe(false);
+        expect(isRetentionCheckEvent(answer({ learningObjectiveId: objective, timestamp: NOW, evidenceStrength: 'supported', assessmentRole: 'immediate-repair' }))).toBe(false);
+
+        expect(isPassingRetentionCheck(probe(0))).toBe(true);
+        expect(isPassingRetentionCheck(probe(0, { result: 'wrong' }))).toBe(false);
+        expect(isPassingRetentionCheck(probe(0, { evidenceStrength: 'supported', hintUsed: true }))).toBe(false);
+        expect(isPassingRetentionCheck(probe(0, { supportLevel: 1 }))).toBe(false);
+        expect(isPassingRetentionCheck(probe(0, { supportLevel: 2 }))).toBe(false);
+        // A legacy event recorded before `supportLevel` existed is judged on role and strength alone.
+        expect(isPassingRetentionCheck(probe(0, { supportLevel: undefined }))).toBe(true);
+    });
+
+    test('latestRetentionCheckFailed orders by timestamp rather than array position, and a hinted correct answer is no miss', () => {
+        const pass = probe(1);
+        const miss = probe(2, { result: 'wrong' });
+        expect(latestRetentionCheckFailed([])).toBe(false);
+        expect(latestRetentionCheckFailed([pass])).toBe(false);
+        expect(latestRetentionCheckFailed([pass, miss])).toBe(true);
+        // Array order is not time order: the later timestamp is the latest outcome either way.
+        expect(latestRetentionCheckFailed([miss, pass])).toBe(true);
+        expect(latestRetentionCheckFailed([miss, pass, probe(3)])).toBe(false);
+        // A correct answer with a hint is not a miss: it simply confirms nothing.
+        expect(latestRetentionCheckFailed([pass, probe(2, { evidenceStrength: 'supported', hintUsed: true })])).toBe(false);
+        // Several checks on the same instant: a miss among them is the latest outcome.
+        expect(latestRetentionCheckFailed([probe(2), probe(2, { result: 'wrong' })])).toBe(true);
+    });
+
+    test('passing a delayed probe earns Gold', () => {
+        expect(sealTierForObjective(objective, [probe(1)])).toBe('gold');
+        expect(sealTierForObjective(objective, [...breadth, probe(1)])).toBe('gold');
+        // A fresh-context transfer check confirms Gold the same way.
+        expect(sealTierForObjective(objective, [probe(1, { evidenceStrength: 'transfer-independent', assessmentRole: 'transfer' })])).toBe('gold');
+    });
+
+    test('failing a newer delayed probe calmly steps the seal back from Gold, even with a lifetime of earlier passes', () => {
+        const mastery = masteryFor(objective, { delayedProbeCorrect: 3, transferCorrect: 2 });
+        // Silver breadth plus a passed echo: Gold.
+        expect(sealTierForObjective(objective, [...breadth, probe(1)], mastery)).toBe('gold');
+        // A newer miss steps the seal back to Silver: never below what the rest of the evidence earned ...
+        expect(sealTierForObjective(objective, [...breadth, probe(1), probe(2, { result: 'wrong' })], mastery)).toBe('silver');
+        // ... whatever order the events arrive in ...
+        expect(sealTierForObjective(objective, [probe(2, { result: 'wrong' }), ...breadth, probe(1)], mastery)).toBe('silver');
+        // ... and down to Bronze when no breadth or repair stands behind it.
+        expect(sealTierForObjective(objective, [probe(1), probe(2, { result: 'wrong' })], mastery)).toBe('bronze');
+    });
+
+    test('the lifetime mastery tally never outvotes a newer miss on record', () => {
+        const mastery = masteryFor(objective, { delayedProbeCorrect: 5, transferCorrect: 5 });
+        // A miss is the only check on record: the tally cannot prove it came later, so it does not corroborate.
+        expect(sealTierForObjective(objective, [...breadth, probe(1, { result: 'wrong' })], mastery)).toBe('silver');
+        // A transfer miss steps the delayed-probe pass back just the same: one freshness ledger per objective.
+        const transferMiss = probe(2, { evidenceStrength: 'transfer-independent', assessmentRole: 'transfer', result: 'wrong' });
+        expect(sealTierForObjective(objective, [...breadth, probe(1), transferMiss], mastery)).toBe('silver');
+        // With no check on record at all, the tally still corroborates (legacy mastery-only snapshots).
+        expect(sealTierForObjective(objective, [...breadth], mastery)).toBe('gold');
+        expect(sealTierForObjective(objective, [], mastery)).toBe('locked');
+    });
+
+    test('passing a subsequent probe restores Gold', () => {
+        const mastery = masteryFor(objective, { delayedProbeCorrect: 1 });
+        const steppedBack = sealTierForObjective(objective, [...breadth, probe(1), probe(2, { result: 'wrong' })], mastery);
+        const restored = sealTierForObjective(objective, [...breadth, probe(1), probe(2, { result: 'wrong' }), probe(3)], mastery);
+        expect(steppedBack).toBe('silver');
+        expect(restored).toBe('gold');
+        // A later transfer check restores it as well, and events given out of order tell the same story.
+        const laterTransfer = probe(3, { evidenceStrength: 'transfer-independent', assessmentRole: 'transfer' });
+        expect(sealTierForObjective(objective, [laterTransfer, probe(2, { result: 'wrong' }), probe(1), ...breadth])).toBe('gold');
+    });
+
+    test('a probe answered with a scaffold at hand is practice, not a Gold confirmation', () => {
+        expect(sealTierForObjective(objective, [probe(1, { supportLevel: 1 })])).toBe('bronze');
+        expect(sealTierForObjective(objective, [...breadth, probe(1, { supportLevel: 1 })])).toBe('silver');
+        // A legacy check without the field is judged on role and strength alone.
+        expect(sealTierForObjective(objective, [probe(1, { supportLevel: undefined })])).toBe('gold');
+        // A hinted pass is not a miss: it confirms nothing on its own, and never cancels an earlier clean pass.
+        const hinted = probe(2, { evidenceStrength: 'supported', hintUsed: true });
+        expect(sealTierForObjective(objective, [...breadth, hinted])).toBe('silver');
+        expect(sealTierForObjective(objective, [...breadth, probe(1), hinted])).toBe('gold');
+    });
+
+    test('deriveStoryCodex reports the fresh tier per objective', () => {
+        const mastery = [masteryFor(objective, { delayedProbeCorrect: 2 })];
+        const steppedBack = deriveStoryCodex({ now: NOW, mastery, events: [...breadth, probe(1), probe(2, { result: 'wrong' })] });
+        const restored = deriveStoryCodex({ now: NOW, mastery, events: [...breadth, probe(1), probe(2, { result: 'wrong' }), probe(3)] });
+        expect(steppedBack.sealsByObjective[objective]).toBe('silver');
+        expect(restored.sealsByObjective[objective]).toBe('gold');
     });
 });
 
