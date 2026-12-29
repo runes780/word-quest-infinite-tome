@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Brain, CheckCircle2, Languages, Shield, Sparkles, Sword, HelpCircle, Lightbulb, Layers, Target, Wrench, Award } from 'lucide-react';
+import { Brain, CheckCircle2, Languages, Shield, Sparkles, Sword, HelpCircle, Lightbulb, Layers, Target, Wrench, Award, ArrowUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TypingQuestion } from '@/components/TypingQuestion';
 import { FillBlankQuestion } from '@/components/FillBlankQuestion';
@@ -37,6 +37,7 @@ import {
 } from '@/lib/data/adaptiveScaffolding';
 import { StrategyPouch } from './StrategyPouch';
 import { isEliminatedOption } from './strategyElimination';
+import { STORYBOOK_STAGE_UNVEILED_STORY_ID } from './StorybookStage';
 
 interface BattleQuestionPanelProps {
     currentQuestion: Monster;
@@ -68,6 +69,13 @@ interface BattleQuestionPanelProps {
     eliminatedOptions?: readonly string[];
     /** True when StorybookStage already hosts Lumi beside the question card, avoiding duplicate pre-answer chrome. */
     hasStageCompanion?: boolean;
+    /**
+     * True when the StorybookStage beside this panel unveils the solved story page, so a correct answer
+     * offers a phone-only "jump to the lit story" control inside the drawer (on `lg` and up the stage is
+     * already side-by-side, so the control stays hidden there). Defaults to `hasStageCompanion`: only the
+     * storybook stage ever sits beside the panel. Pass `false` for a stage with no story page to jump to.
+     */
+    hasUnveiledStory?: boolean;
     /** Bridge Track (Ch 5–6): present English diagnostic coaching first with an optional Chinese peek toggle for zh learners. */
     englishFirstCoaching?: boolean;
     /** When provided (and no answer exists yet), the Strategy Pouch renders below the question area. */
@@ -108,6 +116,7 @@ export function BattleQuestionPanel({
     strategyResult = null,
     eliminatedOptions = [],
     hasStageCompanion = false,
+    hasUnveiledStory = hasStageCompanion,
     englishFirstCoaching = false,
     onUseStrategy,
     onSpeakSentence,
@@ -217,6 +226,20 @@ export function BattleQuestionPanel({
         if (!showResult || typeof feedbackRef.current?.scrollIntoView !== 'function') return;
         feedbackRef.current.scrollIntoView({ behavior: 'auto', block: 'nearest' });
     }, [currentQuestion.id, showResult]);
+
+    // Living Tome V6.2 phone ergonomics: on a 390px phone the stage sits above the question card, so the
+    // drawer's own scroll leaves the freshly unveiled story page off the top of the screen. A correct
+    // answer on a chapter page offers one calm jump up to it. The OS "reduce motion" preference is read at
+    // the moment of the tap (an absent `matchMedia` simply means no preference was recorded).
+    const offerStoryJump = isCorrect && hasUnveiledStory;
+    const jumpToStory = () => {
+        const storyPage = document.getElementById(STORYBOOK_STAGE_UNVEILED_STORY_ID);
+        if (!storyPage || typeof storyPage.scrollIntoView !== 'function') return;
+        const reduceMotion = typeof window !== 'undefined'
+            && typeof window.matchMedia === 'function'
+            && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        storyPage.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    };
 
     // Structured interaction (T03): passage clue discovery wraps the standard
     // choice grid, which only appears once the learner finds or reveals a clue.
@@ -569,6 +592,20 @@ export function BattleQuestionPanel({
                                     </span>
                                     {companionLine}
                                 </p>
+                                {offerStoryJump && (
+                                    /* Phone only (`lg:hidden`): from `lg` up the stage is side-by-side and already in view.
+                                       Outlined emerald on the drawer's emerald tint keeps AA contrast in both themes
+                                       (emerald-800 on light, emerald-200 on dark); the arrow is decorative. */
+                                    <button
+                                        type="button"
+                                        data-testid="feedback-jump-to-story"
+                                        onClick={jumpToStory}
+                                        className="mb-3 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-600/40 bg-emerald-500/15 px-4 py-2 text-sm font-bold text-emerald-800 transition-colors hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 motion-reduce:transition-none lg:hidden dark:border-emerald-300/40 dark:text-emerald-200"
+                                    >
+                                        <ArrowUp className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                        <span>{uiLanguage === 'zh' ? '查看刚点亮的故事页' : 'Read the lit story page'}</span>
+                                    </button>
+                                )}
                                 {independentStrategyWin && (
                                     <p
                                         className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-800 dark:text-emerald-200"

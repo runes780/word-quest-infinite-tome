@@ -1071,6 +1071,85 @@ describe('BattleQuestionPanel learning metadata', () => {
             expect(screen.getByTestId('companion-line')).toHaveTextContent('时光偷词怪真狡猾！');
             expect(screen.getByTestId('feedback-continue-caption')).toHaveTextContent('知道了，去修下一处');
         });
+
+        test('Living Tome V6.2: a correct answer beside the storybook stage offers a phone-only 44px jump that scrolls the unveiled story into view', () => {
+            const story = document.createElement('div');
+            story.id = 'storybook-stage-unveiled-story';
+            story.scrollIntoView = jest.fn();
+            document.body.appendChild(story);
+            try {
+                const { unmount } = renderPanel({ hasStageCompanion: true, showResult: true, selectedOption: 1, isCorrect: true, resultMessage: 'Went is the past tense.' });
+
+                const drawer = screen.getByRole('status');
+                const jump = screen.getByTestId('feedback-jump-to-story');
+                expect(drawer).toContainElement(jump);
+                expect(jump.tagName).toBe('BUTTON');
+                expect(jump).toHaveClass('lg:hidden', 'min-h-[44px]');
+                expect(jump).toHaveTextContent('Read the lit story page');
+                // The jump sits right under Lumi\'s praise, ahead of the answer recap, so reading the story is the first offer.
+                expect(screen.getByTestId('companion-line').compareDocumentPosition(jump) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+                expect(jump.compareDocumentPosition(screen.getByText('Correct answer:')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+                fireEvent.click(jump);
+                expect(story.scrollIntoView).toHaveBeenCalledTimes(1);
+                expect(story.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+                unmount();
+
+                // A miss never offers the jump.
+                renderPanel({ hasStageCompanion: true, showResult: true, selectedOption: 0, isCorrect: false, resultMessage: 'Yesterday signals the past.' });
+                expect(screen.getByRole('status')).toHaveTextContent("Let's repair this page");
+                expect(screen.queryByTestId('feedback-jump-to-story')).not.toBeInTheDocument();
+                cleanup();
+
+                // The RPG scene has no story page beside it.
+                renderPanel({ showResult: true, selectedOption: 1, isCorrect: true, resultMessage: 'Went is the past tense.' });
+                expect(screen.queryByTestId('feedback-jump-to-story')).not.toBeInTheDocument();
+                cleanup();
+
+                // An explicit opt-out (a stage with no story to jump to) is honoured.
+                renderPanel({ hasStageCompanion: true, hasUnveiledStory: false, showResult: true, selectedOption: 1, isCorrect: true, resultMessage: 'Went is the past tense.' });
+                expect(screen.queryByTestId('feedback-jump-to-story')).not.toBeInTheDocument();
+                cleanup();
+
+                // Without a live target the jump is inert instead of throwing.
+                story.remove();
+                renderPanel({ hasStageCompanion: true, showResult: true, selectedOption: 1, isCorrect: true, resultMessage: 'Went is the past tense.' });
+                expect(() => fireEvent.click(screen.getByTestId('feedback-jump-to-story'))).not.toThrow();
+            } finally {
+                story.remove();
+            }
+        });
+
+        test('Living Tome V6.2: the story jump follows prefers-reduced-motion and speaks Chinese under a Chinese UI', () => {
+            const story = document.createElement('div');
+            story.id = 'storybook-stage-unveiled-story';
+            story.scrollIntoView = jest.fn();
+            document.body.appendChild(story);
+            Object.defineProperty(window, 'matchMedia', {
+                configurable: true,
+                writable: true,
+                value: jest.fn().mockReturnValue({ matches: true, addEventListener: jest.fn(), removeEventListener: jest.fn() })
+            });
+            try {
+                renderPanel({
+                    hasStageCompanion: true,
+                    t: translations.zh as unknown as (typeof translations)['en'],
+                    language: 'zh',
+                    showResult: true,
+                    selectedOption: 1,
+                    isCorrect: true,
+                    resultMessage: 'Yesterday 提示过去时。'
+                });
+                const jump = screen.getByTestId('feedback-jump-to-story');
+                expect(jump).toHaveTextContent('查看刚点亮的故事页');
+                fireEvent.click(jump);
+                expect(window.matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)');
+                expect(story.scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
+            } finally {
+                story.remove();
+                delete (window as unknown as { matchMedia?: unknown }).matchMedia;
+            }
+        });
     });
 
     describe('diagnostic distractor coaching (P03)', () => {

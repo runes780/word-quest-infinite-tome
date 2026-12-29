@@ -93,6 +93,28 @@ test.describe('Living Tome V6 · Live Unveiling, Word Notes, Read My Tome, Page 
         await page.getByTestId('story-word-note-close').click();
         await expect(page.getByTestId('story-word-note')).toHaveCount(0);
 
+        // 4b. Living Tome V6.2 · beat-by-beat story + phone story jump: Q1 of 10 over 5 pages is Beat 1 of Page 1, so the
+        //     page unveils progressively with a calm continuation cue instead of repeating a full page, and the
+        //     phone-only control inside the green drawer scrolls the lit story back to the top of the 390px viewport
+        //     (the drawer's own scroll had pushed it off-screen).
+        const storyPage = page.getByTestId('storybook-stage-unveiled-story');
+        await expect(storyPage).toHaveAttribute('data-beat', '1/2');
+        await expect(page.getByTestId('storybook-stage-beat-cue')).toContainText('Part 1 of 2');
+        const storyJump = page.getByTestId('feedback-jump-to-story');
+        await expect(storyJump).toBeVisible();
+        await expect(storyJump).toContainText('Read the lit story page');
+        await expect(storyJump).not.toContainText(/[\u3400-\u9FFF]/);
+        // Reading the drawer on a phone means the lit story has scrolled off the top of the screen …
+        await storyJump.evaluate((button) => button.scrollIntoView({ block: 'center' }));
+        await expect(storyPage).not.toBeInViewport();
+        // … and one calm tap brings it back to the top of the viewport (smooth scroll; instant under reduced motion).
+        await storyJump.click();
+        await expect.poll(async () => {
+            const y = (await storyPage.boundingBox())?.y ?? -1;
+            return y >= 0 && y <= 60;
+        }, { message: 'the lit story page lands at the top of the 390px viewport after the jump' }).toBe(true);
+        await expectNoHorizontalOverflow(page);
+
         // 5. Return to the desk and verify whole-book illumination updated (1/30) and Read My Tome unlocked.
         await page.goto('/demo');
         await expect(page.getByTestId('continue-tome-book-progress')).toContainText('1/30');

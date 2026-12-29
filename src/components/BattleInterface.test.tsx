@@ -4,6 +4,7 @@ import { useGameStore } from '@/store/gameStore';
 import { GOLDEN_UNIT_PACK, goldenUnitPackMonsters } from '@/lib/data/goldenUnitPack';
 import { setActiveUnitPack } from '@/lib/data/learningRunAdapter';
 import { speakText } from '@/lib/tts';
+import type { SpotFixPayload } from '@/lib/data/questionInteractions';
 
 let mockLanguage: 'en' | 'zh' = 'en';
 let mockTtsEnabled = false;
@@ -374,5 +375,160 @@ describe('BattleInterface narration locale follows the spoken text (P16 follow-u
         });
         fireEvent.click(screen.getByRole('button', { name: '朗读解析' }));
         expect(speak).toHaveBeenLastCalledWith(chinese.explanation, 'zh-CN');
+    });
+});
+
+describe('BattleInterface phone story jump (Living Tome V6.2 · mobile story-jump ergonomics)', () => {
+    const chapterPractice = () => goldenUnitPackMonsters().filter((monster) => monster.assessmentRole === 'practice').slice(0, 3);
+    const startChapterSession = (questions = chapterPractice()) => {        useGameStore.getState().startGame(questions, `Unit Pack: ${GOLDEN_UNIT_PACK.title}`, 'battle', null, { includeRevengeQueue: false });
+    };
+    /** Drives the on-screen Spot & Fix item through the real answer flow so the feedback drawer opens. */
+    const fixFirstQuestion = async (outcome: 'correct' | 'wrong') => {
+        const payload = useGameStore.getState().questions[0].interactionPayload as SpotFixPayload;
+        fireEvent.click(screen.getByTestId(`spot-token-${payload.bugIndex}`));
+        const fix = outcome === 'correct'
+            ? payload.correctFix
+            : payload.fixOptions.find((option) => option !== payload.correctFix)!;
+        await act(async () => {
+            fireEvent.click(screen.getByTestId(`spot-option-${fix}`));
+        });
+    };
+
+    type Scrollable = { scrollIntoView?: (options?: ScrollIntoViewOptions) => void };
+    let scrollIntoView: jest.Mock;
+    let originalScrollIntoView: PropertyDescriptor | undefined;
+
+    beforeEach(() => {
+        mockLanguage = 'en';
+        localStorage.clear();
+        setActiveUnitPack(GOLDEN_UNIT_PACK);
+        useGameStore.getState().resetGame();
+        // jsdom has no scrollIntoView. Both the drawer's own scroll and the story jump land on this one mock.
+        scrollIntoView = jest.fn();
+        originalScrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+        Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, writable: true, value: scrollIntoView });
+    });
+
+    afterEach(() => {
+        setActiveUnitPack(null);
+        mockLanguage = 'en';
+        delete (window as unknown as { matchMedia?: unknown }).matchMedia;
+        if (originalScrollIntoView) Object.defineProperty(Element.prototype, 'scrollIntoView', originalScrollIntoView);
+        else delete (Element.prototype as Scrollable).scrollIntoView;
+    });
+
+    /** The calls made *on the story element* (the drawer also scrolls itself; other status regions exist). */
+    const storyJumps = (story: HTMLElement) => scrollIntoView.mock.calls
+        .filter((_, index) => (scrollIntoView.mock.contexts as unknown[])[index] === story)
+        .map((call) => call[0]);
+    /** The feedback drawer, located through its unique Continue button (`BattleInterface` hosts other `status` regions). */
+    const feedbackDrawer = (): HTMLElement => screen.getByTestId('feedback-continue').closest('[role="status"]') as HTMLElement;
+
+    test('a correct answer on a chapter page offers a phone-only 44px jump inside the green drawer that scrolls the lit story into view', async () => {
+        startChapterSession();
+        render(<BattleInterface />);
+        // Nothing is unveiled before the answer, so nothing offers a jump.
+        expect(screen.queryByTestId('feedback-jump-to-story')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('storybook-stage-unveiled-story')).not.toBeInTheDocument();
+
+        await fixFirstQuestion('correct');
+
+        const drawer = feedbackDrawer();
+        const jump = screen.getByTestId('feedback-jump-to-story');
+        expect(drawer).toContainElement(jump);
+        expect(drawer.className).toContain('border-emerald-500/40');
+        expect(jump.tagName).toBe('BUTTON');
+        expect(jump).toHaveClass('lg:hidden', 'min-h-[44px]');
+        expect(jump).toHaveTextContent('Read the lit story page');
+        expect(jump).not.toHaveTextContent(/[\u3400-\u9FFF]/);
+        // The jump lands on the stable anchor of the freshly unveiled page, which already has a word note to tap.
+        const story = screen.getByTestId('storybook-stage-unveiled-story');
+        expect(story).toHaveAttribute('id', 'storybook-stage-unveiled-story');
+        expect(story).toHaveTextContent('Mia walks to the library');
+        expect(story.querySelectorAll('[data-testid="story-word-trigger"]').length).toBeGreaterThan(0);
+
+        fireEvent.click(jump);
+        expect(storyJumps(story)).toEqual([{ behavior: 'smooth', block: 'start' }]);
+        // The jump adds no live region of its own: it lives inside the existing polite drawer.
+        expect(jump.closest('[aria-live="polite"]')).toBe(drawer);
+    });
+
+    test('honours prefers-reduced-motion with an instant jump instead of a smooth scroll', async () => {
+        Object.defineProperty(window, 'matchMedia', {
+            configurable: true,
+            writable: true,
+            value: jest.fn().mockReturnValue({ matches: true, addEventListener: jest.fn(), removeEventListener: jest.fn() })
+        });
+        startChapterSession();
+        render(<BattleInterface />);
+        await fixFirstQuestion('correct');
+
+        const story = screen.getByTestId('storybook-stage-unveiled-story');
+        fireEvent.click(screen.getByTestId('feedback-jump-to-story'));
+        expect(storyJumps(story)).toEqual([{ behavior: 'auto', block: 'start' }]);
+        expect(window.matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)');
+    });
+
+    test('a miss opens the amber repair drawer with no story unveiled and no jump to offer', async () => {
+        startChapterSession();
+        render(<BattleInterface />);
+
+        await fixFirstQuestion('wrong');
+
+        const drawer = feedbackDrawer();
+        expect(drawer).toHaveTextContent("Let's repair this page");
+        expect(screen.queryByTestId('feedback-jump-to-story')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('storybook-stage-unveiled-story')).not.toBeInTheDocument();
+        expect(screen.getByTestId('storybook-stage')).toHaveAttribute('data-illuminated', 'false');
+    });
+
+    test('a custom pack without a built-in chapter has no story page to jump to, so no dead button appears', async () => {
+        setActiveUnitPack(null);
+        const imported = chapterPractice().map((monster) => ({ ...monster, contentPackId: 'e2e-storybook-pack' }));
+        useGameStore.getState().startGame(imported, 'Unit Pack: E2E Storybook Pack', 'battle', null, { includeRevengeQueue: false });
+        render(<BattleInterface />);
+        expect(screen.getByTestId('storybook-stage-folio')).toBeInTheDocument();
+
+        await fixFirstQuestion('correct');
+
+        expect(feedbackDrawer()).toHaveTextContent('Correct');
+        expect(screen.queryByTestId('storybook-stage-unveiled-story')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('feedback-jump-to-story')).not.toBeInTheDocument();
+    });
+
+    test('a standard mission keeps the RPG scene and never shows the jump, even after a correct answer', async () => {
+        setActiveUnitPack(null);
+        const choiceMission = { ...typingQuestion, questionMode: 'choice' as const };
+        useGameStore.getState().startGame([choiceMission], 'Typing Mission', 'battle', null, { includeRevengeQueue: false });
+        render(<BattleInterface />);
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'apple' }));
+        });
+
+        expect(feedbackDrawer()).toHaveTextContent('Correct');
+        expect(screen.getByTestId('hero-combatant')).toBeInTheDocument();
+        expect(screen.queryByTestId('storybook-stage')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('feedback-jump-to-story')).not.toBeInTheDocument();
+    });
+
+    test('Chinese chrome names the jump in Chinese, and a 10-question session opens on Beat 1 of Page 1', async () => {
+        mockLanguage = 'zh';
+        const tenQuestions = goldenUnitPackMonsters().filter((monster) => monster.assessmentRole === 'practice').slice(0, 10);
+        startChapterSession(tenQuestions);
+        render(<BattleInterface />);
+        expect(within(screen.getByTestId('storybook-pack-hud')).getByTestId('storybook-pack-counter')).toHaveTextContent('第 1 / 10 页');
+
+        await fixFirstQuestion('correct');
+
+        const jump = screen.getByTestId('feedback-jump-to-story');
+        expect(jump).toHaveTextContent('查看刚点亮的故事页');
+        expect(jump).toHaveClass('lg:hidden', 'min-h-[44px]');
+        // Q1 of 10 over 5 pages is Beat 1 of 2: a partial page with the bilingual continuation cue.
+        const story = screen.getByTestId('storybook-stage-unveiled-story');
+        expect(story).toHaveAttribute('data-beat', '1/2');
+        expect(story.querySelectorAll('[data-story-sentence]')).toHaveLength(2);
+        expect(screen.getByTestId('storybook-stage-beat-cue')).toHaveTextContent('第 1/2 段 · 再解一题展开本页其余故事');
+        expect(screen.queryByTestId('distractor-coaching')).not.toBeInTheDocument();
     });
 });

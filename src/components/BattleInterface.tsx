@@ -12,7 +12,7 @@ import { RewardScreen } from './RewardScreen';
 import { detectSpeechLocale, speakText, stopSpeech } from '@/lib/tts';
 import type { Achievement } from './AchievementSystem';
 import { BattleScene } from './battle/BattleScene';
-import { StorybookStage } from './battle/StorybookStage';
+import { StorybookStage, resolveStagePackId } from './battle/StorybookStage';
 import { BattleQuestionPanel } from './battle/BattleQuestionPanel';
 import { useEndlessWave } from './battle/useEndlessWave';
 import { BattleHud, deriveStoryPageStates } from './battle/BattleHud';
@@ -29,6 +29,7 @@ import { Route, ShieldCheck } from 'lucide-react';
 import { learningRunNodeDisplayCopy } from './LearningRunMap';
 import { isUnitPackSession } from '@/lib/data/unitPack';
 import { getActiveUnitPack } from '@/lib/data/learningRunAdapter';
+import { getStoryChapterForPack } from '@/lib/data/storyChapter';
 import { isBridgeTrackQuestion, storybookPackChapterTitle } from './battle/battleInterfaceLogic';
 
 export function BattleInterface() {
@@ -234,6 +235,12 @@ export function BattleInterface() {
 
     if (!currentQuestion) return null;
 
+    // Only a built-in chapter unveils a story page on the stage. Custom `.wqpack.json` packs and Evidence
+    // Expeditions without one get the offline folio vignette with no paragraph, so the feedback drawer must
+    // not offer its phone-only "jump to the lit story" control there: it would scroll to nothing.
+    const stageUnveilsStory = !showRpgChrome
+        && Boolean(getStoryChapterForPack(resolveStagePackId(currentQuestion, activePack?.packId ?? null)));
+
     if (isGameOver || isVictory) {
         return <MissionReport />;
     }
@@ -356,6 +363,7 @@ export function BattleInterface() {
                     strategyResult={strategyResult}
                     eliminatedOptions={eliminatedOptions}
                     hasStageCompanion={!showRpgChrome}
+                    hasUnveiledStory={stageUnveilsStory}
                     englishFirstCoaching={isBridgeTrackQuestion(currentQuestion, activePack?.packId)}
                     onUseStrategy={handleUseStrategy}
                     onSpeakSentence={ttsEnabled ? handleSpeakSentence : undefined}
