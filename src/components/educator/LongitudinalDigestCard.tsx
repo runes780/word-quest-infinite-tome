@@ -18,6 +18,7 @@ import {
 } from '@/lib/data/longitudinalTrajectory';
 import { loadRecentLearningEvents } from './AdultThreeQuestionsCard';
 import { FamilyLearningNoteModal } from './FamilyLearningNoteModal';
+import type { EducatorCoachingScript } from '@/lib/data/educatorCoachingScripts';
 
 type LongitudinalCopy = (typeof translations)['en']['longitudinal'];
 
@@ -72,6 +73,8 @@ interface LongitudinalDigestCardProps {
     loadEvents?: () => Promise<LearningEvent[]>;
     /** Anonymous seat label for the Family Learning Note; anything outside the fixed seat catalog is dropped before printing. */
     seatLabel?: string | null;
+    /** The one 2-minute coaching takeaway printed on the Family Learning Note (the dashboard's top pick). */
+    coachingScript?: EducatorCoachingScript | null;
     /** Reference time for the rolling 28-day window; defaults to `Date.now()`. */
     now?: number;
     /** Fired after the Family Learning Note print view is opened. */
@@ -94,6 +97,7 @@ export function LongitudinalDigestCard({
     events,
     loadEvents = loadRecentLearningEvents,
     seatLabel = null,
+    coachingScript = null,
     now,
     onNoteExported
 }: LongitudinalDigestCardProps) {
@@ -279,6 +283,7 @@ export function LongitudinalDigestCard({
             {noteOpen && (
                 <FamilyLearningNoteModal
                     digest={digest}
+                    coachingScript={coachingScript}
                     t={t}
                     language={language}
                     seatLabel={seatLabel}

@@ -8,10 +8,13 @@ import { cn } from '@/lib/utils';
 import type { translations } from '@/lib/translations';
 import { openNodePrintView } from '@/lib/exportReport';
 import { buildFamilyLearningNoteModel, type FamilyLearningNoteModel, type LongitudinalTrajectoryDigest } from '@/lib/data/longitudinalTrajectory';
+import type { EducatorCoachingScript } from '@/lib/data/educatorCoachingScripts';
 
 interface FamilyLearningNoteModalProps {
     /** The four-week digest the note is built from. Only counts and week-level date keys enter the paper. */
     digest: LongitudinalTrajectoryDigest;
+    /** The one 2-minute coaching takeaway printed on the paper (the dashboard's top pick); omitted → the calm starter. */
+    coachingScript?: EducatorCoachingScript | null;
     onClose: () => void;
     /** The control that opened the preview; focus returns to it when the preview closes (falls back to the element focused at open time). */
     returnFocusTo?: RefObject<HTMLElement | null> | null;
@@ -156,6 +159,24 @@ function FamilyLearningNotePaper({ model, printRef }: PaperProps) {
                 <p className="mt-0.5 text-sm leading-relaxed text-slate-800">{model.suggestion.body}</p>
             </section>
 
+            {/* The one 2-minute coaching takeaway: fixed authored copy (never generated, never a name), two lines, no control. */}
+            <section className={cn(PAPER_SECTION_CLASS, 'rounded-lg border border-slate-400 p-3')} data-testid="family-note-coaching">
+                <h4 className={PAPER_HEADING_CLASS}>{model.coaching.title}</h4>
+                <p className="mt-1 text-sm font-black leading-relaxed text-slate-900">
+                    {model.coaching.objectiveTitle}
+                    <span className="font-medium text-slate-600"> · </span>
+                    {model.coaching.gremlinName}
+                </p>
+                <p className="mt-1 text-sm leading-relaxed text-slate-800">
+                    <span className="font-bold text-slate-900">{model.coaching.askLabel}</span>
+                    “{model.coaching.ask}”
+                </p>
+                <p className="mt-0.5 text-sm leading-relaxed text-slate-800">
+                    <span className="font-bold text-slate-900">{model.coaching.watchLabel}</span>
+                    {model.coaching.watchFor}
+                </p>
+            </section>
+
             <footer className={PAPER_SECTION_CLASS}>
                 <p className="border-2 border-slate-900 p-2.5 text-sm font-bold leading-relaxed text-slate-900" data-testid="family-note-disclaimer">
                     {model.disclaimer}
@@ -196,7 +217,7 @@ function FamilyLearningNotePaper({ model, printRef }: PaperProps) {
  * dialog chrome (controls, privacy note) carries that attribute too, so it can never reach a
  * printout even if a future change exports the whole dialog.
  */
-export function FamilyLearningNoteModal({ digest, onClose, returnFocusTo = null, onExported, t, language = 'en', seatLabel = null }: FamilyLearningNoteModalProps) {
+export function FamilyLearningNoteModal({ digest, coachingScript = null, onClose, returnFocusTo = null, onExported, t, language = 'en', seatLabel = null }: FamilyLearningNoteModalProps) {
     const copy: NoteChromeCopy = t.longitudinal.note;
     const reduceMotion = useReducedMotion();
     const titleId = useId();
@@ -204,7 +225,7 @@ export function FamilyLearningNoteModal({ digest, onClose, returnFocusTo = null,
     const dialogRef = useRef<HTMLDivElement | null>(null);
     const closeRef = useRef<HTMLButtonElement | null>(null);
     const printRef = useRef<HTMLElement | null>(null);
-    const model = buildFamilyLearningNoteModel(digest, { language, seatLabel });
+    const model = buildFamilyLearningNoteModel(digest, { language, seatLabel, coachingScript });
 
     // Focus lands on Close when the preview opens and returns to the control that opened it when it closes.
     // The explicit `returnFocusTo` ref wins: a browser that does not focus a button on click (Safari, jsdom)

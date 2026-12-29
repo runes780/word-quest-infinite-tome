@@ -2,6 +2,7 @@ import type { LearningEvent } from '@/db/db';
 import { LOCAL_SEAT_PROFILES } from '@/lib/offline/seatProfiles';
 import { GREMLINS, getGremlin, gremlinForCauseTag, gremlinForObjective, gremlinName, type GremlinId } from './gremlins';
 import { objectiveTitle, type LearningObjectiveId } from './learningObjectives';
+import { COACHING_FALLBACK_ORDER, COACHING_NOTE_COPY, coachingScriptView, getCoachingScript, type EducatorCoachingScript } from './educatorCoachingScripts';
 import { isQualifyingAnswerEvent, isRepairSuccessEvent } from './storyCodex';
 
 /**
@@ -421,6 +422,20 @@ export interface FamilyLearningNoteRetentionRow {
     value: string;
 }
 
+/** The one 2-minute coaching takeaway on the paper: a fixed, authored script for one skill — never a generated text. */
+export interface FamilyLearningNoteCoachingRow {
+    title: string;
+    askLabel: string;
+    watchLabel: string;
+    objectiveTitle: string;
+    gremlinName: string;
+    glyph: string;
+    /** One gentle Socratic question to ask instead of correcting. */
+    ask: string;
+    /** The misconception clue to notice. A clue, never a label. */
+    watchFor: string;
+}
+
 export interface FamilyLearningNoteModel {
     language: TrajectoryLanguage;
     /** Window title for the print view; anonymous by construction. */
@@ -447,6 +462,8 @@ export interface FamilyLearningNoteModel {
     gremlins: FamilyLearningNoteGremlinRow[];
     suggestionTitle: string;
     suggestion: { kind: GentleHomeSuggestionKind; title: string; body: string };
+    /** One 2-minute coaching idea for home or class. Always present, always fixed authored copy. */
+    coaching: FamilyLearningNoteCoachingRow;
     basedOnTitle: string;
     basedOn: string[];
     neverTitle: string;
@@ -458,6 +475,13 @@ export interface FamilyLearningNoteOptions {
     language?: TrajectoryLanguage;
     /** Strictly an anonymous seat label (`Default Desk` / `Owl Seat` …); anything outside the fixed catalog is dropped. */
     seatLabel?: string | null;
+    /**
+     * The script printed as the one 2-minute coaching takeaway, normally the dashboard's top pick
+     * (`selectPriorityCoachingScripts(...)[0]`). Only a script object from `EDUCATOR_COACHING_SCRIPTS`
+     * itself is printed, so free text can never reach the paper; anything else, or nothing at all, prints
+     * the first calm foundational starter.
+     */
+    coachingScript?: EducatorCoachingScript | null;
 }
 
 const ANONYMOUS_SEAT_LABELS: ReadonlySet<string> = new Set(
@@ -746,6 +770,24 @@ export function buildFamilyLearningNoteModel(
         suggestionBody = fill(suggestionCopy.bodyWithObjective, { objective: objectiveTitle(step.objectiveId, language) });
     }
 
+    // One 2-minute coaching takeaway. The caller's pick must be one of the seven authored scripts (an unknown
+    // objective id cannot get here, because only a script object can be passed); without one, the calm starter.
+    const coachingScript = options.coachingScript && getCoachingScript(options.coachingScript.objectiveId) === options.coachingScript
+        ? options.coachingScript
+        : getCoachingScript(COACHING_FALLBACK_ORDER[0]);
+    const coachingView = coachingScript ? coachingScriptView(coachingScript, language) : undefined;
+    const coachingCopy = COACHING_NOTE_COPY[language];
+    const coaching: FamilyLearningNoteCoachingRow = coachingView ? {
+        title: coachingCopy.title,
+        askLabel: coachingCopy.askLabel,
+        watchLabel: coachingCopy.watchLabel,
+        objectiveTitle: coachingView.objectiveTitle,
+        gremlinName: coachingView.gremlinName,
+        glyph: coachingView.glyph,
+        ask: coachingView.sayThisInstead,
+        watchFor: coachingView.watchFor
+    } : { title: coachingCopy.title, askLabel: coachingCopy.askLabel, watchLabel: coachingCopy.watchLabel, objectiveTitle: '', gremlinName: '', glyph: '', ask: '', watchFor: '' };
+
     return {
         language,
         printTitle: language === 'zh'
@@ -771,6 +813,7 @@ export function buildFamilyLearningNoteModel(
         gremlins,
         suggestionTitle: copy.suggestionTitle,
         suggestion: { kind: step.kind, title: suggestionCopy.title, body: suggestionBody },
+        coaching,
         basedOnTitle: copy.basedOnTitle,
         basedOn: [...copy.basedOn],
         neverTitle: copy.neverTitle,

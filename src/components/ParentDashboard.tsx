@@ -66,6 +66,7 @@ import type {
     StudyActionPriority,
     StudyActionStatus,
     SessionRecoverySnapshot,
+    LearningEvent,
     LearningTask,
     MasteryAggregateSnapshot,
     ObjectiveMasteryAggregateSnapshot,
@@ -88,6 +89,8 @@ import {
 } from '@/lib/data/contentReview';
 import { AdultThreeQuestionsCard, loadRecentLearningEvents, type NextStepRecommendation } from './educator/AdultThreeQuestionsCard';
 import { LongitudinalDigestCard, shareInFlight } from './educator/LongitudinalDigestCard';
+import { CoachingIdeasCard } from './educator/CoachingIdeasCard';
+import { rankCoachingObjectives, selectPriorityCoachingScripts, type CoachingPrioritySummary } from '@/lib/data/educatorCoachingScripts';
 import { EducatorPackStudio } from './educator/EducatorPackStudio';
 import { ClassroomSummaryPanel } from './educator/ClassroomSummaryPanel';
 import { getControlledPracticeItems } from '@/lib/data/controlledContentPack';
@@ -217,6 +220,9 @@ export function ParentDashboard() {
     const [scaffoldFadingSummary, setScaffoldFadingSummary] = useState<ScaffoldFadingSummary | null>(null);
     const [contentReviewQueue, setContentReviewQueue] = useState<Array<{ question: CachedQuestion; review?: ContentReviewRecord }>>([]);
     const [reviewingContentKey, setReviewingContentKey] = useState<string | null>(null);
+    // 2-Minute Coaching Ideas and the Family Learning Note takeaway: the same recent local events the two educator
+    // cards read, through the same shared in-flight loader, so the dashboard still pays one IndexedDB read per open.
+    const [recentLearningEvents, setRecentLearningEvents] = useState<LearningEvent[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [exporting, setExporting] = useState<'image' | 'pdf' | null>(null);
@@ -415,6 +421,22 @@ export function ParentDashboard() {
         if (!isOpen) return;
         loadData();
     }, [isOpen, loadData]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        let cancelled = false;
+        sharedLoadLearningEvents()
+            .then((rows) => {
+                if (!cancelled) setRecentLearningEvents(rows);
+            })
+            .catch((err) => {
+                console.error(err);
+                if (!cancelled) setRecentLearningEvents([]);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [isOpen, sharedLoadLearningEvents]);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -630,6 +652,18 @@ export function ParentDashboard() {
             meta: string;
         }>;
     }, [activityFeed, isZh]);
+
+    // Which skills to coach first: the mastery rows, the open notebook rows, the mission skills and the recent
+    // events the dashboard already holds, ranked by `educatorCoachingScripts`. The same picks feed the collapsible
+    // card and the one-line takeaway on the printable Family Learning Note, so the two never disagree.
+    const coachingSummary = useMemo<CoachingPrioritySummary>(() => ({
+        history: snapshot,
+        mistakes,
+        objectiveMastery: objectiveMasterySnapshot,
+        learningEvents: recentLearningEvents
+    }), [snapshot, mistakes, objectiveMasterySnapshot, recentLearningEvents]);
+    const coachingScripts = useMemo(() => selectPriorityCoachingScripts(coachingSummary), [coachingSummary]);
+    const coachingSignals = useMemo(() => rankCoachingObjectives(coachingSummary), [coachingSummary]);
 
     const prepareExportSnapshot = useCallback(async () => {
         const nextTimestamp = Date.now();
@@ -899,7 +933,14 @@ export function ParentDashboard() {
                                         language={language}
                                         loadEvents={sharedLoadLearningEvents}
                                         seatLabel={seatLabel}
+                                        coachingScript={coachingScripts[0] ?? null}
                                         onNoteExported={() => { void logGuardianDashboardEvent('report_export'); }}
+                                    />
+                                    {/* 2-minute home & classroom coaching ideas for the skills above (and the same top pick on the note). */}
+                                    <CoachingIdeasCard
+                                        language={isZh ? 'zh' : 'en'}
+                                        scripts={coachingScripts}
+                                        signals={coachingSignals}
                                     />
 
                                     <section
