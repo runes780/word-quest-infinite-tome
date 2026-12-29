@@ -67,6 +67,11 @@ function formatCopy(template: string, values: Record<string, string | number>): 
  * Aloud" is a purely local, zero-penalty self-check (nothing is scored, stored, or lost by skipping
  * it). When the device cannot play audio the page simply stays readable behind a calm note.
  *
+ * Word notes (Living Tome V6): every underlined story word is tappable and opens one calm, offline,
+ * bilingual Story Word Note right below the paragraph (`StoryParagraph`). A note's "Hear word" takes
+ * the same single speech engine over from Listen and Read Page Along, which reset their own buttons
+ * first. Nothing is scored, stored, or sent anywhere: a word note is a reading aid.
+ *
  * Accessibility: real `<button>` tabs (≥ 44×44px) with roving tabindex and arrow-key
  * navigation, a labelled tabpanel, ≥ 44px Listen / Read-Along / translation toggles, text contrast
  * from the theme tokens in both modes, and every decorative animation (page fade,
@@ -177,6 +182,15 @@ export function StoryChapterCard({ progress, language, t, ttsEnabled = true, onM
 
     const handleToggleReadAloud = () => {
         setReadAloudPages((checked) => (checked.includes(pageNumber) ? checked.filter((number) => number !== pageNumber) : [...checked, pageNumber]));
+    };
+
+    // A word note's "Hear word" takes the one speech engine over, exactly as Read Page Along and Listen do
+    // for each other: the page read-along stops (a no-op when none is running) and Listen goes back to
+    // inviting, before the word itself is spoken.
+    const yieldSpeechForWordNote = () => {
+        readAlong.stop();
+        spokenRef.current = false;
+        setIsSpeaking(false);
     };
 
     // Leaving the page ends its read-along (it is about this page only); the full-chapter narration keeps playing.
@@ -329,7 +343,14 @@ export function StoryChapterCard({ progress, language, t, ttsEnabled = true, onM
                             <span data-testid="story-page-title">{isZh ? page.titleZh : page.title}</span>
                             <span className={cn('ml-2 text-xs font-bold', SECONDARY_TEXT)}>{isZh ? page.title : page.titleZh}</span>
                         </h4>
-                        <StoryParagraph sentences={activeSentences} highlightWords={page.highlightWords} activeSentenceIndex={readAlong.activeSentenceIndex} />
+                        <StoryParagraph
+                            sentences={activeSentences}
+                            highlightWords={page.highlightWords}
+                            activeSentenceIndex={readAlong.activeSentenceIndex}
+                            language={language}
+                            ttsEnabled={ttsEnabled}
+                            onHearWord={yieldSpeechForWordNote}
+                        />
                         {readAlong.fallback && (
                             <p
                                 role="status"

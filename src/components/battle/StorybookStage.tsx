@@ -248,7 +248,8 @@ export function StorybookStage({
                 )}
 
                 {/* Living Tome V6.2: unveil the actual English story paragraph the instant the page is solved,
-                    turning every correct answer into immediate narrative progress with zero pre-answer leakage. */}
+                    turning every correct answer into immediate narrative progress with zero pre-answer leakage.
+                    Its highlighted words are tappable offline word notes (with "Hear word" when Narration is on). */}
                 {pageIlluminated && activePage && (
                     <div
                         data-testid="storybook-stage-unveiled-story"
@@ -260,6 +261,8 @@ export function StorybookStage({
                                 sentences={unveiledSentences}
                                 highlightWords={activePage.highlightWords}
                                 activeSentenceIndex={null}
+                                language={language}
+                                ttsEnabled={ttsEnabled}
                             />
                         </div>
                         <div className="flex flex-wrap items-center gap-2">

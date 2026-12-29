@@ -410,6 +410,31 @@ describe('StoryChapterCard', () => {
             expect(screen.getByTestId('story-paragraph-en')).toHaveAttribute('lang', 'en');
             expect(screen.getByTestId('story-chapter-listen')).toHaveTextContent('听读我修复的故事');
         });
+
+        test('makes every highlighted word on every one of its pages a tappable word note', () => {
+            renderCard({ progress: restored(), ttsEnabled: true });
+            chapter.pages.forEach((page, index) => {
+                fireEvent.click(screen.getByTestId(`story-page-tab-${index + 1}`));
+                const paragraph = screen.getByTestId('story-paragraph-en');
+                const marks = paragraph.querySelectorAll('mark');
+                expect(marks).toHaveLength(expectedMarkCount(page));
+                expect(within(paragraph).getAllByTestId('story-word-trigger')).toHaveLength(marks.length);
+                expect(screen.queryByTestId('story-word-note')).not.toBeInTheDocument();
+
+                // Any one word opens a private note for exactly that word; leaving the page closes it again.
+                const first = within(paragraph).getAllByTestId('story-word-trigger')[0];
+                fireEvent.click(first);
+                const wordNote = screen.getByTestId('story-word-note');
+                expect(screen.getByTestId('story-chapter-card')).toContainElement(wordNote);
+                expect(wordNote).toHaveAttribute('data-export-private', 'true');
+                expect(wordNote).toHaveAttribute('data-word', first.getAttribute('data-word'));
+                expect(screen.getByTestId('story-word-note-term').textContent?.toLowerCase().replace(/’/g, "'")).toBe(first.textContent?.toLowerCase().replace(/’/g, "'"));
+                expect(screen.getByTestId('story-word-note-hear')).toBeInTheDocument();
+            });
+            fireEvent.click(screen.getByTestId('story-page-tab-1'));
+            expect(screen.queryByTestId('story-word-note')).not.toBeInTheDocument();
+            expect(mockedSpeakText).not.toHaveBeenCalled();
+        });
     });
 
     test('exposes reduced-motion state and never animates the page view under prefers-reduced-motion', () => {
@@ -448,6 +473,128 @@ describe('StoryChapterCard', () => {
             />
         );
         expect(empty.container).toBeEmptyDOMElement();
+    });
+
+    // ----------------------------------------------------------------------------------------------
+    // Living Tome V6 · Story Word Notes (LingQ-style, 100% offline, zero penalty)
+    // ----------------------------------------------------------------------------------------------
+    describe('Living Tome V6 · Story Word Notes', () => {
+        const pageOne = GOLDEN_STORY_CHAPTER.pages[0];
+        const paragraphEl = (): HTMLElement => screen.getByTestId('story-paragraph-en');
+        /** The trigger around the first underline showing `text` (a page may underline the same word twice). */
+        const triggerShowing = (text: string): HTMLButtonElement =>
+            within(paragraphEl()).getAllByText(text)[0].closest('button') as HTMLButtonElement;
+
+        test('opens a calm, export-private word note inside the card, speaks the word only on request, and closes it when the page changes', () => {
+            const progress = progressFor(3);
+            const progressBefore = JSON.stringify(progress);
+            renderCard({ progress, ttsEnabled: true });
+
+            // Every underline is a trigger; nothing is open and nothing is spoken at rest.
+            expect(screen.getAllByTestId('story-word-trigger')).toHaveLength(expectedMarkCount(pageOne));
+            expect(screen.queryByTestId('story-word-note')).not.toBeInTheDocument();
+            expect(screen.queryByRole('status')).toBeNull();
+            expect(mockedSpeakText).not.toHaveBeenCalled();
+
+            fireEvent.click(triggerShowing('walks'));
+            const card = screen.getByTestId('story-chapter-card');
+            const wordNote = screen.getByTestId('story-word-note');
+            expect(card).toContainElement(wordNote);
+            expect(wordNote).toHaveAttribute('data-export-private', 'true');
+            expect(wordNote.previousElementSibling).toBe(paragraphEl());
+            expect(wordNote).toHaveAttribute('data-word', 'walks');
+            expect(screen.getByTestId('story-word-note-term')).toHaveTextContent('walks');
+            expect(screen.getByTestId('story-word-note-meaning-en')).toHaveTextContent('walks = goes on foot');
+            expect(triggerShowing('walks')).toHaveAttribute('aria-expanded', 'true');
+            // English-first: opening the note never opens the paragraph's Chinese peek either.
+            expect(screen.queryByTestId('story-word-note-zh')).not.toBeInTheDocument();
+            expect(screen.queryByTestId('story-paragraph-zh')).not.toBeInTheDocument();
+            expect(screen.queryByText(/wrong|fail|locked|punish/i)).not.toBeInTheDocument();
+
+            fireEvent.click(screen.getByTestId('story-word-note-hear'));
+            expect(mockedSpeakText).toHaveBeenCalledTimes(1);
+            expect(mockedSpeakText).toHaveBeenLastCalledWith('walks', 'en-US');
+
+            // Zero penalty, zero writes: the story progress and every counter are exactly as they were.
+            expect(JSON.stringify(progress)).toBe(progressBefore);
+            expect(card).toHaveAttribute('data-restored-pages', '2');
+            expect(screen.getByTestId('story-chapter-progress')).toHaveTextContent('2/5 pages restored');
+            expect(screen.getByTestId('story-read-aloud-progress')).toHaveTextContent('Read aloud: 0/2 pages');
+
+            // The note belongs to its page: another page starts with every word closed.
+            fireEvent.click(screen.getByTestId('story-page-tab-2'));
+            expect(screen.queryByTestId('story-word-note')).not.toBeInTheDocument();
+            expect(screen.getAllByTestId('story-word-trigger').every((button) => button.getAttribute('aria-expanded') === 'false')).toBe(true);
+            fireEvent.click(triggerShowing('visited'));
+            expect(screen.getByTestId('story-word-note')).toHaveAttribute('data-word', 'visited');
+            fireEvent.click(screen.getByTestId('story-word-note-close'));
+            expect(screen.queryByTestId('story-word-note')).not.toBeInTheDocument();
+        });
+
+        test('lets Hear word take the one speech engine over from Listen and Read Page Along, which reset their own buttons', () => {
+            const progress = progressFor(3);
+            renderCard({ progress, ttsEnabled: true });
+            const sentences = sentencesOf(pageOne.paragraph);
+
+            // The whole chapter is narrating: hearing a word takes the engine over and Listen goes back to inviting.
+            fireEvent.click(screen.getByTestId('story-chapter-listen'));
+            expect(screen.getByTestId('story-chapter-listen')).toHaveTextContent('Stop Listening');
+            fireEvent.click(triggerShowing('walks'));
+            fireEvent.click(screen.getByTestId('story-word-note-hear'));
+            expect(mockedSpeakText).toHaveBeenLastCalledWith('walks', 'en-US');
+            expect(screen.getByTestId('story-chapter-listen')).toHaveTextContent('Listen to My Restored Story');
+            expect(screen.getByTestId('story-chapter-listen')).toHaveAttribute('data-speaking', 'false');
+            // Listen had not been stopped by the card itself: only the word was spoken over it.
+            expect(mockedStopSpeech).not.toHaveBeenCalled();
+
+            // The page is being read sentence by sentence: hearing a word ends that read-along cleanly instead of
+            // stranding it on a sentence that never ends, and a fresh Read Page Along still works afterwards.
+            fireEvent.click(screen.getByTestId('story-read-along-button'));
+            emitStatus(2, 'speaking');
+            expect(highlightedSentence()).toHaveAttribute('data-story-sentence', '0');
+            fireEvent.click(triggerShowing('reads'));
+            fireEvent.click(screen.getByTestId('story-word-note-hear'));
+            expect(mockedStopSpeech).toHaveBeenCalledTimes(1);
+            expect(mockedSpeakText).toHaveBeenLastCalledWith('reads', 'en-US');
+            expect(highlightedSentence()).toBeNull();
+            const readAlongButton = screen.getByTestId('story-read-along-button');
+            expect(readAlongButton).toHaveTextContent('Read Page Along');
+            expect(readAlongButton).toHaveAttribute('data-speaking', 'false');
+            expect(readAlongButton).toHaveAttribute('data-read-along-status', 'idle');
+            expect(readAlongButton).toBeEnabled();
+            // A late event for the cut-off sentence can neither skip ahead nor restart anything.
+            emitStatus(2, 'idle');
+            expect(highlightedSentence()).toBeNull();
+            expect(speakCount()).toBe(4);
+            expect(screen.queryByTestId('story-audio-note')).not.toBeInTheDocument();
+
+            fireEvent.click(screen.getByTestId('story-read-along-button'));
+            expect(mockedSpeakText).toHaveBeenLastCalledWith(sentences[0], 'en-US', expect.anything());
+            expect(highlightedSentence()).toHaveAttribute('data-story-sentence', '0');
+        });
+
+        test('shows the bilingual note with Chinese chrome at once, and never offers Hear word while Narration is off', () => {
+            const { unmount } = renderCard({ language: 'zh', ttsEnabled: true });
+            fireEvent.click(triggerShowing('walks'));
+            const wordNote = screen.getByTestId('story-word-note');
+            expect(wordNote).toHaveAttribute('data-language', 'zh');
+            expect(within(wordNote).getByTestId('story-word-note-meaning-zh')).toHaveTextContent(/[\u3400-\u9FFF]/);
+            expect(within(wordNote).getByTestId('story-word-note-tip-zh')).toHaveTextContent(/[\u3400-\u9FFF]/);
+            expect(wordNote).toHaveTextContent('动词 · 第三人称单数');
+            expect(screen.queryByTestId('story-word-note-toggle-zh')).not.toBeInTheDocument();
+            expect(screen.getByTestId('story-word-note-hear')).toHaveTextContent('听发音');
+            expect(screen.getByTestId('story-word-note-close')).toHaveAttribute('aria-label', '关闭单词讲解');
+            fireEvent.click(screen.getByTestId('story-word-note-hear'));
+            // The story stays English even under a Chinese chrome: the word itself is spoken in English.
+            expect(mockedSpeakText).toHaveBeenLastCalledWith('walks', 'en-US');
+            unmount();
+
+            renderCard({ ttsEnabled: false });
+            fireEvent.click(triggerShowing('walks'));
+            expect(screen.getByTestId('story-word-note')).toBeInTheDocument();
+            expect(screen.queryByTestId('story-word-note-hear')).not.toBeInTheDocument();
+            expect(mockedSpeakText).toHaveBeenCalledTimes(1);
+        });
     });
 
     // ----------------------------------------------------------------------------------------------
