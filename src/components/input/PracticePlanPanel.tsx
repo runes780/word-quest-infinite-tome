@@ -4,8 +4,16 @@
  * "Today's Learning Path" panel (extracted from `InputSection.tsx`, Pedagogy V2 / P14): a purely
  * presentational view of the local daily practice plan. The plan itself is computed elsewhere;
  * this module only renders it and forwards the learner's route choices.
+ *
+ * Quiet presentation (True Montessori Kid Focus Desk): with `quiet`, the panel folds down to the two
+ * things the calm desk promises and its cold-start contracts pin — the "Today's Learning Path" name and
+ * one >= 44px "Start Evidence Expedition" button (still the same `onStart`, still disabled only while
+ * the plan loads) — and shows none of the researcher's view: no step list, no support-level chips, no
+ * objective or minute counters, no Refresh / SRS Review / Daily Challenge buttons, no evidence copy.
+ * An honest error still shows, because a local read that did not work must never be hidden from a learner.
  */
 
+import { useId } from 'react';
 import { Brain, Clock, PlayCircle, RefreshCw, Route, Target, Trophy } from 'lucide-react';
 import type { PracticePlan } from '@/lib/data/dailyPracticePlan';
 import {
@@ -23,7 +31,8 @@ export function PracticePlanPanel({
     onStart,
     onRefresh,
     onOpenSrs,
-    onOpenDaily
+    onOpenDaily,
+    quiet = false
 }: {
     plan: PracticePlan | null;
     isLoading: boolean;
@@ -33,9 +42,52 @@ export function PracticePlanPanel({
     onRefresh: () => void;
     onOpenSrs: () => void;
     onOpenDaily: () => void;
+    /** Calm Kid Focus Desk presentation: the expedition invitation only, with none of the researcher's view. */
+    quiet?: boolean;
 }) {
     const primary = plan?.steps[0];
     const isZh = language === 'zh';
+    const headingId = useId();
+    const heading = isZh ? '今日学习路径' : 'Today\'s Learning Path';
+    const startLabel = isZh ? '开始证据远征' : 'Start Evidence Expedition';
+
+    if (quiet) {
+        return (
+            <section
+                aria-labelledby={headingId}
+                data-testid="practice-plan-quiet"
+                data-quiet="true"
+                className="mb-5 min-w-0 max-w-full"
+            >
+                <h2
+                    id={headingId}
+                    lang={isZh ? 'zh-CN' : 'en'}
+                    className="text-xs font-black uppercase tracking-[0.14em] text-primary"
+                >
+                    {heading}
+                </h2>
+                <button
+                    type="button"
+                    onClick={onStart}
+                    disabled={isLoading}
+                    data-testid="start-evidence-expedition"
+                    className="mt-2 inline-flex min-h-[44px] min-w-0 max-w-full items-center gap-2 rounded-xl border-2 border-border bg-background/70 px-4 py-2.5 text-sm font-bold text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-default disabled:opacity-60"
+                >
+                    <PlayCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span lang={isZh ? 'zh-CN' : 'en'} className="min-w-0 break-words">{startLabel}</span>
+                </button>
+                {error && (
+                    <p
+                        role="alert"
+                        lang={isZh ? 'zh-CN' : 'en'}
+                        className="mt-2 min-w-0 break-words text-xs font-semibold leading-relaxed text-amber-800 dark:text-amber-200"
+                    >
+                        {error}
+                    </p>
+                )}
+            </section>
+        );
+    }
 
     return (
         <section
@@ -48,7 +100,7 @@ export function PracticePlanPanel({
                     </div>
                     <div>
                         <h2 className="text-xl font-black text-foreground">
-                            {isZh ? '今日学习路径' : 'Today\'s Learning Path'}
+                            {heading}
                         </h2>
                         <div className="mt-1 flex flex-wrap items-center gap-3 text-xs font-semibold text-muted-foreground">
                             <span className="inline-flex items-center gap-1">
@@ -82,7 +134,7 @@ export function PracticePlanPanel({
                         className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
                     >
                         <PlayCircle className="h-4 w-4" />
-                        {isZh ? '开始证据远征' : 'Start Evidence Expedition'}
+                        {startLabel}
                     </button>
                 </div>
             </div>

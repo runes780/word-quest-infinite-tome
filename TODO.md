@@ -12,6 +12,7 @@
 - [x] 家长与教师离线 2 分钟引导脚本（`educatorCoachingScripts.ts` + `CoachingIdeasCard.tsx` 接入 `ParentDashboard` 与 `FamilyLearningNoteModal`，零 AI、零 PII、固定浅色 AA 合规）
 - [x] 红队深度审计与全项加固：P0-1（372 条人工错因 `causeTag` 全链路入 `learningEvents` 与课堂回执）、P0-2（评估沙盒真实海龟席位防误清二次确认）、P1-3/4/6/7/8（Mentor 防注入边界、输出/报错遥测脱敏限长、OpenRouter 流式空闲超时、隐私文档更新、测量事件零干扰）、P1-5/P2-1（小精灵 `distractor_trap` 与 `preposition_place_time` 分类统一 + 5 章课程语言精修）、P2-2/5/6（并发切席保护、`skillTag` 上限、导出 `style:url()` 剥离）
 - [x] 全量文档与 `/project` V6 对齐 + Living Tome V6 端到端浏览器规范 `tests/browser/living-tome-v6.spec.ts` + 9 命令严格发布门禁全绿
+- [x] 真正安静的儿童专注桌面 + 「我的典籍选集」全书阅读器与离线绘本纪念册：专注模式（仍默认关闭）下不再显示学习节奏（连续天数 / XP）卡，今日计划面板折叠为安静的远征邀请（保留「今日学习路径」名称与一个 ≥ 44px 按钮，零 Key 冷启动契约与浏览器流程不变）；页面点亮或写下第 6 页后出现 `open-tome-anthology` 按钮，打开只读、`data-export-private`、焦点陷阱、减少动效、AA 对比度的 `MyTomeAnthologyModal`，按章节展示全书（离线 SVG 场景 + 英文段落 + 第 6 页羽笔引文，绝不展示仍在薄雾中的书页）；「打印我的绘本纪念册」把仅含全书与本地隐私声明的专属干净打印容器交给 `openNodePrintView`（`tomeAnthology.ts` 纯函数：仅已点亮书页 + 第 6 页，零姓名、零分数，第 6 页二次 PII 复核）；浏览器规范 `tests/browser/living-tome-quiet-desk.spec.ts` 在 390px 明暗双主题锁定安静桌面顺序、选集对话框、真实打印弹窗内容、全页 axe（WCAG 2.1/2.2 AA）与零横向溢出（零 AI 请求）
 - [ ] **V6.5 人工门禁（不得用自动化替代）**：教师/教研逐题审核内置题目（`system-reviewed` → `educator-approved`）
 - [ ] **V6.5 人工门禁**：iOS Safari 真机抽查（离线 PWA 安装、听音先行、逐句跟读、第 6 页自朗读）
 - [ ] **V6.5 外部门禁**：经伦理审批（IRB）、监护人同意与学习者认可的真实学生 10 分钟无引导试点观察

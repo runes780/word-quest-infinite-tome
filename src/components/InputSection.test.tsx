@@ -16,6 +16,7 @@ import { getActiveUnitPack, setActiveUnitPack } from '@/lib/data/learningRunAdap
 import { db, type LearningEvent } from '@/db/db';
 import { buildMemoryEchoLaunch, type MemoryEchoLaunch } from '@/lib/data/retentionProbeResolver';
 import { buildPackShareLink } from '@/lib/data/packShareBundle';
+import { GOLDEN_STORY_CHAPTER } from '@/lib/data/storyChapter';
 import { base64UrlEncode, utf8Encode } from '@/lib/offline/byteUtils';
 
 const startGame = jest.fn();
@@ -129,9 +130,12 @@ jest.mock('@/lib/data/practicePlanRunner', () => ({
     loadPracticePlanStepLaunch: jest.fn()
 }));
 
+// Renders nothing, as before, but records each render so a test can prove the card is (not) on the desk.
 jest.mock('./DailyFlameCard', () => ({
-    DailyFlameCard: () => null
+    DailyFlameCard: jest.fn(() => null)
 }));
+
+const dailyFlameCardMock = (jest.requireMock('./DailyFlameCard') as { DailyFlameCard: jest.Mock }).DailyFlameCard;
 
 jest.mock('./DailyChallenge', () => ({
     DailyChallenge: () => null
@@ -1743,5 +1747,288 @@ describe('InputSection Read My Tome (Living Tome V6 closure: read a lit chapter 
         // Clearing it takes the badge away again.
         fireEvent.click(screen.getByTestId('my-page-clear'));
         await waitFor(() => expect(screen.queryByTestId('continue-tome-my-pages')).toBeNull());
+    });
+});
+
+describe('InputSection true quiet Kid Focus desk & My Living Tome Anthology (Living Tome V6)', () => {
+    const localDb = db as unknown as { learningEvents: { toArray: jest.Mock } };
+    const GOLDEN_PRACTICE = GOLDEN_UNIT_PACK.items.filter((item) => item.assessmentRole === 'practice');
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const MY_PAGES_KEY = 'word-quest-tome-my-pages';
+
+    /** `count` independent correct answers on the first `count` distinct practice families of a pack, an hour ago. */
+    const solvedEvents = (practice: typeof GOLDEN_PRACTICE, count: number): LearningEvent[] => {
+        const seen = new Set<string>();
+        return practice.filter((item) => (seen.has(item.itemFamilyId) ? false : Boolean(seen.add(item.itemFamilyId)))).slice(0, count).map((item) => ({
+            eventType: 'answer' as const,
+            source: 'battle' as const,
+            result: 'correct' as const,
+            learningObjectiveId: item.learningObjectiveId,
+            skillTag: item.skillTag,
+            itemFamilyId: item.itemFamilyId,
+            contextId: item.contextId,
+            assessmentRole: 'practice' as const,
+            evidenceStrength: 'independent' as const,
+            hintUsed: false,
+            supportLevel: 1 as const,
+            timestamp: Date.now() - 60 * 60 * 1000
+        }));
+    };
+
+    /** A reviewed, independent, correct practice answer eight days ago: it makes a 24h and a 7d Memory Echo due. */
+    const echoDueEvents = (): LearningEvent[] => [{
+        eventType: 'answer',
+        source: 'battle',
+        result: 'correct',
+        learningObjectiveId: 'present_simple',
+        itemFamilyId: 'family_present_routine_waters',
+        equivalenceGroup: 'equiv_present_routine_waters_s',
+        contextId: 'observatory_present_waters_context_1',
+        assessmentRole: 'practice',
+        reviewerStatus: 'system-reviewed',
+        evidenceStrength: 'independent',
+        supportLevel: 1,
+        timestamp: Date.now() - 8 * DAY_MS
+    }];
+
+    const precedes = (earlier: Element, later: Element) => Boolean(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+    /** The `data-testid` of every direct child of the desk container, top to bottom (children without one are skipped). */
+    const deskChildIds = () => Array.from((screen.getByTestId('offline-status-row').parentElement as HTMLElement).children)
+        .map((child) => child.getAttribute('data-testid'))
+        .filter((id): id is string => id !== null);
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        localStorage.clear();
+        setActiveUnitPack(null);
+        mockApiKey = '';
+        mockLanguage = 'en';
+        mockLearnerFocusMode = false;
+        rerenderForFocusMode = null;
+        localDb.learningEvents.toArray.mockReset().mockResolvedValue([]);
+    });
+
+    afterEach(() => {
+        localStorage.clear();
+        localDb.learningEvents.toArray.mockReset().mockResolvedValue([]);
+        // Restore the module defaults the tests below override per test.
+        (jest.requireMock('@/lib/data/dailyFlame') as { buildDailyFlameStatus: jest.Mock }).buildDailyFlameStatus.mockReturnValue(null);
+        (jest.requireMock('@/lib/data/dailyPracticePlan') as { getDailyPracticePlan: jest.Mock }).getDailyPracticePlan
+            .mockImplementation(async () => ({ estimatedMinutes: 8, steps: [] }));
+    });
+
+    test('the quiet Kid Focus desk keeps the Daily Flame (streak and XP counter) off the child\'s desk, while Full Mode still shows it', async () => {
+        const { buildDailyFlameStatus } = jest.requireMock('@/lib/data/dailyFlame') as { buildDailyFlameStatus: jest.Mock };
+        buildDailyFlameStatus.mockReturnValue({
+            state: 'needs-practice',
+            streakDays: 3,
+            dailyXpGoal: 50,
+            dailyXpEarned: 10,
+            remainingXp: 40,
+            progressPercent: 20,
+            canUseFreeze: false,
+            lastActiveDate: new Date().toISOString().slice(0, 10)
+        });
+        const view = render(<InputSection />);
+        rerenderForFocusMode = () => view.rerender(<InputSection />);
+        expect(await screen.findByText("Today's Learning Path")).toBeInTheDocument();
+        expect(dailyFlameCardMock).toHaveBeenCalled();
+
+        // One tap: the counter is gone from the document (not merely faded) for the whole time Focus Mode is on.
+        dailyFlameCardMock.mockClear();
+        fireEvent.click(screen.getByTestId('learner-focus-toggle'));
+        expect(screen.getByTestId('learner-focus-desk')).toBeInTheDocument();
+        expect(dailyFlameCardMock).not.toHaveBeenCalled();
+        expect(screen.getByTestId('learner-focus-bar')).toHaveAttribute('data-focus-mode', 'true');
+
+        // The way back restores it; the toggle itself changed no record.
+        dailyFlameCardMock.mockClear();
+        fireEvent.click(screen.getByTestId('learner-focus-toggle'));
+        expect(await screen.findByLabelText('Learning material composer')).toBeInTheDocument();
+        expect(dailyFlameCardMock).toHaveBeenCalled();
+        expect(startGame).not.toHaveBeenCalled();
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+    });
+
+    test('Kid Focus Mode folds the practice plan down to its quiet invitation, and the expedition still launches from it', async () => {
+        const planMock = (jest.requireMock('@/lib/data/dailyPracticePlan') as { getDailyPracticePlan: jest.Mock }).getDailyPracticePlan;
+        const { buildDailyPracticePlan } = jest.requireActual('@/lib/data/dailyPracticePlan') as typeof import('@/lib/data/dailyPracticePlan');
+        const plan = buildDailyPracticePlan({ masteryRecords: [], dueCards: [], recentMistakes: [], learningTasks: [], now: Date.UTC(2026, 11, 23, 12) });
+        expect(plan.steps.length).toBeGreaterThanOrEqual(3);
+        planMock.mockResolvedValue(plan);
+
+        // Full Mode keeps the researcher's view of the plan exactly as before.
+        const view = render(<InputSection />);
+        rerenderForFocusMode = () => view.rerender(<InputSection />);
+        expect(await screen.findByText("Today's Learning Path")).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Refresh practice plan' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'SRS Review' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Daily Challenge' })).toBeInTheDocument();
+        expect(screen.getByText(/Route choices change support and encounter type/)).toBeInTheDocument();
+        expect(screen.getAllByText(/^(independent|scaffolded|guided|independent, no hints)$/).length).toBeGreaterThan(0);
+        expect(screen.getByText(new RegExp(`${plan.estimatedMinutes} min`))).toBeInTheDocument();
+        expect(screen.queryByTestId('practice-plan-quiet')).toBeNull();
+
+        fireEvent.click(screen.getByTestId('learner-focus-toggle'));
+
+        // The calm desk keeps the name and the one >= 44px button, and nothing else of the plan.
+        const quiet = screen.getByTestId('practice-plan-quiet');
+        expect(quiet).toHaveTextContent("Today's Learning Path");
+        const expedition = screen.getByRole('button', { name: 'Start Evidence Expedition' });
+        expect(expedition.tagName).toBe('BUTTON');
+        expect(expedition).toHaveAttribute('type', 'button');
+        expect(expedition).toHaveClass('min-h-[44px]');
+        expect(quiet.contains(expedition)).toBe(true);
+        expect(quiet.querySelectorAll('button')).toHaveLength(1);
+        expect(screen.queryByRole('button', { name: 'Refresh practice plan' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'SRS Review' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Daily Challenge' })).not.toBeInTheDocument();
+        expect(screen.queryByText(/Route choices change support/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Starter path/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/^(independent|scaffolded|guided|independent, no hints)$/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/^(Consolidate|Review|Transfer|Recall) /)).not.toBeInTheDocument();
+        expect(screen.queryByText(/min$/)).not.toBeInTheDocument();
+
+        // It is the same zero-AI learning run, with the same plan, as in Full Mode.
+        await waitFor(() => expect(expedition).not.toBeDisabled());
+        fireEvent.click(expedition);
+        await waitFor(() => expect(startLearningRun).toHaveBeenCalledTimes(1));
+        expect(startLearningRun.mock.calls[0][0]).toBe(plan);
+        expect(startGame).not.toHaveBeenCalled();
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+        expect(setSettingsOpen).not.toHaveBeenCalled();
+        expect(screen.getByTestId('learner-focus-desk')).toBeInTheDocument();
+    });
+
+    test('the quiet desk is ordered like a bookstore desk, with nothing else on it', async () => {
+        // A fresh desk in Focus Mode: no Memory Echo is due, so there is no echo card at all.
+        mockLearnerFocusMode = true;
+        render(<InputSection />);
+        await screen.findByText("Today's Learning Path");
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Open Story Codex' })).not.toBeDisabled());
+        expect(deskChildIds()).toEqual([
+            'learner-focus-bar',
+            'continue-tome-card',
+            'practice-plan-quiet',
+            'pack-shortcuts',
+            'learner-focus-desk',
+            'offline-status-row'
+        ]);
+        cleanup();
+
+        // A returning learner: the due Memory Echo sits between the Continue card and the shelf, the lit chapter adds
+        // the anthology button, and the flame card and the studio are still absent.
+        localDb.learningEvents.toArray.mockResolvedValue(echoDueEvents());
+        render(<InputSection />);
+        expect(await screen.findByTestId('memory-echo-card')).toBeInTheDocument();
+        expect(deskChildIds()).toEqual([
+            'learner-focus-bar',
+            'continue-tome-card',
+            'open-tome-anthology',
+            'practice-plan-quiet',
+            'memory-echo-card',
+            'pack-shortcuts',
+            'learner-focus-desk',
+            'offline-status-row'
+        ]);
+        const echo = screen.getByTestId('memory-echo-card');
+        expect(precedes(screen.getByTestId('continue-tome-card'), echo)).toBe(true);
+        expect(precedes(echo, screen.getByTestId('pack-shortcuts'))).toBe(true);
+        expect(dailyFlameCardMock).not.toHaveBeenCalled();
+        expect(screen.queryByLabelText('Learning material composer')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('studio-zone-divider')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Start Evidence Expedition' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'SRS Review' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Daily Challenge' })).not.toBeInTheDocument();
+        expect(setLearnerFocusMode).not.toHaveBeenCalled();
+        expect(startGame).not.toHaveBeenCalled();
+    });
+
+    test('My Living Tome Anthology: no button on a fresh desk; once a page is lit one calm button opens the whole-book reader and closes back to it', async () => {
+        render(<InputSection />);
+        expect(await screen.findByText("Today's Learning Path")).toBeInTheDocument();
+        expect(screen.queryByTestId('open-tome-anthology')).toBeNull();
+        expect(screen.queryByRole('dialog')).toBeNull();
+        cleanup();
+
+        localDb.learningEvents.toArray.mockResolvedValue(solvedEvents(GOLDEN_PRACTICE, 2));
+        render(<InputSection />);
+        const open = await screen.findByTestId('open-tome-anthology');
+        expect(open.tagName).toBe('BUTTON');
+        expect(open).toHaveAttribute('type', 'button');
+        expect(open).toHaveAttribute('aria-haspopup', 'dialog');
+        expect(open).toHaveClass('min-h-[44px]');
+        expect(open).toHaveTextContent('My Living Tome Anthology');
+        expect(open).toHaveTextContent('2 of 30 pages lit');
+        // jsdom has no layout engine: the 44px target is a class contract here and a measured box in Playwright.
+        expect(open.querySelector('button')).toBeNull();
+        // It sits right under the Continue card and above the shelf, in Full Mode too.
+        expect(precedes(screen.getByTestId('continue-tome-card'), open)).toBe(true);
+        expect(precedes(open, screen.getByTestId('pack-shortcuts'))).toBe(true);
+
+        fireEvent.click(open);
+        const dialog = screen.getByRole('dialog', { name: 'My Living Tome Anthology' });
+        expect(dialog).toHaveAttribute('aria-modal', 'true');
+        expect(dialog).toHaveAttribute('data-export-private', 'true');
+        expect(dialog).toHaveAttribute('data-lit-pages', '2');
+        expect(screen.getByTestId(`tome-anthology-chapter-${GOLDEN_UNIT_PACK_ID}`)).toBeInTheDocument();
+        expect(screen.getByTestId(`tome-anthology-paragraph-${GOLDEN_UNIT_PACK_ID}-2`)).toHaveTextContent(GOLDEN_STORY_CHAPTER.pages[1].paragraph);
+        // A page still under mist is not in the reader: nothing is spoiled.
+        expect(screen.queryByText(GOLDEN_STORY_CHAPTER.pages[2].paragraph)).toBeNull();
+        expect(screen.getByTestId('print-tome-anthology')).toHaveTextContent('Print My Storybook Keepsake');
+        expect(screen.getByTestId('tome-anthology-privacy')).toHaveTextContent('Personal local storybook keepsake — no student name, no scores, never uploaded');
+        expect(document.activeElement).toBe(dialog);
+        expect(startGame).not.toHaveBeenCalled();
+        expect(startLearningRun).not.toHaveBeenCalled();
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByTestId('tome-anthology-modal')).toBeNull());
+        expect(document.activeElement).toBe(open);
+        // Opening the anthology started nothing and changed nothing about the session state.
+        expect(getActiveUnitPack()).toBeNull();
+        expect(startGame).not.toHaveBeenCalled();
+    });
+
+    test('the anthology stays on the quiet Kid Focus desk and appears for a Page 6 alone', async () => {
+        localStorage.setItem(MY_PAGES_KEY, JSON.stringify({
+            [GOLDEN_UNIT_PACK_ID]: { packId: GOLDEN_UNIT_PACK_ID, text: 'Every morning Mia walks beside the clock gate.', updatedAt: Date.now() }
+        }));
+        mockLearnerFocusMode = true;
+        render(<InputSection />);
+
+        const open = await screen.findByTestId('open-tome-anthology');
+        expect(screen.getByTestId('learner-focus-desk')).toBeInTheDocument();
+        expect(screen.queryByLabelText('Learning material composer')).not.toBeInTheDocument();
+        expect(open).toHaveTextContent('0 of 30 pages lit · 1 page of your own');
+
+        fireEvent.click(open);
+        expect(await screen.findByRole('dialog', { name: 'My Living Tome Anthology' })).toBeInTheDocument();
+        expect(screen.getByTestId(`tome-anthology-mypage-${GOLDEN_UNIT_PACK_ID}`)).toHaveTextContent('Every morning Mia walks beside the clock gate.');
+        expect(screen.queryByTestId(`tome-anthology-page-${GOLDEN_UNIT_PACK_ID}-1`)).toBeNull();
+        expect(screen.getByTestId('tome-anthology-privacy')).toHaveTextContent('never uploaded');
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        // The calm desk is still the desk the learner returns to.
+        expect(screen.getByTestId('learner-focus-desk')).toBeInTheDocument();
+        expect(document.activeElement).toBe(open);
+        expect(startGame).not.toHaveBeenCalled();
+        expect(generateQuestionPackMock).not.toHaveBeenCalled();
+    });
+
+    test('names the anthology bilingually in Chinese', async () => {
+        mockLanguage = 'zh';
+        localDb.learningEvents.toArray.mockResolvedValue(solvedEvents(GOLDEN_PRACTICE, 1));
+        render(<InputSection />);
+
+        const open = await screen.findByTestId('open-tome-anthology');
+        expect(open).toHaveTextContent('我的典籍选集');
+        expect(open).toHaveTextContent('已点亮 1/30 页');
+        fireEvent.click(open);
+        expect(await screen.findByRole('dialog', { name: '我的典籍选集' })).toBeInTheDocument();
+        expect(screen.getByTestId('print-tome-anthology')).toHaveTextContent('打印我的绘本纪念册');
+        expect(screen.getByTestId('tome-anthology-privacy')).toHaveTextContent('个人本地绘本纪念册——没有学生姓名、没有分数、绝不上传');
     });
 });

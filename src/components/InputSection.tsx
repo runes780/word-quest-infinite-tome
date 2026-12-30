@@ -8,6 +8,13 @@
  * zero-AI shortcuts and studio tools card. Pedagogy V3 / Q03 adds the Memory Echo Ready card
  * (`./input/MemoryEchoCard.tsx`): the desk reads local learning evidence on every refresh and, when a
  * 24h / 7d retention probe is due, offers it as one calm, zero-AI `startGame(..., 'srs')` tap.
+ *
+ * True Montessori Quiet Kid Focus Desk: in Kid Focus Mode the desk is bookstore-quiet — the toggle, the
+ * Continue card, the Memory Echo (only when due), the storybook shelf, Lumi's greeting, and the quiet status
+ * row. The Daily Flame (streak / XP counter) is not shown there at all, and the practice plan folds to its
+ * quiet invitation (`PracticePlanPanel quiet`). It also hosts "My Living Tome Anthology"
+ * (`./story/MyTomeAnthologyModal.tsx`): once a page is lit or a Page 6 is written, one calm button opens the
+ * learner's whole restored book and its printable keepsake.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -37,6 +44,7 @@ import { buildDailyFlameStatus, DailyFlameStatus } from '@/lib/data/dailyFlame';
 import type { LearningObjectiveId } from '@/lib/data/learningObjectives';
 import { buildMemoryEchoLaunch, type MemoryEchoLaunch } from '@/lib/data/retentionProbeResolver';
 import { buildTomeContinuation } from '@/lib/data/tomeContinuity';
+import { buildTomeAnthology } from '@/lib/data/tomeAnthology';
 import { listAllMyStoryPages, type MyStoryPageEntry } from '@/lib/data/tomeMyPages';
 import { DailyFlameCard } from './DailyFlameCard';
 import type { AIProvider } from '@/lib/ai/modelOptions';
@@ -47,6 +55,7 @@ import { useMaterialAttachments } from './input/useMaterialAttachments';
 import { LearnerFocusToggle } from './input/LearnerFocusToggle';
 import { ContinueTomeCard } from './input/ContinueTomeCard';
 import { TomeChapterReaderModal } from './story/TomeChapterReaderModal';
+import { MyTomeAnthologyModal, TomeAnthologyTrigger } from './story/MyTomeAnthologyModal';
 import { PracticePlanPanel } from './input/PracticePlanPanel';
 import { PackShortcutsSection } from './input/PackShortcutsSection';
 import { MaterialComposerPanel } from './input/MaterialComposerPanel';
@@ -87,6 +96,9 @@ export function InputSection() {
     // plus the button that opened it so focus can go back to it on close (a mobile tap does not always focus a button).
     const [readingPackId, setReadingPackId] = useState<string | null>(null);
     const [readerTrigger, setReaderTrigger] = useState<HTMLElement | null>(null);
+    // My Living Tome Anthology: the whole-book dialog and the button that opened it (focus returns there on close).
+    const [showAnthology, setShowAnthology] = useState(false);
+    const [anthologyTrigger, setAnthologyTrigger] = useState<HTMLElement | null>(null);
     const { startGame, startLearningRun } = useGameStore();
     const { apiKey, apiProvider, model, setSettingsOpen, language, learnerFocusMode, setLearnerFocusMode, ttsEnabled } = useSettingsStore();
     const t = translations[language];
@@ -123,6 +135,13 @@ export function InputSection() {
     const tomeContinuation = useMemo(
         () => buildTomeContinuation({ events: deskEvents, memoryEcho, myPages }),
         [deskEvents, memoryEcho, myPages]
+    );
+
+    // My Living Tome Anthology: the same whole-book illumination state the Continue card and the shelf read,
+    // assembled into one book that holds only the pages the learner has restored or written. Pure and read-only.
+    const tomeAnthology = useMemo(
+        () => buildTomeAnthology({ libraryProgress: tomeContinuation.libraryProgress, myPages }),
+        [tomeContinuation, myPages]
     );
 
     const refreshPracticePlan = useCallback(async () => {
@@ -274,6 +293,13 @@ export function InputSection() {
     }, []);
     const handleCloseReader = useCallback(() => setReadingPackId(null), []);
     const readingChapterState = readingPackId ? tomeContinuation.libraryProgress.byPackId[readingPackId] : undefined;
+
+    // My Living Tome Anthology: opening it only opens a read-only dialog (no session, no settings, no AI).
+    const handleOpenAnthology = useCallback((trigger: HTMLElement) => {
+        setAnthologyTrigger(trigger);
+        setShowAnthology(true);
+    }, []);
+    const handleCloseAnthology = useCallback(() => setShowAnthology(false), []);
 
     // Local material analysis is pure and deterministic; it re-runs as the
     // learner edits the composer and never contacts an AI provider.
@@ -507,6 +533,13 @@ export function InputSection() {
                  * and leaves a calm storybook desk. It is presentation only: nothing is deleted,
                  * no evidence or AI boundary changes, and the default stays OFF so every existing
                  * cold-start flow that expects the material composer keeps working.
+                 *
+                 * True Montessori quiet desk (Living Tome V6): the mode also keeps the streak / XP counter
+                 * (Daily Flame) off the child's desk and asks the practice plan for its quiet invitation.
+                 * The expedition itself stays, because the calm desk has always promised it — the toggle hint,
+                 * Lumi's greeting, and the cold-start contracts ("a zero-key learner in Focus Mode still reaches
+                 * the expedition", the Kid Focus browser flow) all name it — it just no longer arrives with
+                 * the researcher's step list, support-level chips, and extra buttons.
                  */}
                 <EvaluatorSandboxBanner
                     language={language}
@@ -528,7 +561,17 @@ export function InputSection() {
                     onReadChapter={handleReadPack}
                 />
 
-                {dailyFlameStatus && (
+                {/* My Living Tome Anthology: one calm button for the whole restored book, once there is a page to show.
+                    It stays in Kid Focus Mode and Full Mode alike and only opens the read-only viewer. */}
+                <TomeAnthologyTrigger
+                    anthology={tomeAnthology}
+                    language={language}
+                    onOpen={handleOpenAnthology}
+                />
+
+                {/* The Daily Flame (streak days, XP goal, percentage) is educator-and-full-desk information: it never
+                    appears on the quiet Kid Focus desk. */}
+                {!learnerFocusMode && dailyFlameStatus && (
                     <DailyFlameCard status={dailyFlameStatus} language={language} />
                 )}
 
@@ -537,6 +580,7 @@ export function InputSection() {
                     isLoading={isPlanLoading}
                     error={planError}
                     language={language}
+                    quiet={learnerFocusMode}
                     onStart={() => void handleStartLearningRun()}
                     onRefresh={refreshPracticePlan}
                     onOpenSrs={() => setShowSRSDashboard(true)}
@@ -624,7 +668,7 @@ export function InputSection() {
 
                 {/**
                  * Classroom resilience pill (V4 / R01): one quiet footer line in Kid Focus Mode and Full Mode
-                 * alike. It only reports device state (online, offline-first worker active) so a teacher can
+                 * alike. In Kid Focus Mode it is the last thing on the desk. It only reports device state (online, offline-first worker active) so a teacher can
                  * see at a glance that a tablet will keep working without Wi-Fi; it changes no studio
                  * control, no AI boundary, and no learning record. Beside it, the anonymous seat pill (V4 / R04)
                  * names the learner slot this device is showing and opens the seat picker, so a shared tablet
@@ -658,6 +702,16 @@ export function InputSection() {
                 ttsEnabled={Boolean(ttsEnabled)}
                 onClose={handleCloseReader}
                 returnFocusTo={readerTrigger}
+            />
+
+            {/* My Living Tome Anthology (Living Tome V6): the whole restored book, re-rendered from the live desk state, so a
+                page lit or a Page 6 written elsewhere shows the moment the dialog is opened again. */}
+            <MyTomeAnthologyModal
+                open={showAnthology}
+                anthology={tomeAnthology}
+                language={language}
+                onClose={handleCloseAnthology}
+                returnFocusTo={anthologyTrigger}
             />
 
             {showCodex && codex && (
