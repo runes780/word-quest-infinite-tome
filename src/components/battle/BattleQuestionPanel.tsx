@@ -132,6 +132,7 @@ export function BattleQuestionPanel({
     onNext
 }: BattleQuestionPanelProps) {
     const feedbackRef = useRef<HTMLDivElement | null>(null);
+    const continueRef = useRef<HTMLButtonElement | null>(null);
     const uiLanguage = language === 'zh' ? 'zh' : 'en';
     const [showZhCoachingPeek, setShowZhCoachingPeek] = useState(false);
     const [seenQuestionId, setSeenQuestionId] = useState(currentQuestion.id);
@@ -223,8 +224,15 @@ export function BattleQuestionPanel({
     const continueCaption = isCorrect ? companionCopy.drawer.continueCaption : companionCopy.drawer.fixNextCaption;
 
     useEffect(() => {
-        if (!showResult || typeof feedbackRef.current?.scrollIntoView !== 'function') return;
-        feedbackRef.current.scrollIntoView({ behavior: 'auto', block: 'nearest' });
+        if (!showResult) return;
+        if (typeof feedbackRef.current?.scrollIntoView === 'function') {
+            feedbackRef.current.scrollIntoView({ behavior: 'auto', block: 'nearest' });
+        }
+        // On compact phones where the green drawer holds Lumi, the story-jump link, and reward/praise cues,
+        // ensure the primary Continue CTA stays inside the viewport without requiring a manual scroll.
+        if (typeof continueRef.current?.scrollIntoView === 'function') {
+            continueRef.current.scrollIntoView({ behavior: 'auto', block: 'nearest' });
+        }
     }, [currentQuestion.id, showResult]);
 
     // Living Tome V6.2 phone ergonomics: on a 390px phone the stage sits above the question card, so the
@@ -567,7 +575,7 @@ export function BattleQuestionPanel({
                         animate={{ y: 0, opacity: 1 }}
                         exit={{ y: -20, opacity: 0 }}
                         className={cn(
-                            "mb-24 scroll-mb-28 rounded-2xl border-2 p-6 shadow-lg backdrop-blur-md sm:mb-0 sm:scroll-mb-0",
+                            "mb-24 scroll-mb-28 rounded-2xl border-2 p-4 shadow-lg backdrop-blur-md sm:mb-0 sm:scroll-mb-0 sm:p-6",
                             isCorrect
                                 ? "bg-emerald-500/10 border-emerald-500/40 shadow-emerald-500/10"
                                 : "bg-amber-500/10 border-amber-500/40 shadow-amber-500/10"
@@ -758,6 +766,7 @@ export function BattleQuestionPanel({
                                     </button>
                                 )}
                                 <button
+                                    ref={continueRef}
                                     onClick={onNext}
                                     data-testid="feedback-continue"
                                     className="min-h-[48px] w-full rounded-lg bg-primary px-6 py-2 font-black uppercase tracking-wide text-primary-foreground shadow-lg transition-all hover:bg-primary/90 hover:shadow-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:w-auto"

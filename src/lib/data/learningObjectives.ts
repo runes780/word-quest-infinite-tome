@@ -184,6 +184,16 @@ export const LEARNING_OBJECTIVES: LearningObjective[] = [
     }
 ];
 
+/**
+ * Own-property lookup: a malformed model response (or a pack import) may hand over `"constructor"` or
+ * `"toString"`, and a bare index would return `Object.prototype.constructor` as if it were catalog data.
+ * Non-string keys never reach the record at all.
+ */
+function ownValue<T>(record: Record<string, T>, key: unknown): T | undefined {
+    if (typeof key !== 'string' || !key) return undefined;
+    return Object.prototype.hasOwnProperty.call(record, key) ? record[key] : undefined;
+}
+
 const OBJECTIVE_MAP = LEARNING_OBJECTIVES.reduce((acc, objective) => {
     acc[objective.objectiveId] = objective;
     return acc;
@@ -197,8 +207,8 @@ const OBJECTIVE_ALIAS_MAP = LEARNING_OBJECTIVES.reduce((acc, objective) => {
 }, {} as Record<string, LearningObjectiveId>);
 
 export function getLearningObjective(objectiveId?: string | null): LearningObjective | undefined {
-    if (!objectiveId) return undefined;
-    return OBJECTIVE_MAP[objectiveId as LearningObjectiveId];
+    if (typeof objectiveId !== 'string' || !objectiveId) return undefined;
+    return ownValue(OBJECTIVE_MAP as Record<string, LearningObjective>, objectiveId);
 }
 
 export function isKnownObjectiveId(objectiveId?: string | null): objectiveId is LearningObjectiveId {
@@ -212,11 +222,17 @@ export function canonicalizeLearningObjective(input: {
     question?: string | null;
     sourceContextSpan?: string | null;
 }): CanonicalLearningObjective {
-    const suggested = getLearningObjective(input.suggestedObjectiveId);
-    const normalizedSuggestion = normalize(input.suggestedObjectiveId);
-    const aliasedObjectiveId = OBJECTIVE_ALIAS_MAP[normalizedSuggestion];
-    const sourceContextSpan = input.sourceContextSpan?.trim() || undefined;
-    const questionObjective = inferObjectiveFromQuestion(input);
+    // Every field is typed `string | null`, but a malformed model response can still carry a number, a
+    // boolean, or an object: a non-string is treated as absent instead of throwing on `.trim()` and
+    // rejecting the whole sanitized batch.
+    const source = input ?? {};
+    const suggestedObjectiveId = typeof source.suggestedObjectiveId === 'string' ? source.suggestedObjectiveId : '';
+    const rawObjectiveId = suggestedObjectiveId.trim() || undefined;
+    const sourceContextSpan = typeof source.sourceContextSpan === 'string' ? source.sourceContextSpan.trim() || undefined : undefined;
+    const suggested = getLearningObjective(suggestedObjectiveId);
+    const normalizedSuggestion = normalize(suggestedObjectiveId);
+    const aliasedObjectiveId = ownValue(OBJECTIVE_ALIAS_MAP as Record<string, LearningObjectiveId>, normalizedSuggestion);
+    const questionObjective = inferObjectiveFromQuestion(source);
     if (suggested && (!questionObjective || questionObjective === suggested.objectiveId)) {
         return {
             objectiveId: suggested.objectiveId,
@@ -224,7 +240,7 @@ export function canonicalizeLearningObjective(input: {
             source: 'ai',
             status: 'canonical',
             catalogVersion: OBJECTIVE_CATALOG_VERSION,
-            rawObjectiveId: input.suggestedObjectiveId?.trim() || undefined,
+            rawObjectiveId,
             sourceContextSpan
         };
     }
@@ -236,15 +252,15 @@ export function canonicalizeLearningObjective(input: {
             source: 'catalog',
             status: 'alias',
             catalogVersion: OBJECTIVE_CATALOG_VERSION,
-            rawObjectiveId: input.suggestedObjectiveId?.trim() || undefined,
+            rawObjectiveId,
             sourceContextSpan
         };
     }
 
     const objectiveId = mapSkillTagToObjectiveId({
-        skillTag: input.skillTag,
-        type: input.type,
-        question: input.question
+        skillTag: source.skillTag,
+        type: source.type,
+        question: source.question
     });
     if (!objectiveId) {
         return {
@@ -252,7 +268,7 @@ export function canonicalizeLearningObjective(input: {
             source: 'unclassified',
             status: 'unclassified',
             catalogVersion: OBJECTIVE_CATALOG_VERSION,
-            rawObjectiveId: input.suggestedObjectiveId?.trim() || undefined,
+            rawObjectiveId,
             sourceContextSpan
         };
     }
@@ -262,13 +278,15 @@ export function canonicalizeLearningObjective(input: {
         source: 'inference',
         status: 'inferred',
         catalogVersion: OBJECTIVE_CATALOG_VERSION,
-        rawObjectiveId: input.suggestedObjectiveId?.trim() || undefined,
+        rawObjectiveId,
         sourceContextSpan
     };
 }
 
-function normalize(value?: string | null): string {
-    return (value || '').trim().toLowerCase().replace(/[\s:-]+/g, '_');
+/** Lowercases and underscores a tag; any non-string (number, object, boolean, null) normalises to `''`, never throws. */
+function normalize(value?: unknown): string {
+    if (typeof value !== 'string') return '';
+    return value.trim().toLowerCase().replace(/[\s:-]+/g, '_');
 }
 
 /** Declared question type (grammar / vocab / reading) bounds which objectives a stem may infer. */
@@ -300,7 +318,7 @@ function inferObjectiveFromQuestion(input: {
     type?: LearningObjectiveDomain | string | null;
     question?: string | null;
 }): LearningObjectiveId | undefined {
-    const question = (input.question || '').trim().toLowerCase();
+    const question = typeof input.question === 'string' ? input.question.trim().toLowerCase() : '';
     if (!question) return undefined;
 
     const declaredDomain = input.type === 'grammar' || input.type === 'vocab' || input.type === 'reading' ? input.type : undefined;
@@ -310,10 +328,12 @@ function inferObjectiveFromQuestion(input: {
     return questionObjectiveCandidates(question, declaredDomain).find((objectiveId) => !declaredDomain || DOMAIN_BY_OBJECTIVE[objectiveId] === declaredDomain);
 }
 
-function inferObjectiveFromSkillTag(skillTag?: string | null): LearningObjectiveId | undefined {
+/** A malformed model response may supply a number, boolean, array, or object as the tag: it is simply "no tag". */
+function inferObjectiveFromSkillTag(skillTag?: unknown): LearningObjectiveId | undefined {
+    if (typeof skillTag !== 'string') return undefined;
     const rawSkill = normalize(skillTag);
     if (!rawSkill) return undefined;
-    const canonical = getLearningObjective(rawSkill)?.objectiveId || OBJECTIVE_ALIAS_MAP[rawSkill];
+    const canonical = getLearningObjective(rawSkill)?.objectiveId || ownValue(OBJECTIVE_ALIAS_MAP as Record<string, LearningObjectiveId>, rawSkill);
     if (canonical) return canonical;
     if (/(present_simple|simple_present|present_tense|every_day|daily_routine)/.test(rawSkill)) return 'present_simple';
     if (/(past|past_simple|past_tense|ed_form|yesterday|went|was|were)/.test(rawSkill)) return 'past_tense_basic';
@@ -330,10 +350,11 @@ export function mapSkillTagToObjectiveId(input: {
     type?: LearningObjectiveDomain | string | null;
     question?: string | null;
 }): LearningObjectiveId | undefined {
-    const questionObjective = inferObjectiveFromQuestion(input);
+    const source = input ?? {};
+    const questionObjective = inferObjectiveFromQuestion(source);
     if (questionObjective) return questionObjective;
 
-    const skillObjective = inferObjectiveFromSkillTag(input.skillTag);
+    const skillObjective = inferObjectiveFromSkillTag(source.skillTag);
     if (skillObjective) return skillObjective;
 
     return undefined;
@@ -385,6 +406,11 @@ export function objectiveTitle(objectiveId?: string | null, language: UiLanguage
     const objective = getLearningObjective(objectiveId);
     if (!objective) return language === 'zh' ? '核心英语技能' : 'Core English Skill';
     return language === 'zh' ? objective.titleZh : objective.title;
+}
+
+/** Label from a flat lookup table, own properties only, so `"constructor"` can never come back as a label. */
+function ownLabel(table: Record<string, string>, key: string): string | undefined {
+    return Object.prototype.hasOwnProperty.call(table, key) ? table[key] : undefined;
 }
 
 const ZH_LEARNING_LABELS: Record<string, string> = {
@@ -456,7 +482,7 @@ const EN_LEARNING_LABELS: Record<string, string> = {
     core_skills: 'Core Skills'
 };
 
-function titleCaseLearningLabel(normalized: string) {
+function titleCaseLearningLabel(normalized: string): string {
     return normalized
         .replace(/_/g, ' ')
         .replace(/\b\w/g, (char) => char.toUpperCase());
@@ -470,7 +496,8 @@ export function formatLearningLabel(value?: string | null, language: UiLanguage 
     if (objective) return objectiveTitle(objective.objectiveId, language);
 
     if (language === 'zh') {
-        if (ZH_LEARNING_LABELS[normalized]) return ZH_LEARNING_LABELS[normalized];
+        const zhLabel = ownLabel(ZH_LEARNING_LABELS, normalized);
+        if (zhLabel) return zhLabel;
         if (normalized.startsWith('vocab_')) return `词汇：${titleCaseLearningLabel(normalized.replace(/^vocab_/, ''))}`;
         if (normalized.startsWith('vocabulary_')) return `词汇：${titleCaseLearningLabel(normalized.replace(/^vocabulary_/, ''))}`;
         if (normalized.startsWith('grammar_')) return `语法：${titleCaseLearningLabel(normalized.replace(/^grammar_/, ''))}`;
@@ -479,7 +506,7 @@ export function formatLearningLabel(value?: string | null, language: UiLanguage 
         return titleCaseLearningLabel(normalized);
     }
 
-    return EN_LEARNING_LABELS[normalized] || titleCaseLearningLabel(normalized);
+    return ownLabel(EN_LEARNING_LABELS, normalized) || titleCaseLearningLabel(normalized);
 }
 
 export function practicePlanStepTitle(
